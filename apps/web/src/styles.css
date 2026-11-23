@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "@fontsource/inter/latin-500.css";
+
+/* Token dari docs/mockup/README.md §3. Satu font, satu ketebalan (Inter Medium). */
+@theme {
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  --color-brand-3: #f6e9e7;
+  --color-brand-9: #7a2a2a;
+  --color-brand-10: #5c1f1f;
+  --color-gold-3: #f3e6c8;
+  --color-gold-9: #bf8c08;
+  --color-cream: #fbf7f0;
+
+  --color-ink-1: #fdfdfc;
+  --color-ink-2: #f9f9f8;
+  --color-ink-3: #f1f0ef;
+  --color-ink-6: #dad9d6;
+  --color-ink-9: #8d8d86;
+  --color-ink-10: #82827c;
+  --color-ink-11: #6b5f5a;
+  --color-ink-12: #2b2220;
+
+  --color-green-3: #e9f6ec;
+  --color-green-11: #2e7d32;
+  --color-amber-3: #fff4c7;
+  --color-amber-11: #8a5a00;
+  --color-red-3: #fdecec;
+  --color-red-11: #c62828;
+
+  /* HP dulu; varian -d dipakai di lg (desktop). */
+  --text-body: 15px;
+  --text-body--line-height: 22px;
+  --text-body-d: 13px;
+  --text-body-d--line-height: 20px;
+  --text-meta: 15px;
+  --text-meta--line-height: 20px;
+  --text-meta-d: 12px;
+  --text-meta-d--line-height: 16px;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-heading: 20px;
+  --text-heading--line-height: 28px;
+
+  --shadow-raised: 0 1px 2px rgb(43 34 32 / 0.08), 0 0 0 1px rgb(43 34 32 / 0.08);
+}
+
+@layer base {
+  body {
+    @apply bg-cream font-sans text-body text-ink-12 antialiased lg:text-body-d;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-9;
+  }
+}
+
+@utility btn {
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-md px-4 whitespace-nowrap transition-[background-color,scale] duration-150 active:scale-[.97] disabled:pointer-events-none lg:h-9;
+}
+
+@utility btn-primary {
+  @apply btn bg-brand-9 text-white hover:bg-brand-10;
+}
+
+@utility btn-secondary {
+  @apply btn bg-white text-ink-12 shadow-raised hover:bg-ink-2 disabled:text-ink-10 disabled:opacity-60;
+}
+
+@utility link {
+  @apply text-brand-9 underline underline-offset-4;
+}
+
+@utility chip {
+  @apply inline-flex h-11 shrink-0 items-center gap-1 rounded-full bg-white px-4 shadow-raised transition-colors hover:bg-ink-2 lg:h-7 lg:px-3;
+}
+
+@utility chip-active {
+  @apply bg-ink-3 shadow-none hover:bg-ink-3;
+}
+
+@utility card {
+  @apply rounded-lg bg-white shadow-raised;
+}
+
+@utility page {
+  @apply mx-auto w-full max-w-[1200px] px-5 lg:px-6;
+}
