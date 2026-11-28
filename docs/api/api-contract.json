@@ -42,6 +42,38 @@
     }
   ],
   "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Katalog"
+        ],
+        "summary": "Cek API hidup",
+        "operationId": "health",
+        "security": [],
+        "description": "Untuk smoke test deploy. Tidak menyentuh database.",
+        "responses": {
+          "200": {
+            "description": "API berjalan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/register": {
       "post": {
         "tags": [

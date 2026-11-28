@@ -1,0 +1,68 @@
+import express from 'express'
+import request from 'supertest'
+import { expect, test } from 'vitest'
+import { createApp } from '../src/app.js'
+import { errorHandler } from '../src/lib/errors.js'
+import { query } from '../src/config/db.js'
+import { makeProduct, makeUser, tokenFor } from './helpers.js'
+
+test('health', async () => {
+  const r = await request(createApp()).get('/api/v1/health')
+  expect(r.status).toBe(200)
+  expect(r.body).toEqual({ ok: true })
+})
+
+test('route tak dikenal → envelope NOT_FOUND', async () => {
+  const r = await request(createApp()).get('/api/v1/nope')
+  expect(r.status).toBe(404)
+  expect(r.body.error.code).toBe('NOT_FOUND')
+})
+
+test('error tak terduga → 500 tanpa stack trace', async () => {
+  const app = express()
+  app.get('/boom', () => {
+    throw new Error('rahasia internal')
+  })
+  app.use(errorHandler)
+  const r = await request(app).get('/boom')
+  expect(r.status).toBe(500)
+  expect(r.body.error).toEqual({ code: 'SERVER_ERROR', message: 'Terjadi gangguan di server. Coba lagi.' })
+})
+
+test('JSON rusak → 422 VALIDATION_ERROR', async () => {
+  const r = await request(createApp()).post('/api/v1/health').set('Content-Type', 'application/json').send('{rusak')
+  expect(r.status).toBe(422)
+  expect(r.body.error.code).toBe('VALIDATION_ERROR')
+})
+
+test('CORS hanya untuk WEB_ORIGIN', async () => {
+  const ok = await request(createApp()).get('/api/v1/health').set('Origin', 'http://localhost:5173')
+  expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:5173')
+  const other = await request(createApp()).get('/api/v1/health').set('Origin', 'https://jahat.example')
+  expect(other.headers['access-control-allow-origin']).toBeUndefined()
+})
+
+test('helper membuat data dan token', async () => {
+  const user = await makeUser({ role: 'owner' })
+  const product = await makeProduct({ stock: 0, is_active: false })
+  expect(user.phone).toMatch(/^628/)
+  expect(product).toMatchObject({ stock: 0, is_active: false })
+  expect(tokenFor(user).split('.')).toHaveLength(3)
+})
+
+test('tabel dikosongkan lagi sebelum test berikutnya', async () => {
+  const { rows } = await query('select (select count(*) from products) + (select count(*) from users) as n')
+  expect(rows[0].n).toBe(0)
+})
+
+test('validate → 422 dengan field path zod pertama, query di-coerce', async () => {
+  const { z } = await import('zod')
+  const { validate } = await import('../src/lib/validate.js')
+  const app = express()
+  app.get('/q', validate(z.object({ limit: z.coerce.number().int().max(50).default(20) }), 'query'), (req, res) => res.json(req.query))
+  app.use(errorHandler)
+  const bad = await request(app).get('/q?limit=51')
+  expect(bad.status).toBe(422)
+  expect(bad.body.error).toMatchObject({ code: 'VALIDATION_ERROR', field: 'limit' })
+  expect((await request(app).get('/q')).body).toEqual({ limit: 20 })
+})

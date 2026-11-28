@@ -30,7 +30,7 @@ export default function Catalog() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-heading">{filters.q ? `Hasil untuk “${filters.q}”` : 'Katalog'}</h1>
-          <p className="text-meta text-ink-10 lg:text-body-d" aria-live="polite">
+          <p className="text-meta text-meta lg:text-body-d" aria-live="polite">
             {products.data ? `${products.data.total} barang` : ' '}
           </p>
         </div>
@@ -162,13 +162,13 @@ function Results({ products, filters, filterCount, onClearFilters }) {
       </div>
       {data.items.length < data.total && (
         <div className="mt-6 flex flex-col items-stretch gap-2 text-center lg:items-center">
-          <p className="text-meta text-ink-10 lg:text-meta-d">
+          <p className="text-meta text-meta lg:text-meta-d">
             Menampilkan {data.items.length} dari {data.total} barang
           </p>
           <button className="btn-secondary" onClick={error ? products.reload : products.loadMore} disabled={loading}>
             {loading ? 'Memuat…' : 'Tampilkan lebih banyak'}
           </button>
-          {error && <p className="text-red-11">Gagal memuat. Coba lagi.</p>}
+          {error && <p className="text-bad">Gagal memuat. Coba lagi.</p>}
         </div>
       )}
     </>
@@ -193,7 +193,7 @@ function CategoryList({ categories, active, onSelect }) {
         ))}
       </div>
       <div className="sticky top-32 hidden lg:block">
-        <h2 className="mb-2 text-meta-d text-ink-11">Kategori</h2>
+        <h2 className="mb-2 text-meta-d text-meta">Kategori</h2>
         <ul className="space-y-1">
           {list.map((c) => {
             const isActive = String(c.id) === active
@@ -202,10 +202,10 @@ function CategoryList({ categories, active, onSelect }) {
                 <button
                   aria-current={isActive || undefined}
                   onClick={() => onSelect(String(c.id))}
-                  className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors ${isActive ? 'bg-ink-3 text-ink-12' : 'text-ink-11 hover:bg-ink-2'}`}
+                  className={`flex min-h-9 w-full items-center justify-between gap-2 rounded-field px-2 py-1.5 text-left transition-colors ${isActive ? 'bg-rose-tint font-bold text-navy' : 'text-meta hover:bg-rose-tint'}`}
                 >
                   {c.name}
-                  <span className="text-meta-d text-ink-10 tabular-nums">{c.product_count}</span>
+                  <span className="text-meta-d text-meta tabular-nums">{c.product_count}</span>
                 </button>
               </li>
             )
@@ -218,7 +218,7 @@ function CategoryList({ categories, active, onSelect }) {
 
 function SortMenu({ value, onChange }) {
   return (
-    <label className="btn-secondary relative cursor-pointer pr-9 focus-within:outline-2 focus-within:outline-brand-9">
+    <label className="btn-secondary relative cursor-pointer pr-9 focus-within:outline-2 focus-within:outline-navy">
       <span className="hidden lg:inline">Urutkan:</span>
       <select
         value={value}
@@ -246,7 +246,7 @@ function Switch({ label, checked, onChange }) {
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors lg:h-5 lg:w-9 ${checked ? 'bg-brand-9' : 'bg-ink-6'}`}
+        className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors lg:h-5 lg:w-9 ${checked ? 'bg-navy' : 'bg-line'}`}
       >
         <span
           className={`absolute top-0.5 left-0.5 size-[27px] rounded-full bg-white shadow transition-transform lg:size-4 ${checked ? 'translate-x-5 lg:translate-x-4' : ''}`}
@@ -289,11 +289,11 @@ function FilterSheet({ categories, filters, count, onApply }) {
         ref={dialog}
         aria-labelledby="judul-filter"
         onClick={(e) => e.target === dialog.current && dialog.current.close()}
-        className="m-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-2xl bg-white p-0 text-ink-12 backdrop:bg-ink-12/40"
+        className="m-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-2xl bg-white p-0 text-navy backdrop:bg-navy/40"
       >
         <div className="px-5 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]">
           <button aria-label="Tutup" onClick={() => dialog.current.close()} className="mx-auto flex h-6 w-full items-center justify-center">
-            <span className="h-[5px] w-9 rounded-full bg-ink-6" />
+            <span className="h-[5px] w-9 rounded-full bg-line" />
           </button>
           <h2 id="judul-filter" className="mb-4 text-title">
             Filter
@@ -302,7 +302,7 @@ function FilterSheet({ categories, filters, count, onApply }) {
             <Switch label="Hanya yang tersedia" checked={draft.available} onChange={(available) => setDraft({ ...draft, available })} />
           </div>
           <fieldset className="mt-5">
-            <legend className="mb-1 text-ink-11">Kategori</legend>
+            <legend className="mb-1 text-meta">Kategori</legend>
             {[{ id: '', name: 'Semua' }, ...categories].map((c) => (
               <label key={c.id} className="flex h-11 cursor-pointer items-center gap-3">
                 <input
@@ -310,7 +310,7 @@ function FilterSheet({ categories, filters, count, onApply }) {
                   name="kategori"
                   checked={String(c.id) === draft.category}
                   onChange={() => setDraft({ ...draft, category: String(c.id) })}
-                  className="size-5 accent-brand-9"
+                  className="size-5 accent-navy"
                 />
                 {c.name}
               </label>

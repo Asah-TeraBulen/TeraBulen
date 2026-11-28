@@ -48,7 +48,7 @@ export default function Home() {
         <ol className="grid gap-2 lg:grid-cols-4 lg:gap-6">
           {STEPS.map((step, i) => (
             <li key={step} className="flex gap-3 lg:flex-col lg:gap-1">
-              <span className="text-ink-10 tabular-nums">{i + 1}</span>
+              <span className="text-meta tabular-nums">{i + 1}</span>
               {step}
             </li>
           ))}
@@ -64,8 +64,8 @@ function Welcome({ store }) {
   return (
     <section className="max-w-[60ch] space-y-2">
       <h1 className="text-heading lg:text-[28px] lg:leading-9">{store?.tagline || 'Grosir Tera Bulen'}</h1>
-      <div className="flex gap-2 text-ink-11">
-        <MapPin size={18} className="mt-0.5 shrink-0 text-ink-12" aria-hidden />
+      <div className="flex gap-2 text-meta">
+        <MapPin size={18} className="mt-0.5 shrink-0 text-navy" aria-hidden />
         <div>
           <p>Antar maks. 5 km dari toko atau ambil di toko.</p>
           {store && (
@@ -78,7 +78,7 @@ function Welcome({ store }) {
           )}
         </div>
       </div>
-      {reopen && <p className="rounded-md bg-amber-3 px-3 py-2 text-amber-11">Toko sedang tutup. Pesanan diproses mulai {reopen}.</p>}
+      {reopen && <p className="rounded-field bg-warn-tint px-3 py-2 text-warn">Toko sedang tutup. Pesanan diproses mulai {reopen}.</p>}
     </section>
   )
 }
@@ -92,7 +92,7 @@ function Categories({ data, loading, error }) {
       </h2>
       <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
         {loading && !data
-          ? Array.from({ length: 5 }, (_, i) => <span key={i} className="chip w-28 bg-ink-3 shadow-none" aria-hidden />)
+          ? Array.from({ length: 5 }, (_, i) => <span key={i} className="chip w-28 bg-pink-soft shadow-none" aria-hidden />)
           : data.map((c) => (
               <Link key={c.id} to={`/katalog?kategori=${c.id}`} className="chip">
                 {c.name}
@@ -113,7 +113,7 @@ function TopProducts({ data, loading, error }) {
         <h2 id="terlaris" className="text-heading">
           Paling sering dibeli
         </h2>
-        <Link to="/katalog?urut=terlaris" className="link lg:btn-secondary lg:text-ink-12 lg:no-underline">
+        <Link to="/katalog?urut=terlaris" className="link lg:btn-secondary lg:text-navy lg:no-underline">
           Lihat semua
         </Link>
       </div>
