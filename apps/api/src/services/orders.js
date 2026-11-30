@@ -120,3 +120,29 @@ export async function getOrder(id, userId = null, db = { query }) {
     pay_before: toStoreTime(o.pay_before),
   }
 }
+
+const NEXT_ACTION = {
+  awaiting_verification: () => 'verify',
+  processing: (o) => (o.fulfillment === 'delivery' ? 'mark_out_for_delivery' : 'mark_ready_for_pickup'),
+  out_for_delivery: () => 'mark_completed',
+  ready_for_pickup: () => 'mark_completed',
+}
+
+// Bentuk AdminOrder: Order + data pembeli, stok saat ini per barang, dan aksi berikutnya untuk pemilik.
+export async function getAdminOrder(id, db = { query }) {
+  const order = await getOrder(id, null, db)
+  if (!order) return null
+  const { rows } = await db.query(
+    `select u.id, u.name, u.shop_name, u.phone, u.price_tier,
+       (select jsonb_object_agg(p.id, p.stock) from order_items i join products p on p.id = i.product_id where i.order_id = o.id) as stock
+     from orders o join users u on u.id = o.user_id where o.id = $1`,
+    [id],
+  )
+  const { stock, ...customer } = rows[0]
+  return {
+    ...order,
+    customer,
+    items: order.items.map((i) => ({ ...i, current_stock: stock[i.product_id], stock_sufficient: stock[i.product_id] >= i.qty })),
+    next_action: NEXT_ACTION[order.status]?.(order) ?? null,
+  }
+}
