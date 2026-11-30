@@ -3669,6 +3669,18 @@
           "qty": {
             "type": "integer",
             "minimum": 1
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Harga per satuan yang terakhir dilihat pembeli (disimpan di localStorage). Bila berbeda dari harga sekarang, dilaporkan di `adjusted` dengan reason price_changed."
           }
         },
         "required": [

@@ -3,6 +3,7 @@ import { env } from './config/env.js'
 import { errorHandler, notFound } from './lib/errors.js'
 import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
+import { cartRoutes } from './routes/cart.js'
 import { catalogRoutes } from './routes/catalog.js'
 
 export function createApp() {
@@ -17,6 +18,7 @@ export function createApp() {
   api.get('/health', (req, res) => res.json({ ok: true }))
   api.use(catalogRoutes)
   api.use(authRoutes)
+  api.use(cartRoutes)
   api.use('/admin', adminRoutes)
   app.use('/api/v1', api)
 
