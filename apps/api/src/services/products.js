@@ -1,7 +1,7 @@
 export const PRODUCT_COLUMNS = `p.id, p.code, p.name, p.unit, p.retail_price, p.wholesale_price, p.stock,
   p.low_stock_threshold, p.category_id, c.name as category_name, p.image_url`
 
-const UNIT_LABELS = { PCS: 'pcs', BKS: 'bungkus', RCG: 'renceng' }
+export const UNIT_LABELS = { PCS: 'pcs', BKS: 'bungkus', RCG: 'renceng' }
 
 export const tierOf = (user) => (user?.price_tier === 'wholesale' ? 'wholesale' : 'retail')
 
