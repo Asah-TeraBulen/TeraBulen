@@ -1,4 +1,6 @@
 import { query } from '../config/db.js'
+import { env } from '../config/env.js'
+import { signedUrl } from '../lib/storage.js'
 import { toStoreTime } from '../lib/time.js'
 import { UNIT_LABELS } from './products.js'
 
@@ -74,7 +76,8 @@ export async function getOrder(id, userId = null, db = { query }) {
   const { rows } = await db.query(
     `select o.*,
        (select coalesce(jsonb_agg(i order by i.name), '[]') from order_items i where i.order_id = o.id) as items,
-       (select coalesce(jsonb_agg(e order by e.created_at, e.id), '[]') from order_events e where e.order_id = o.id) as events
+       (select coalesce(jsonb_agg(e order by e.created_at, e.id), '[]') from order_events e where e.order_id = o.id) as events,
+       (select to_jsonb(pp) from payment_proofs pp where pp.order_id = o.id order by pp.uploaded_at desc, pp.id desc limit 1) as proof
      from orders o where o.id = $1 and ($2::bigint is null or o.user_id = $2)`,
     [id, userId],
   )
@@ -107,8 +110,11 @@ export async function getOrder(id, userId = null, db = { query }) {
         ? { address: o.delivery_address, lat: o.delivery_lat, lng: o.delivery_lng, distance_km: o.distance_km }
         : null,
     timeline: timeline(o, o.events),
-    // shortcut: bukti bayar diisi setelah endpoint unggah bukti (Supabase Storage) dibuat.
-    payment_proof: null,
+    // Bukti terbaru saja; URL bertanda tangan berlaku 1 jam karena bucket bukti bayar privat.
+    payment_proof: o.proof && {
+      image_url: await signedUrl(env.STORAGE_BUCKET_PROOFS, o.proof.image_path),
+      uploaded_at: toStoreTime(o.proof.uploaded_at),
+    },
     rejection: rejectionOf(o, o.events),
     created_at: toStoreTime(o.created_at),
     pay_before: toStoreTime(o.pay_before),

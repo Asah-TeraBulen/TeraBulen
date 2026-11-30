@@ -1,6 +1,7 @@
 import express from 'express'
 import { z } from 'zod'
 import * as orders from '../controllers/orders.js'
+import { imageUpload } from '../lib/storage.js'
 import { validate } from '../lib/validate.js'
 import { requireAuth } from '../middlewares/auth.js'
 import { PHONE_PATTERN } from '../services/users.js'
@@ -37,4 +38,7 @@ orderRoutes.use('/orders', requireAuth)
 orderRoutes.post('/orders', validate(orderBody), orders.createOrder)
 orderRoutes.get('/orders', validate(listQuery, 'query'), orders.listMyOrders)
 orderRoutes.get('/orders/last', orders.lastOrder)
-orderRoutes.get('/orders/:id', validate(z.object({ id: z.coerce.number().int().positive() }), 'params'), orders.getMyOrder)
+const idParams = validate(z.object({ id: z.coerce.number().int().positive() }), 'params')
+
+orderRoutes.get('/orders/:id', idParams, orders.getMyOrder)
+orderRoutes.post('/orders/:id/payment-proof', idParams, imageUpload('image', 5 * 1024 * 1024), orders.uploadPaymentProof)
