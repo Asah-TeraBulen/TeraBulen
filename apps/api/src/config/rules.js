@@ -1,0 +1,6 @@
+// Aturan bisnis tetap dari contract (info.description dan skema Store).
+export const STORE_TIMEZONE = 'Asia/Jakarta'
+export const DELIVERY_RADIUS_KM = 5
+export const FREE_SHIPPING_MIN = 50000
+export const SHIPPING_FEE = 10000
+export const PAYMENT_WINDOW_MINUTES = 60

@@ -6,21 +6,20 @@ Acuan tampilan: `docs/mockup/`. Acuan data: `docs/api/api-contract.json`.
 
 ## Menjalankan
 
-```bash
-npm install
-npm run mock   # terminal 1: mock API dari contract (Prism, port 4010)
-npm run dev    # terminal 2: http://localhost:5173, juga bisa dibuka dari HP lewat IP LAN
-```
-
-Mock Prism hanya mengembalikan contoh dari contract (satu produk berisi teks contoh), cukup untuk memastikan alur data. Untuk memakai API lokal:
+Web mengambil data dari API lokal (`apps/api`, port 3000), jadi jalankan API-nya dulu:
 
 ```bash
-API_PROXY=http://localhost:3000 npm run dev
+cd apps/api && npm run dev   # terminal 1: API di http://localhost:3000
+cd apps/web && npm install
+npm run dev                  # terminal 2: http://localhost:5173, juga bisa dibuka dari HP lewat IP LAN
 ```
+
+Request `/api/v1` diteruskan oleh proxy Vite. Kalau API berjalan di alamat lain, isi `API_PROXY` di `apps/web/.env` (contoh di `.env.example`).
 
 ## Perintah lain
 
 - `npm test`: test logika di `src/lib/`.
+- `npm run mock`: mock API dari contract (Prism, port 4010), hanya berisi data contoh. Pakai dengan `API_PROXY=http://localhost:4010`.
 - `npm run build`: hasil di `dist/`. Saat build produksi, isi `VITE_API_URL` kalau API tidak di domain yang sama.
 
 ## Struktur

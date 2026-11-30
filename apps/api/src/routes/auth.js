@@ -1,0 +1,34 @@
+import express from 'express'
+import { z } from 'zod'
+import * as auth from '../controllers/auth.js'
+import { validate } from '../lib/validate.js'
+import { requireAuth } from '../middlewares/auth.js'
+import { PHONE_PATTERN } from '../services/users.js'
+
+const name = z.string().trim().min(1).max(100)
+// Kosong = tidak diisi, supaya field opsional di form tidak perlu dihapus dari body.
+const optionalText = z.string().trim().max(200).nullish().transform((v) => v || null)
+
+const registerBody = z.object({
+  name,
+  shop_name: optionalText,
+  shop_address: optionalText,
+  phone: z.string().trim().regex(PHONE_PATTERN),
+  password: z.string().min(8).max(200),
+})
+
+const loginBody = z.object({
+  phone: z.string().trim().min(1),
+  password: z.string().min(1).max(200),
+})
+
+const updateBody = z.object({
+  name: name.optional(),
+  shop_name: z.string().trim().max(200).nullable().optional().transform((v) => (v === '' ? null : v)),
+})
+
+export const authRoutes = express.Router()
+authRoutes.post('/auth/register', validate(registerBody), auth.register)
+authRoutes.post('/auth/login', validate(loginBody), auth.login)
+authRoutes.get('/me', requireAuth, auth.getMe)
+authRoutes.patch('/me', requireAuth, validate(updateBody), auth.updateMe)
