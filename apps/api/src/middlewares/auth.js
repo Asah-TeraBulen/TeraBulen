@@ -29,3 +29,9 @@ export async function requireAuth(req, res, next) {
   if (!req.user) throw new AppError(401, 'UNAUTHORIZED', 'Sesi berakhir. Silakan masuk lagi.')
   next()
 }
+
+// Dipasang setelah requireAuth. role dibaca dari database, bukan dari klaim token.
+export function requireOwner(req, res, next) {
+  if (req.user.role !== 'owner') throw new AppError(403, 'FORBIDDEN', 'Halaman ini hanya untuk pemilik toko.')
+  next()
+}

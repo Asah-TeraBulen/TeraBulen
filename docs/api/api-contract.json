@@ -205,6 +205,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Terlalu banyak percobaan gagal: 5 kali dalam 15 menit per IP + nomor HP. Header Retry-After berisi sisa detik. Kode: TOO_MANY_ATTEMPTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [],

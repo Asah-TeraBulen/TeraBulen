@@ -5,7 +5,7 @@ import { hashPassword, normalizePhone, PHONE_PATTERN } from '../src/services/use
 const phone = process.env.OWNER_PHONE?.trim() ?? ''
 const password = process.env.OWNER_PASSWORD ?? ''
 if (!PHONE_PATTERN.test(phone)) throw new Error('OWNER_PHONE belum diisi atau formatnya salah (contoh 6281234567890).')
-if (password.length < 8) throw new Error('OWNER_PASSWORD minimal 8 karakter.')
+if (password.length < 12) throw new Error('OWNER_PASSWORD minimal 12 karakter.')
 
 try {
   const { rows } = await pool.query(

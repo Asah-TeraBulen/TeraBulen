@@ -1,12 +1,15 @@
 import express from 'express'
 import { env } from './config/env.js'
 import { errorHandler, notFound } from './lib/errors.js'
+import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
 import { catalogRoutes } from './routes/catalog.js'
 
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
+  // Render meletakkan API di belakang satu proxy; req.ip = IP pembeli, dipakai batas percobaan login.
+  app.set('trust proxy', 1)
   app.use(cors(env.WEB_ORIGIN))
   app.use(express.json({ limit: '100kb' }))
 
@@ -14,6 +17,7 @@ export function createApp() {
   api.get('/health', (req, res) => res.json({ ok: true }))
   api.use(catalogRoutes)
   api.use(authRoutes)
+  api.use('/admin', adminRoutes)
   app.use('/api/v1', api)
 
   app.use(notFound)

@@ -1,5 +1,6 @@
 import { query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
+import { clearFailures, lockedFor, recordFailure } from '../lib/loginLimiter.js'
 import { getUser, hashPassword, issueToken, normalizePhone, PHONE_PATTERN, verifyPassword } from '../services/users.js'
 
 // Hash pengganti agar login dengan nomor tak terdaftar butuh waktu yang sama (nomor tidak bisa ditebak dari waktu respons).
@@ -30,9 +31,19 @@ export async function register(req, res) {
 export async function login(req, res) {
   const { phone, password } = req.body
   const normalized = PHONE_PATTERN.test(phone) ? normalizePhone(phone) : phone
+  const key = `${req.ip}|${normalized}`
+  const wait = lockedFor(key)
+  if (wait) {
+    res.set('Retry-After', String(wait))
+    throw new AppError(429, 'TOO_MANY_ATTEMPTS', `Terlalu banyak percobaan masuk. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`)
+  }
   const { rows } = await query('select id, password_hash from users where phone = $1', [normalized])
   const ok = await verifyPassword(password, rows[0]?.password_hash ?? DUMMY_HASH)
-  if (!rows[0] || !ok) throw new AppError(401, 'INVALID_CREDENTIALS', 'Nomor HP atau kata sandi salah.')
+  if (!rows[0] || !ok) {
+    recordFailure(key)
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'Nomor HP atau kata sandi salah.')
+  }
+  clearFailures(key)
   const user = await getUser(rows[0].id)
   res.json({ ...issueToken(user), user })
 }
