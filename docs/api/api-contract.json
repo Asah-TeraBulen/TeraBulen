@@ -3,7 +3,7 @@
   "info": {
     "title": "Tera Bulen API",
     "version": "0.2.0",
-    "description": "API contract MVP Grosir Tera Bulen (tim A26-CS075). Disusun dari wireframe docs/mockup v0.2.\n\nKeputusan:\n- Auth: JWT di header `Authorization: Bearer`, berlaku 7 hari, tanpa refresh token. Klaim: sub, role, exp.\n- Keranjang: localStorage di klien; server hanya memvalidasi (/cart/validate).\n- Ongkir: gratis bila subtotal >= Rp 50.000, selain itu Rp 10.000. Radius antar 5 km (haversine dari koordinat browser / pin peta).\n- Batas bayar: 1 jam sejak pesanan dibuat; lewat itu status awaiting_payment → expired (tugas terjadwal).\n- Stok dipotong hanya saat pemilik menerima pembayaran (/admin/orders/{id}/verify), dicek ulang saat itu.\n- Notifikasi pemilik: polling /admin/notifications/count tiap 30 detik.\n- Dua harga (data IPOS): harga_eceran → retail_price, harga_warung → wholesale_price. Pembeli mendapat harga warung hanya setelah pengajuan akun warung disetujui pemilik (opsi B). Tamu dan akun eceran melihat harga eceran; wholesale_price tidak dikirim ke mereka.\n- Identitas data: products.code = kode_item IPOS (mis. SEMB027), categories.code = kode_jenis (MKN, MNM, CAM, RKK, DET), unit = PCS/BKS/RCG. Seed dari data/synthetic/katalog_produk_terabulen.csv; nama tampil dirapikan, nama asli disimpan di ipos_name; foto null; low_stock_threshold 10.\n- Kategori Rokok (RKK): pemilik memutuskan rokok boleh dijual lewat situs (21-11-2026). Produk RKK di-seed dengan is_active = true seperti kategori lain.\n\nKonvensi: uang integer rupiah; waktu ISO 8601 dengan offset zona toko; paging {items, page, limit, total}; error {error: {code, message, field?, details?}}."
+    "description": "API contract MVP Grosir Tera Bulen (tim A26-CS075). Disusun dari wireframe docs/mockup v0.2.\n\nKeputusan:\n- Auth: JWT di header `Authorization: Bearer`, berlaku 7 hari, tanpa refresh token. Klaim: sub, role, exp.\n- Keranjang: localStorage di klien; server hanya memvalidasi (/cart/validate).\n- Ongkir: gratis bila subtotal >= Rp 50.000, selain itu Rp 10.000. Radius antar 5 km (haversine dari koordinat browser / pin peta).\n- Batas bayar: 1 jam sejak pesanan dibuat; lewat itu status awaiting_payment → expired (tugas terjadwal).\n- Stok dipotong hanya saat pemilik menerima pembayaran (/admin/orders/{id}/verify), dicek ulang saat itu.\n- Notifikasi pemilik: polling /admin/notifications/count tiap 30 detik.\n- Dua harga (data IPOS): harga_eceran → retail_price, harga_warung → wholesale_price. Pembeli mendapat harga warung hanya setelah pengajuan akun warung disetujui pemilik (opsi B). Tamu dan akun eceran melihat harga eceran; wholesale_price tidak dikirim ke mereka.\n- Identitas data: products.code = kode_item IPOS (mis. SEMB027), categories.code = kode_jenis (MKN, MNM, CAM, RKK, DET), unit = PCS/BKS/RCG. Seed dari data/synthetic/katalog_produk_terabulen.csv; nama tampil dirapikan, nama asli disimpan di ipos_name; image_url = /products/{code}.webp bila fotonya ada di apps/web/public/products/, selain itu null; low_stock_threshold 10.\n- Kategori Rokok (RKK): pemilik memutuskan rokok boleh dijual lewat situs (21-11-2026). Produk RKK di-seed dengan is_active = true seperti kategori lain.\n\nKonvensi: uang integer rupiah; waktu ISO 8601 dengan offset zona toko; paging {items, page, limit, total}; error {error: {code, message, field?, details?}}."
   },
   "servers": [
     {
@@ -3440,12 +3440,14 @@
           "image_url": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "example": "/products/SEMB027.webp"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Path relatif ke aset web: /products/{code}.webp. null bila belum ada foto."
           }
         },
         "required": [
