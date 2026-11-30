@@ -28,7 +28,7 @@ export function issueToken(user) {
   return { token, expires_at: toStoreTime(jwt.decode(token).exp * 1000) }
 }
 
-const toApplication = (a) => ({
+export const toApplication = (a) => ({
   id: a.id,
   status: a.status,
   shop_name: a.shop_name,
