@@ -1,131 +1,170 @@
-import { Link, useOutletContext } from 'react-router'
-import { MapPin } from 'lucide-react'
-import { useApi } from '../lib/useApi.js'
-import { formatPhone, hoursToday, nextOpening } from '../lib/format.js'
-import ProductCard, { ProductCardSkeleton } from '../components/ProductCard.jsx'
-import EmptyState from '../components/EmptyState.jsx'
+import { Link } from "react-router";
+import { MapPin, Plus, ShoppingBag, Truck } from "lucide-react";
+import { addToCart } from "../lib/cart.js";
+import { useToast } from "../components/ui.jsx";
 
-const STEPS = [
-  'Pilih barang dan jumlahnya',
-  'Pilih antar atau ambil di toko',
-  'Bayar lewat QRIS, lalu unggah bukti bayar',
-  'Toko mengecek pembayaran, lalu barang disiapkan',
-]
+const CATEGORIES = [
+  "Sembako",
+  "Minyak & Bumbu",
+  "Minuman",
+  "Camilan",
+  "Kebutuhan Rumah",
+  "Telur & Segar",
+];
 
-// Belum ada: H-2a cek alamat, H-3 Pesan lagi (butuh login), tombol Tanya toko.
+const SAMPLE_PRODUCTS = [
+  { id: "p1", name: "Minyak Goreng Bimoli 2L", unit: "Pouch 2L", price: 36500 },
+  { id: "p2", name: "Beras Ramos Setra 5kg", unit: "Karung 5kg", price: 72000 },
+  {
+    id: "p3",
+    name: "Gula Pasir Gulaku 1kg",
+    unit: "Bungkus 1kg",
+    price: 17500,
+  },
+  {
+    id: "p4",
+    name: "Telur Ayam Negeri",
+    unit: "1 kg (±16 butir)",
+    price: 28000,
+  },
+];
+
 export default function Home() {
-  const { store } = useOutletContext()
-  const categories = useApi('/categories')
-  const top = useApi('/analytics/top-products?limit=6')
+  const toast = useToast();
+
+  function handleAdd(product) {
+    addToCart(product);
+    toast?.(`${product.name} masuk keranjang`);
+  }
 
   return (
-    <div className="page space-y-8 py-6 lg:py-10">
-      <Welcome store={store} />
-
-      {categories.error && top.error ? (
-        <EmptyState error title="Daftar barang belum bisa dimuat." hint="Periksa koneksi lalu coba lagi.">
-          <button
-            className="btn-secondary"
-            onClick={() => {
-              categories.reload()
-              top.reload()
-            }}
-          >
-            Coba lagi
-          </button>
-        </EmptyState>
-      ) : (
-        <>
-          <Categories {...categories} />
-          <TopProducts {...top} />
-        </>
-      )}
-
-      <section aria-labelledby="cara-pesan">
-        <h2 id="cara-pesan" className="mb-3 text-heading">
-          Cara pesan
-        </h2>
-        <ol className="grid gap-2 lg:grid-cols-4 lg:gap-6">
-          {STEPS.map((step, i) => (
-            <li key={step} className="flex gap-3 lg:flex-col lg:gap-1">
-              <span className="text-meta tabular-nums">{i + 1}</span>
-              {step}
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
-  )
-}
-
-function Welcome({ store }) {
-  const hours = store && hoursToday(store.opening_hours)
-  const reopen = store?.is_open_now === false && nextOpening(store.opening_hours)
-  return (
-    <section className="max-w-[60ch] space-y-2">
-      <h1 className="text-heading lg:text-[28px] lg:leading-9">{store?.tagline || 'Grosir Tera Bulen'}</h1>
-      <div className="flex gap-2 text-meta">
-        <MapPin size={18} className="mt-0.5 shrink-0 text-navy" aria-hidden />
-        <div>
-          <p>Antar maks. 5 km dari toko atau ambil di toko.</p>
-          {store && (
-            <div className="lg:hidden">
-              {hours && <p>Buka {hours}</p>}
-              <a href={`https://wa.me/${store.whatsapp}`} className="block">
-                WhatsApp {formatPhone(store.whatsapp)}
+    <div className="bg-gradient-to-b from-[#FBE4E8]/50 via-white to-white">
+      <div className="page py-5 lg:py-8">
+        <section className="relative overflow-hidden rounded-3xl bg-[#FBE4E8] px-6 py-8 sm:px-10 sm:py-12 lg:flex lg:items-center lg:justify-between lg:px-14">
+          <div className="relative z-10 max-w-lg">
+            <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-navy sm:text-4xl lg:text-[42px]">
+              Kebutuhan harian, tinggal klik.
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-meta sm:text-base">
+              Sembako, camilan, minuman, dan kebutuhan rumah diantar sampai
+              depan pintu.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                to="/katalog"
+                className="btn-primary rounded-full px-6 py-2.5 text-sm font-semibold"
+              >
+                Belanja sekarang
+              </Link>
+              <a
+                href="#kategori"
+                className="rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-navy shadow-2xs transition hover:bg-slate-50"
+              >
+                Lihat kategori
               </a>
             </div>
-          )}
-        </div>
-      </div>
-      {reopen && <p className="rounded-field bg-warn-tint px-3 py-2 text-warn">Toko sedang tutup. Pesanan diproses mulai {reopen}.</p>}
-    </section>
-  )
-}
+          </div>
 
-function Categories({ data, loading, error }) {
-  if (error) return null
-  return (
-    <section aria-labelledby="kategori">
-      <h2 id="kategori" className="mb-3 text-heading">
-        Kategori
-      </h2>
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
-        {loading && !data
-          ? Array.from({ length: 5 }, (_, i) => <span key={i} className="chip w-28 bg-pink-soft shadow-none" aria-hidden />)
-          : data.map((c) => (
-              <Link key={c.id} to={`/katalog?kategori=${c.id}`} className="chip">
-                {c.name}
+          <div className="mt-8 flex items-center justify-center lg:mt-0">
+            <div className="relative flex size-48 items-center justify-center rounded-full bg-rose-300/40 sm:size-60">
+              <div className="flex size-36 flex-col items-center justify-center rounded-3xl border border-white/60 bg-white/80 p-4 text-center shadow-sm backdrop-blur-xs sm:size-44">
+                <ShoppingBag size={44} className="text-[#C82D65]" />
+                <span className="mt-2 text-xs font-bold text-navy">
+                  Grosir & Eceran
+                </span>
+                <span className="text-[11px] text-meta">
+                  Siap antar hari ini
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:mt-6 lg:gap-5">
+          <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-white px-5 py-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#FBE4E8] text-navy">
+              <MapPin size={18} aria-hidden />
+            </span>
+            <p className="text-xs font-bold text-navy sm:text-sm">
+              Antar sampai 5 km dari toko
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-white px-5 py-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#FBE4E8] text-navy">
+              <Truck size={18} aria-hidden />
+            </span>
+            <p className="text-xs font-bold text-navy sm:text-sm">
+              Gratis ongkir mulai Rp 100.000
+            </p>
+          </div>
+        </section>
+
+        <section id="kategori" className="mt-8 lg:mt-10">
+          <h2 className="mb-4 text-lg font-bold text-navy sm:text-xl">
+            Kategori
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {CATEGORIES.map((cat, idx) => (
+              <Link
+                key={cat}
+                to={`/katalog?kategori=${encodeURIComponent(cat)}`}
+                className={`flex h-24 flex-col justify-end rounded-2xl p-4 text-sm font-bold text-navy transition hover:brightness-95 ${
+                  idx % 2 === 0 ? "bg-[#FBE4E8]/70" : "bg-[#FDF2E9]"
+                }`}
+              >
+                {cat}
               </Link>
             ))}
-      </div>
-    </section>
-  )
-}
+          </div>
+        </section>
 
-// Bagian ini pelengkap: disembunyikan bila gagal atau datanya kurang dari 4.
-function TopProducts({ data, loading, error }) {
-  const items = data?.items ?? []
-  if (error || (!loading && items.length < 4)) return null
-  return (
-    <section aria-labelledby="terlaris">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 id="terlaris" className="text-heading">
-          Paling sering dibeli
-        </h2>
-        <Link to="/katalog?urut=terlaris" className="link lg:btn-secondary lg:text-navy lg:no-underline">
-          Lihat semua
-        </Link>
-      </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6 lg:gap-4">
-        {loading && !data
-          ? Array.from({ length: 4 }, (_, i) => <ProductCardSkeleton key={i} />)
-          : items.slice(0, 6).map((p, i) => (
-              <div key={p.id} className={i >= 4 ? 'hidden md:block' : undefined}>
-                <ProductCard product={p} eager />
+        <section className="mt-8 lg:mt-10">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-bold text-navy sm:text-xl">
+              Kebutuhan Harian
+            </h2>
+            <Link
+              to="/katalog"
+              className="text-xs font-semibold text-navy underline sm:text-sm"
+            >
+              Lihat semua
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-5">
+            {SAMPLE_PRODUCTS.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between rounded-2xl border border-line bg-white p-4"
+              >
+                <div>
+                  <div className="mb-3 flex aspect-square w-full items-center justify-center rounded-xl bg-[#FBE4E8]/50 text-meta">
+                    <ShoppingBag size={28} />
+                  </div>
+                  <h3 className="line-clamp-2 text-sm font-bold text-navy">
+                    {item.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-meta">{item.unit}</p>
+                </div>
+
+                <div className="mt-4">
+                  <p className="mb-2.5 text-sm font-extrabold text-navy">
+                    Rp {item.price.toLocaleString("id-ID")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleAdd(item)}
+                    className="btn-primary flex h-9 w-full items-center justify-center gap-1 rounded-full text-xs font-semibold"
+                  >
+                    <Plus size={15} /> Keranjang
+                  </button>
+                </div>
               </div>
             ))}
+          </div>
+        </section>
       </div>
-    </section>
-  )
+    </div>
+  );
 }
