@@ -1,0 +1,66 @@
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+import jwt from 'jsonwebtoken'
+import { query } from '../config/db.js'
+import { env } from '../config/env.js'
+import { toStoreTime } from '../lib/time.js'
+
+const scryptAsync = promisify(scrypt)
+
+export const PHONE_PATTERN = /^(\+62|62|0)8[0-9]{7,12}$/
+export const normalizePhone = (phone) => phone.replace(/^(\+62|62|0)/, '62')
+
+export async function hashPassword(password) {
+  const salt = randomBytes(16)
+  const hash = await scryptAsync(password, salt, 64)
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`
+}
+
+export async function verifyPassword(password, stored) {
+  const [, salt, hash] = stored.split('$')
+  if (!salt || !hash) return false
+  const actual = await scryptAsync(password, Buffer.from(salt, 'hex'), 64)
+  return timingSafeEqual(actual, Buffer.from(hash, 'hex'))
+}
+
+export function issueToken(user) {
+  const token = jwt.sign({ sub: String(user.id), role: user.role }, env.JWT_SECRET, { expiresIn: '7d' })
+  return { token, expires_at: toStoreTime(jwt.decode(token).exp * 1000) }
+}
+
+export const toApplication = (a) => ({
+  id: a.id,
+  status: a.status,
+  shop_name: a.shop_name,
+  shop_address: a.shop_address,
+  note: a.note,
+  submitted_at: toStoreTime(a.submitted_at),
+  decided_at: toStoreTime(a.decided_at),
+  rejection_message: a.rejection_message,
+})
+
+// Bentuk User di contract, dengan pengajuan warung terakhir.
+export async function getUser(id, db = { query }) {
+  const { rows } = await db.query(
+    `select u.id, u.name, u.shop_name, u.phone, u.role, u.price_tier, u.created_at, to_jsonb(a) as application
+     from users u
+     left join lateral (
+       select * from wholesale_applications w where w.user_id = u.id order by w.submitted_at desc, w.id desc limit 1
+     ) a on true
+     where u.id = $1`,
+    [id],
+  )
+  const u = rows[0]
+  if (!u) return null
+  return {
+    id: u.id,
+    name: u.name,
+    shop_name: u.shop_name,
+    phone: u.phone,
+    role: u.role,
+    price_tier: u.price_tier,
+    wholesale_status: u.application?.status ?? 'none',
+    wholesale_application: u.application && toApplication(u.application),
+    created_at: toStoreTime(u.created_at),
+  }
+}

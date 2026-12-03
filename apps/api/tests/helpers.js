@@ -20,14 +20,14 @@ export async function makeCategory({ code, name } = {}) {
   return rows[0]
 }
 
-export async function makeProduct({ category_id, stock = 50, retail_price = 5000, wholesale_price = 4500, is_active = true, ...rest } = {}) {
+export async function makeProduct({ category_id, stock = 50, retail_price = 5000, wholesale_price = 4500, is_active = true, ipos_sold_total = 0, image_url = null, ...rest } = {}) {
   const n = next()
   const category = category_id ?? (await makeCategory()).id
   const row = { code: `P${n}`, name: `Produk ${n}`, ipos_name: `PRODUK ${n}`, unit: 'PCS', ...rest }
   const { rows } = await query(
-    `insert into products (code, name, ipos_name, category_id, unit, retail_price, wholesale_price, stock, is_active)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
-    [row.code, row.name, row.ipos_name, category, row.unit, retail_price, wholesale_price, stock, is_active],
+    `insert into products (code, name, ipos_name, category_id, unit, retail_price, wholesale_price, stock, is_active, ipos_sold_total, image_url)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning *`,
+    [row.code, row.name, row.ipos_name, category, row.unit, retail_price, wholesale_price, stock, is_active, ipos_sold_total, image_url],
   )
   return rows[0]
 }
