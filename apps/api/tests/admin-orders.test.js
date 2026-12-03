@@ -1,0 +1,102 @@
+import request from 'supertest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { createApp } from '../src/app.js'
+import { query } from '../src/config/db.js'
+import { makeProduct, makeUser, tokenFor } from './helpers.js'
+
+vi.mock('../src/lib/storage.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  uploadObject: vi.fn(async () => {}),
+  signedUrl: vi.fn(async (bucket, path) => `https://storage.test/${bucket}/${path}`),
+}))
+
+const api = () => request(createApp())
+const as = (user) => ({ Authorization: `Bearer ${tokenFor(user)}` })
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])
+
+let owner, buyer, gula, mie, orderId
+const stockOf = async (p) => (await query('select stock from products where id = $1', [p.id])).rows[0].stock
+const verify = (id = orderId) => api().post(`/api/v1/admin/orders/${id}/verify`).set(as(owner)).send()
+const reject = (body, id = orderId) => api().post(`/api/v1/admin/orders/${id}/reject`).set(as(owner)).send(body)
+
+// Pesanan antar berisi 2 gula + 3 mie yang buktinya sudah diunggah.
+beforeEach(async () => {
+  await query(`insert into store (id, name, address, lat, lng, whatsapp, opening_hours) values (1, 'Toko', 'Jl. Test', -6.9, 107.7, '628100', '[]')`)
+  owner = await makeUser({ role: 'owner', phone: '6281299999999' })
+  buyer = await makeUser({ name: 'Siti' })
+  gula = await makeProduct({ stock: 10, name: 'Gula' })
+  mie = await makeProduct({ stock: 5, name: 'Mie' })
+  const r = await api()
+    .post('/api/v1/orders')
+    .set(as(buyer))
+    .send({
+      items: [{ product_id: gula.id, qty: 2 }, { product_id: mie.id, qty: 3 }],
+      fulfillment: 'delivery', address: 'Jl. Manisi 1', lat: -6.91, lng: 107.7,
+      recipient_name: 'Siti', recipient_phone: '081234567890',
+    })
+  orderId = r.body.id
+  await api().post(`/api/v1/orders/${orderId}/payment-proof`).set(as(buyer)).attach('image', PNG, 'b.png')
+})
+
+describe('POST /admin/orders/{id}/verify', () => {
+  test('stok dipotong, status processing, aksi berikutnya diantar, notifikasi terbaca', async () => {
+    const r = await verify()
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ status: 'processing', next_action: 'mark_out_for_delivery', customer: { id: buyer.id, name: 'Siti', price_tier: 'retail' } })
+    expect(r.body.items).toMatchObject([
+      { name: 'Gula', qty: 2, current_stock: 8, stock_sufficient: true },
+      { name: 'Mie', qty: 3, current_stock: 2, stock_sufficient: false }, // sisa stok setelah dipotong
+    ])
+    expect([await stockOf(gula), await stockOf(mie)]).toEqual([8, 2])
+    expect(r.body.timeline.slice(0, 4).map((s) => s.state)).toEqual(['done', 'done', 'done', 'current'])
+    expect((await query('select count(*)::int n from notifications where read_at is null and order_id is not null')).rows[0].n).toBe(0)
+  })
+
+  test('diverifikasi dua kali → 409 INVALID_STATUS, stok tidak dipotong lagi', async () => {
+    await verify()
+    const again = await verify()
+    expect(again.status).toBe(409)
+    expect(again.body.error.code).toBe('INVALID_STATUS')
+    expect(await stockOf(gula)).toBe(8)
+  })
+
+  test('verifikasi bersamaan hanya satu yang memotong stok', async () => {
+    const results = await Promise.all([verify(), verify(), verify()])
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409])
+    expect(await stockOf(gula)).toBe(8)
+  })
+
+  test('stok sekarang kurang → 409 INSUFFICIENT_STOCK dengan barangnya; tidak ada stok yang dipotong', async () => {
+    await query('update products set stock = 1 where id = $1', [mie.id])
+    const detail = await api().get(`/api/v1/admin/orders/${orderId}`).set(as(owner))
+    expect(detail.body).toMatchObject({ next_action: 'verify', items: [{ stock_sufficient: true }, { stock_sufficient: false, current_stock: 1 }] })
+    const r = await verify()
+    expect(r.status).toBe(409)
+    expect(r.body.error).toMatchObject({ code: 'INSUFFICIENT_STOCK', details: [{ product_id: mie.id, name: 'Mie', qty: 3, current_stock: 1 }] })
+    expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 1])
+  })
+
+  test('pesanan tidak ada → 404; pembeli → 403', async () => {
+    expect((await verify(9999)).status).toBe(404)
+    expect((await api().post(`/api/v1/admin/orders/${orderId}/verify`).set(as(buyer)).send()).status).toBe(403)
+  })
+})
+
+describe('POST /admin/orders/{id}/reject', () => {
+  test('payment_rejected dengan alasan; pembeli melihatnya dan bisa unggah ulang; stok utuh', async () => {
+    const r = await reject({ reason: 'amount_mismatch', message: 'Transfer kurang Rp 1.000' })
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({ status: 'payment_rejected', next_action: null, rejection: { reason: 'amount_mismatch', message: 'Transfer kurang Rp 1.000' } })
+    expect(await stockOf(gula)).toBe(10)
+    const mine = await api().get(`/api/v1/orders/${orderId}`).set(as(buyer))
+    expect(mine.body.rejection.reason).toBe('amount_mismatch')
+    const again = await api().post(`/api/v1/orders/${orderId}/payment-proof`).set(as(buyer)).attach('image', PNG, 'b.png')
+    expect(again.body).toMatchObject({ status: 'awaiting_verification', rejection: null })
+  })
+
+  test('alasan tidak dikenal → 422; bukan menunggu verifikasi → 409', async () => {
+    expect((await reject({ reason: 'lainnya' })).body.error).toMatchObject({ code: 'VALIDATION_ERROR', field: 'reason' })
+    await verify()
+    expect((await reject({ reason: 'other' })).body.error.code).toBe('INVALID_STATUS')
+  })
+})
