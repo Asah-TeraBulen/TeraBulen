@@ -1,7 +1,8 @@
 import { describe, expect, test, vi } from 'vitest'
 import { formatRupiah, formatPhone, hoursToday, nextOpening } from './format.js'
 import { readFilters, toApiQuery } from './catalog.js'
-import { api, ApiError } from './api.js'
+import { shippingFor } from './cart.js'
+import { api, ApiError, refreshSession, setToken } from './api.js'
 
 const hours = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, open: '07:00', close: '18:00', closed: day === 0 }))
 const at = (iso) => new Date(iso) // tanggal lokal tanpa zona
@@ -47,4 +48,47 @@ describe('api()', () => {
     vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch') })
     await expect(api('/store')).rejects.toMatchObject({ code: 'NETWORK_ERROR', message: 'Tidak bisa terhubung. Periksa koneksi internet.' })
   })
+})
+
+describe('sesi', () => {
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status })
+
+  test('401 → refresh sekali, ulangi request dengan token baru, cookie ikut dikirim', async () => {
+    setToken('lama')
+    const calls = []
+    vi.stubGlobal('fetch', async (url, init) => {
+      calls.push([url, init.headers.Authorization, init.credentials])
+      if (url.endsWith('/auth/refresh')) return json({ token: 'baru', user: { id: 1 } })
+      return init.headers.Authorization === 'Bearer baru' ? json({ id: 1 }) : json({ error: { code: 'UNAUTHORIZED', message: 'x' } }, 401)
+    })
+    expect(await api('/me')).toEqual({ id: 1 })
+    expect(calls).toEqual([
+      ['/api/v1/me', 'Bearer lama', 'include'],
+      ['/api/v1/auth/refresh', 'Bearer lama', 'include'],
+      ['/api/v1/me', 'Bearer baru', 'include'],
+    ])
+  })
+
+  test('refresh gagal → token dihapus, error 401 diteruskan', async () => {
+    setToken('lama')
+    vi.stubGlobal('fetch', async () => json({ error: { code: 'UNAUTHORIZED', message: 'Sesi berakhir.' } }, 401))
+    await expect(api('/me')).rejects.toMatchObject({ status: 401 })
+    let auth = 'belum'
+    vi.stubGlobal('fetch', async (url, init) => { auth = init.headers.Authorization; return json({}) })
+    await api('/store')
+    expect(auth).toBeUndefined()
+  })
+
+  test('refresh bersamaan hanya mengirim satu permintaan', async () => {
+    let n = 0
+    vi.stubGlobal('fetch', async () => { n++; return json({ token: 't', user: {} }) })
+    await Promise.all([refreshSession(), refreshSession()])
+    expect(n).toBe(1)
+  })
+})
+
+test('ongkir: gratis mulai Rp 50.000 atau ambil di toko, selain itu Rp 10.000', () => {
+  expect(shippingFor(49999, 'antar')).toBe(10000)
+  expect(shippingFor(50000, 'antar')).toBe(0)
+  expect(shippingFor(1000, 'ambil')).toBe(0)
 })

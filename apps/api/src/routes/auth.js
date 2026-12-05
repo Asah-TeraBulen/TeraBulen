@@ -37,6 +37,8 @@ const applyBody = z.object({
 export const authRoutes = express.Router()
 authRoutes.post('/auth/register', validate(registerBody), auth.register)
 authRoutes.post('/auth/login', validate(loginBody), auth.login)
+authRoutes.post('/auth/refresh', auth.refresh)
+authRoutes.post('/auth/logout', auth.logout)
 authRoutes.get('/me', requireAuth, auth.getMe)
 authRoutes.patch('/me', requireAuth, validate(updateBody), auth.updateMe)
 authRoutes.get('/me/wholesale-application', requireAuth, wholesale.getMyApplication)

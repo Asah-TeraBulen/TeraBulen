@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Box, Minus, Plus, Store, Trash2, Truck } from "lucide-react";
-import { getCart, removeFromCart, updateCartQty } from "../lib/cart.js";
+import {
+  FREE_SHIPPING_MIN,
+  getCart,
+  removeFromCart,
+  shippingFor,
+  updateCartQty,
+} from "../lib/cart.js";
 import EmptyState from "../components/EmptyState.jsx";
-
-const FREE_SHIPPING_MIN = 100000;
-const DELIVERY_FEE = 10000;
 
 export default function Cart() {
   const [items, setItems] = useState([]);
@@ -26,9 +29,7 @@ export default function Cart() {
 
   const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const isFreeShipping = subtotal >= FREE_SHIPPING_MIN;
-  const shippingCost =
-    deliveryMethod === "ambil" || isFreeShipping ? 0 : DELIVERY_FEE;
+  const shippingCost = shippingFor(subtotal, deliveryMethod);
   const grandTotal = subtotal + shippingCost;
   const remainingForFree = Math.max(0, FREE_SHIPPING_MIN - subtotal);
 

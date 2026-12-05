@@ -2,33 +2,30 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { useToast } from "../components/ui.jsx";
+import { useAuth } from "../lib/auth.jsx";
 
 export default function Login() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
+  const { login } = useAuth();
 
-  function handleLogin(e) {
+  async function handleLogin(e) {
     e.preventDefault();
-
-    // SIMULASI ROLE: Nomor 0811111111 masuk sebagai Pemilik Toko
-    const isOwner = phone.trim() === "0811111111";
-
-    const userData = {
-      phone: phone.trim(),
-      role: isOwner ? "owner" : "buyer",
-      name: isOwner ? "Pemilik Toko" : "Pelanggan",
-    };
-
-    localStorage.setItem("terabulen_user", JSON.stringify(userData));
-    toast?.("Berhasil masuk!");
-
-    if (userData.role === "owner") {
-      navigate("/dashboard-pemilik");
-    } else {
-      navigate("/");
+    setError(null);
+    setSubmitting(true);
+    try {
+      const user = await login(phone.trim(), password);
+      toast?.("Berhasil masuk!");
+      navigate(user.role === "owner" ? "/dashboard-pemilik" : "/");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -103,11 +100,18 @@ export default function Login() {
             </p>
           </div>
 
+          {error && (
+            <p role="alert" className="text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
+
           <button
             type="submit"
-            className="btn-primary mt-2 h-11 w-full justify-center rounded-full text-sm font-semibold"
+            disabled={submitting}
+            className="btn-primary mt-2 h-11 w-full justify-center rounded-full text-sm font-semibold disabled:opacity-60"
           >
-            Masuk
+            {submitting ? "Memproses…" : "Masuk"}
           </button>
         </form>
 

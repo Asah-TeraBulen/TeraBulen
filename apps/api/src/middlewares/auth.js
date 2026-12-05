@@ -9,7 +9,7 @@ async function userFromToken(req) {
   if (scheme !== 'Bearer' || !token) return null
   let claims
   try {
-    claims = jwt.verify(token, env.JWT_SECRET)
+    claims = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] })
   } catch {
     return null
   }

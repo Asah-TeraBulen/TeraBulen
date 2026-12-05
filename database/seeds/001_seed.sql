@@ -26,7 +26,6 @@ on conflict (id) do update set
   address = excluded.address,
   opening_hours = excluded.opening_hours;
 
--- 2. Data Kategori (5 kategori dari CSV)
 insert into categories (code, name) values
   ('CAM', 'Sembako & Kebutuhan Pokok'),
   ('DET', 'Sabun & Kebutuhan Rumah Tangga'),
@@ -36,7 +35,7 @@ insert into categories (code, name) values
 on conflict (code) do update set
   name = excluded.name;
 
--- 3. Data Produk (32 produk dari katalog_produk_terabulen.csv)
+-- Produk dari data/synthetic/katalog_produk_terabulen.csv.
 insert into products (
   code, name, ipos_name, category_id, unit, retail_price, wholesale_price, stock, ipos_sold_total
 ) values

@@ -1,17 +1,25 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+} from "react-router";
 import { QrCode, Store, Truck } from "lucide-react";
-import { clearCart, getCart } from "../lib/cart.js";
+import { clearCart, getCart, shippingFor } from "../lib/cart.js";
+import { api } from "../lib/api.js";
+import { hoursToday } from "../lib/format.js";
 import { useToast } from "../components/ui.jsx";
+import { useAuth } from "../lib/auth.jsx";
 
 export default function Checkout() {
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
 
-  const savedUser = JSON.parse(
-    localStorage.getItem("terabulen_user") || "null",
-  );
+  const { user: savedUser } = useAuth();
+  const { store } = useOutletContext();
   const [items, setItems] = useState([]);
   const [deliveryMethod, setDeliveryMethod] = useState(
     location.state?.deliveryMethod || "antar",
@@ -19,6 +27,11 @@ export default function Checkout() {
   const [address, setAddress] = useState(savedUser?.address || "");
   const [receiverName, setReceiverName] = useState(savedUser?.name || "");
   const [receiverPhone, setReceiverPhone] = useState(savedUser?.phone || "");
+  const [coords, setCoords] = useState(null);
+  const [delivery, setDelivery] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const cartItems = getCart();
@@ -29,22 +42,71 @@ export default function Checkout() {
     setItems(cartItems);
   }, [navigate]);
 
-  function handleUseCurrentLocation() {
-    setAddress("Jl. Manisi No. 45, Kel. Cipadung, Kec. Cibiru, Kota Bandung");
-    toast?.("Lokasi saat ini berhasil diisi");
-  }
-
-  function handleSubmitOrder(e) {
-    e.preventDefault();
-    clearCart();
-    toast?.("Pesanan berhasil dibuat! Silakan selesaikan pembayaran QRIS.");
-    navigate("/");
-  }
-
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shippingCost =
-    deliveryMethod === "ambil" || subtotal >= 100000 ? 0 : 10000;
+  const shippingCost = shippingFor(subtotal, deliveryMethod);
   const grandTotal = subtotal + shippingCost;
+  const pickupHours = hoursToday(store?.opening_hours);
+
+  if (!savedUser) return <Navigate to="/masuk" replace />;
+
+  // Koordinat dari GPS perangkat, lalu jaraknya dicek server; alamat tetap diketik pembeli.
+  function handleUseCurrentLocation() {
+    if (!navigator.geolocation) {
+      toast?.("Perangkat ini tidak bisa membaca lokasi.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        try {
+          setDelivery(await api("/delivery/check", { method: "POST", body: { ...point, subtotal } }));
+          setCoords(point);
+        } catch (err) {
+          toast?.(err.message);
+        } finally {
+          setLocating(false);
+        }
+      },
+      () => {
+        setLocating(false);
+        toast?.("Izin lokasi ditolak. Aktifkan lokasi di browser, lalu coba lagi.");
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  }
+
+  async function handleSubmitOrder(e) {
+    e.preventDefault();
+    const isDelivery = deliveryMethod === "antar";
+    if (isDelivery && !coords) {
+      setError("Tekan \"Pakai lokasi saya\" dulu supaya jarak antar bisa dicek.");
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      const order = await api("/orders", {
+        method: "POST",
+        body: {
+          items: items.map((i) => ({ product_id: i.id, qty: i.qty, price: i.price })),
+          fulfillment: isDelivery ? "delivery" : "pickup",
+          address: isDelivery ? address.trim() : null,
+          lat: isDelivery ? coords.lat : null,
+          lng: isDelivery ? coords.lng : null,
+          recipient_name: receiverName.trim(),
+          recipient_phone: receiverPhone.trim(),
+        },
+      });
+      clearCart();
+      toast?.(`Pesanan ${order.code} dibuat. Bayar dengan QRIS dalam 1 jam.`);
+      navigate("/");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-[#FBE4E8]/40 via-white to-white py-6 lg:py-10">
@@ -102,7 +164,7 @@ export default function Checkout() {
                         Ambil di toko
                       </p>
                       <p className="text-xs text-meta">
-                        Gratis · buka 07.00–21.00
+                        {pickupHours ? `Gratis · buka ${pickupHours}` : "Gratis"}
                       </p>
                     </div>
                   </div>
@@ -137,14 +199,29 @@ export default function Checkout() {
                   <button
                     type="button"
                     onClick={handleUseCurrentLocation}
-                    className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-navy hover:bg-slate-50"
+                    disabled={locating}
+                    className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-navy hover:bg-slate-50 disabled:opacity-60"
                   >
-                    Pakai lokasi saya
+                    {locating ? "Membaca lokasi…" : "Pakai lokasi saya"}
                   </button>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                    Bisa diantar
-                  </span>
-                  <span className="text-xs text-meta">± 1,8 km dari toko</span>
+                  {delivery && (
+                    <>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          delivery.deliverable
+                            ? "bg-ok-tint text-ok"
+                            : "bg-bad-tint text-bad"
+                        }`}
+                      >
+                        {delivery.deliverable
+                          ? "Bisa diantar"
+                          : `Di luar jangkauan ${delivery.radius_km} km`}
+                      </span>
+                      <span className="text-xs text-meta">
+                        ± {delivery.distance_km.toLocaleString("id-ID")} km dari toko
+                      </span>
+                    </>
+                  )}
                 </div>
               </section>
             )}
@@ -252,11 +329,17 @@ export default function Checkout() {
                   Rp {grandTotal.toLocaleString("id-ID")}
                 </span>
               </div>
+              {error && (
+                <p role="alert" className="mb-3 text-sm font-medium text-bad">
+                  {error}
+                </p>
+              )}
               <button
                 type="submit"
-                className="btn-primary h-11 w-full justify-center rounded-full text-sm font-semibold"
+                disabled={submitting}
+                className="btn-primary h-11 w-full justify-center rounded-full text-sm font-semibold disabled:opacity-60"
               >
-                Buat pesanan
+                {submitting ? "Memproses…" : "Buat pesanan"}
               </button>
             </section>
           </div>

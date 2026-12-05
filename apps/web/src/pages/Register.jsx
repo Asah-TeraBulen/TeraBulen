@@ -2,6 +2,15 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { useToast } from "../components/ui.jsx";
+import { useAuth } from "../lib/auth.jsx";
+
+// Pesan validasi API bersifat umum; di form ini sebutkan isian yang salah.
+const FIELD_ERRORS = {
+  name: "Nama wajib diisi.",
+  phone: "Nomor HP tidak valid. Contoh: 0812 3456 7890.",
+  password: "Kata sandi minimal 8 karakter.",
+  shop_name: "Nama warung terlalu panjang.",
+};
 
 export default function Register() {
   const [name, setName] = useState("");
@@ -9,23 +18,33 @@ export default function Register() {
   const [shopName, setShopName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
+  const { register } = useAuth();
 
-  function handleRegister(e) {
+  async function handleRegister(e) {
     e.preventDefault();
-
-    const newUser = {
-      name: name.trim(),
-      phone: phone.trim(),
-      hasShop,
-      shopName: hasShop ? shopName.trim() : null,
-      role: "buyer",
-    };
-
-    localStorage.setItem("terabulen_user", JSON.stringify(newUser));
-    toast?.("Akun berhasil dibuat!");
-    navigate("/");
+    setError(null);
+    setSubmitting(true);
+    try {
+      await register({
+        name: name.trim(),
+        phone: phone.trim(),
+        password,
+        shop_name: hasShop ? shopName.trim() : null,
+      });
+      toast?.("Akun berhasil dibuat!");
+      navigate("/");
+    } catch (err) {
+      setError(
+        (err.code === "VALIDATION_ERROR" && FIELD_ERRORS[err.field]) ||
+          err.message,
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -72,7 +91,6 @@ export default function Register() {
             />
           </div>
 
-          {/* Toggle Switch Warung/Toko */}
           <label className="flex cursor-pointer items-center gap-3 py-1">
             <input
               type="checkbox"
@@ -138,11 +156,18 @@ export default function Register() {
             />
           </div>
 
+          {error && (
+            <p role="alert" className="text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
+
           <button
             type="submit"
-            className="btn-primary mt-2 h-11 w-full justify-center rounded-full text-sm font-semibold"
+            disabled={submitting}
+            className="btn-primary mt-2 h-11 w-full justify-center rounded-full text-sm font-semibold disabled:opacity-60"
           >
-            Buat akun
+            {submitting ? "Memproses…" : "Buat akun"}
           </button>
         </form>
 

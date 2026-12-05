@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useAuth } from "../lib/auth.jsx";
 import {
   Bell,
   LayoutGrid,
@@ -14,8 +15,10 @@ export default function OwnerDashboard() {
   const [activeMenu, setActiveMenu] = useState("dasbor");
   const [showNotif, setShowNotif] = useState(false);
 
-  function handleLogout() {
-    localStorage.removeItem("terabulen_user");
+  const { logout } = useAuth();
+
+  async function handleLogout() {
+    await logout();
     navigate("/masuk");
   }
 
@@ -26,7 +29,7 @@ export default function OwnerDashboard() {
     { id: "warung", label: "Akun warung", Icon: Store, badge: 2 },
   ];
 
-  // Data simulasi (nanti tinggal diganti data dari API backend)
+  // Data simulasi; ganti dengan /admin/dashboard dan /admin/orders.
   const pendingOrders = [
     {
       id: "1042",

@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { MapPin, Plus, ShoppingBag, Truck } from "lucide-react";
-import { addToCart } from "../lib/cart.js";
+import { addToCart, FREE_SHIPPING_MIN } from "../lib/cart.js";
+import { formatRupiah } from "../lib/format.js";
 import { useToast } from "../components/ui.jsx";
 
 const CATEGORIES = [
@@ -95,7 +96,7 @@ export default function Home() {
               <Truck size={18} aria-hidden />
             </span>
             <p className="text-xs font-bold text-navy sm:text-sm">
-              Gratis ongkir mulai Rp 100.000
+              Gratis ongkir mulai {formatRupiah(FREE_SHIPPING_MIN)}
             </p>
           </div>
         </section>

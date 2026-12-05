@@ -29,12 +29,13 @@ export function createApp() {
   return app
 }
 
-// CORS hanya untuk WEB_ORIGIN; tanpa cookie karena auth lewat header Bearer.
+// CORS hanya untuk WEB_ORIGIN. Credentials diizinkan untuk cookie refresh (tb_refresh) bila web dan API beda origin dalam satu site.
 function cors(origin) {
   return (req, res, next) => {
     if (req.headers.origin === origin) {
       res.set('Access-Control-Allow-Origin', origin)
       res.set('Vary', 'Origin')
+      res.set('Access-Control-Allow-Credentials', 'true')
       if (req.method === 'OPTIONS') {
         res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE')
         res.set('Access-Control-Allow-Headers', 'Authorization,Content-Type')

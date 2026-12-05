@@ -1,7 +1,26 @@
 import { query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
 import { clearFailures, lockedFor, recordFailure } from '../lib/loginLimiter.js'
+import { endSession, rotateSession, startSession } from '../services/sessions.js'
 import { getUser, hashPassword, issueToken, normalizePhone, PHONE_PATTERN, verifyPassword } from '../services/users.js'
+
+const COOKIE = 'tb_refresh'
+// Path hanya /auth agar cookie tidak ikut request lain. Secure hanya lewat HTTPS, supaya dev di http://localhost tetap jalan.
+const cookieOptions = (req) => ({ httpOnly: true, secure: req.secure, sameSite: 'strict', path: '/api/v1/auth' })
+
+function readCookie(req) {
+  for (const part of (req.headers.cookie ?? '').split(';')) {
+    const [name, ...value] = part.trim().split('=')
+    if (name === COOKIE) return value.join('=') || null
+  }
+  return null
+}
+
+async function sendSession(req, res, status, user) {
+  const { token, expiresAt } = await startSession(user.id)
+  res.cookie(COOKIE, token, { ...cookieOptions(req), expires: expiresAt })
+  res.status(status).json({ ...issueToken(user), user })
+}
 
 // Hash pengganti agar login dengan nomor tak terdaftar butuh waktu yang sama (nomor tidak bisa ditebak dari waktu respons).
 const DUMMY_HASH = await hashPassword('tidak-dipakai')
@@ -25,7 +44,7 @@ export async function register(req, res) {
     }
     return getUser(rows[0].id, db)
   })
-  res.status(201).json({ ...issueToken(user), user })
+  await sendSession(req, res, 201, user)
 }
 
 export async function login(req, res) {
@@ -45,7 +64,26 @@ export async function login(req, res) {
   }
   clearFailures(key)
   const user = await getUser(rows[0].id)
+  await sendSession(req, res, 200, user)
+}
+
+export async function refresh(req, res) {
+  const token = readCookie(req)
+  const session = token && (await rotateSession(token))
+  if (!session) {
+    res.clearCookie(COOKIE, cookieOptions(req))
+    throw new AppError(401, 'REFRESH_INVALID', 'Sesi berakhir. Silakan masuk lagi.')
+  }
+  res.cookie(COOKIE, session.token, { ...cookieOptions(req), expires: session.expiresAt })
+  const user = await getUser(session.userId)
   res.json({ ...issueToken(user), user })
+}
+
+export async function logout(req, res) {
+  const token = readCookie(req)
+  if (token) await endSession(token)
+  res.clearCookie(COOKIE, cookieOptions(req))
+  res.sendStatus(204)
 }
 
 export async function getMe(req, res) {

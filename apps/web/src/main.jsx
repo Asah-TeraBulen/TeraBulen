@@ -6,6 +6,7 @@ import "./styles.css";
 import Layout from "./components/Layout.jsx";
 import EmptyState from "./components/EmptyState.jsx";
 import { ToastProvider } from "./components/ui.jsx";
+import { AuthProvider } from "./lib/auth.jsx";
 import Home from "./pages/Home.jsx";
 import Catalog from "./pages/Catalog.jsx";
 import Login from "./pages/Login.jsx";
@@ -32,9 +33,9 @@ function NotFound() {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ToastProvider>
+      <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* Rute Pembeli (Menggunakan Layout Navbar & Footer Toko) */}
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="katalog" element={<Catalog />} />
@@ -43,11 +44,9 @@ createRoot(document.getElementById("root")).render(
             <Route path="*" element={<NotFound />} />
           </Route>
 
-          {/* Rute Autentikasi (Tampilan penuh tanpa Navbar Toko) */}
           <Route path="masuk" element={<Login />} />
           <Route path="daftar" element={<Register />} />
 
-          {/* Rute Dashboard Pemilik (Terpisah dari tampilan pembeli) */}
           <Route
             path="dashboard-pemilik"
             element={
@@ -59,6 +58,7 @@ createRoot(document.getElementById("root")).render(
           />
         </Routes>
       </BrowserRouter>
+      </AuthProvider>
     </ToastProvider>
   </StrictMode>,
 );

@@ -1,5 +1,12 @@
 const CART_KEY = "terabulen_cart";
 
+// Sama dengan aturan contract; server tetap menghitung ulang ongkir saat pesanan dibuat.
+export const FREE_SHIPPING_MIN = 50000;
+export const SHIPPING_FEE = 10000;
+
+export const shippingFor = (subtotal, method) =>
+  method === "ambil" || subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
+
 export function getCart() {
   try {
     return JSON.parse(localStorage.getItem(CART_KEY)) || [];
@@ -10,6 +17,7 @@ export function getCart() {
 
 export function saveCart(items) {
   localStorage.setItem(CART_KEY, JSON.stringify(items));
+  // Badge keranjang di Layout mendengarkan event ini.
   window.dispatchEvent(new Event("cart-updated"));
 }
 

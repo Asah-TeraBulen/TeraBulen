@@ -68,7 +68,9 @@ export async function listProducts(req, res) {
     and ($1::text is null or p.name ilike $1 or p.ipos_name ilike $1)
     and ($2::bigint is null or p.category_id = $2)
     and (not $3 or p.stock > 0)`
+  // % dan _ dari pembeli di-escape supaya dicari sebagai huruf biasa, bukan wildcard ILIKE.
   const params = [q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null, category ?? null, available ?? false]
+  // p.id di akhir ORDER BY: urutan tetap antarhalaman bila nilai sort sama.
   const [items, count] = await Promise.all([
     query(
       `select ${PRODUCT_COLUMNS} from products p join categories c on c.id = p.category_id

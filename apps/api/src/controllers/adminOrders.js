@@ -4,7 +4,6 @@ import { getAdminOrder } from '../services/orders.js'
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
 
-// Kunci baris pesanan dan pastikan sedang menunggu verifikasi.
 async function lockAwaitingVerification(db, id) {
   const { rows } = await db.query('select status from orders where id = $1 for update', [id])
   if (!rows[0]) throw notFound()

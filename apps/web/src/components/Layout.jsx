@@ -21,21 +21,16 @@ import {
   X,
 } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
+import { useAuth } from "../lib/auth.jsx";
 import { formatPhone, hoursToday } from "../lib/format.js";
 
 export default function Layout() {
   const store = useApi("/store");
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+  const { user, logout } = useAuth();
 
-  useEffect(() => {
-    const saved = localStorage.getItem("terabulen_user");
-    setUser(saved ? JSON.parse(saved) : null);
-  }, []);
-
-  function handleLogout() {
-    localStorage.removeItem("terabulen_user");
-    setUser(null);
+  async function handleLogout() {
+    await logout();
     navigate("/masuk");
   }
 

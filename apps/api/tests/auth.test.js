@@ -27,7 +27,7 @@ test('hash kata sandi: scrypt dengan salt, cocok hanya untuk kata sandi yang ben
 })
 
 describe('POST /auth/register', () => {
-  test('akun eceran baru, HP disimpan 62xxx, langsung dapat token 7 hari', async () => {
+  test('akun eceran baru, HP disimpan 62xxx, langsung dapat access token 15 menit', async () => {
     const r = await register({ phone: '+6281234567890' })
     expect(r.status).toBe(201)
     expect(r.body.user).toMatchObject({
@@ -43,7 +43,7 @@ describe('POST /auth/register', () => {
     expect(r.body.expires_at).toMatch(ISO_WIB)
     const { sub, role, exp, iat } = jwt.decode(r.body.token)
     expect({ sub, role }).toEqual({ sub: String(r.body.user.id), role: 'customer' })
-    expect(exp - iat).toBe(7 * 24 * 3600)
+    expect(exp - iat).toBe(15 * 60)
     const { rows } = await query('select password_hash from users')
     expect(rows[0].password_hash).not.toContain('rahasia123')
   })
@@ -171,4 +171,77 @@ test('token dari login membuka harga warung di katalog setelah akun disetujui', 
                values ('P1', 'Mie', 'MIE', 1, 'PCS', 3000, 2700, 10)`)
   const r = await api().get('/api/v1/products').set('Authorization', `Bearer ${body.token}`)
   expect(r.body.items[0]).toMatchObject({ price: 2700, price_tier: 'wholesale' })
+})
+
+describe('sesi: refresh token di cookie', () => {
+  const cookieOf = (r) => r.headers['set-cookie']?.find((c) => c.startsWith('tb_refresh='))
+  const valueOf = (cookie) => cookie.split(';')[0]
+  const refresh = (cookie) => {
+    const req = api().post('/api/v1/auth/refresh')
+    return cookie ? req.set('Cookie', cookie) : req
+  }
+
+  test('login memasang cookie HttpOnly SameSite=Strict di path /api/v1/auth, berlaku 30 hari; DB hanya menyimpan hash', async () => {
+    await register({})
+    const r = await login('081234567890', 'rahasia123')
+    const cookie = cookieOf(r)
+    expect(cookie).toMatch(/HttpOnly/)
+    expect(cookie).toMatch(/SameSite=Strict/)
+    expect(cookie).toMatch(/Path=\/api\/v1\/auth/)
+    const days = (new Date(cookie.match(/Expires=([^;]+)/)[1]) - Date.now()) / 86400000
+    expect(days).toBeGreaterThan(29.9)
+    expect(days).toBeLessThanOrEqual(30)
+    const raw = valueOf(cookie).split('=')[1]
+    const { rows } = await query('select token_hash from refresh_tokens')
+    expect(rows).toHaveLength(2) // register + login
+    expect(rows.map((t) => t.token_hash)).not.toContain(raw)
+  })
+
+  test('refresh → access token + user baru, cookie diputar, token lama ditolak', async () => {
+    const first = cookieOf(await register({}))
+    const r = await refresh(valueOf(first))
+    expect(r.status).toBe(200)
+    expect(r.body.user.phone).toBe('6281234567890')
+    expect((await api().get('/api/v1/me').set('Authorization', `Bearer ${r.body.token}`)).status).toBe(200)
+    const second = cookieOf(r)
+    expect(valueOf(second)).not.toBe(valueOf(first))
+    // Masa sesi tidak bertambah karena refresh.
+    expect(second.match(/Expires=([^;]+)/)[1]).toBe(first.match(/Expires=([^;]+)/)[1])
+    expect((await refresh(valueOf(second))).status).toBe(200)
+  })
+
+  test('token lama dipakai ulang → seluruh sesi login itu dicabut, sesi lain tetap', async () => {
+    const first = valueOf(cookieOf(await register({})))
+    const other = valueOf(cookieOf(await login('081234567890', 'rahasia123')))
+    const second = valueOf(cookieOf(await refresh(first)))
+    const reuse = await refresh(first)
+    expect(reuse.status).toBe(401)
+    expect(reuse.body.error.code).toBe('REFRESH_INVALID')
+    expect(cookieOf(reuse)).toMatch(/Expires=Thu, 01 Jan 1970/)
+    expect((await refresh(second)).status).toBe(401)
+    expect((await refresh(other)).status).toBe(200)
+  })
+
+  test('tanpa cookie, cookie asal, atau sesi lewat 30 hari → 401 REFRESH_INVALID', async () => {
+    const cookie = valueOf(cookieOf(await register({})))
+    expect((await refresh()).body.error.code).toBe('REFRESH_INVALID')
+    expect((await refresh('tb_refresh=asal')).status).toBe(401)
+    await query(`update refresh_tokens set session_expires_at = now() - interval '1 second'`)
+    expect((await refresh(cookie)).status).toBe(401)
+  })
+
+  test('logout mencabut sesi dan menghapus cookie; tanpa cookie tetap 204', async () => {
+    const cookie = valueOf(cookieOf(await register({})))
+    const r = await api().post('/api/v1/auth/logout').set('Cookie', cookie)
+    expect(r.status).toBe(204)
+    expect(cookieOf(r)).toMatch(/Expires=Thu, 01 Jan 1970/)
+    expect((await refresh(cookie)).status).toBe(401)
+    expect((await api().post('/api/v1/auth/logout')).status).toBe(204)
+  })
+
+  test('token dengan algoritma none ditolak', async () => {
+    const user = await makeUser()
+    const none = jwt.sign({ sub: String(user.id), role: 'customer' }, null, { algorithm: 'none' })
+    expect((await api().get('/api/v1/me').set('Authorization', `Bearer ${none}`)).status).toBe(401)
+  })
 })

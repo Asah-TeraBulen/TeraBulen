@@ -24,7 +24,7 @@ export async function verifyPassword(password, stored) {
 }
 
 export function issueToken(user) {
-  const token = jwt.sign({ sub: String(user.id), role: user.role }, env.JWT_SECRET, { expiresIn: '7d' })
+  const token = jwt.sign({ sub: String(user.id), role: user.role }, env.JWT_SECRET, { expiresIn: '15m' })
   return { token, expires_at: toStoreTime(jwt.decode(token).exp * 1000) }
 }
 
