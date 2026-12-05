@@ -69,6 +69,13 @@
   }
 }
 
+/* Ilustrasi hero melayang pelan (H-2); dimatikan lewat motion-safe. */
+@keyframes float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
 /* Latar layar pembeli: gradien lembut pink-soft → cream → putih. */
 @utility bg-buyer {
   background-image: linear-gradient(
@@ -292,23 +299,6 @@ input:checked + .slider:before {
   transform: translateX(20px);
 }
 
-.btn-primary {
-  width: 100%;
-  padding: 14px;
-  background-color: var(--primary-magenta);
-  color: white;
-  border: none;
-  border-radius: 999px; /* Pill shape seperti Figma */
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-  margin-top: 8px;
-  transition: background-color 0.2s;
-}
-
-.btn-primary:hover {
-  background-color: var(--primary-hover);
-}
 
 .auth-footer-link {
   text-align: center;

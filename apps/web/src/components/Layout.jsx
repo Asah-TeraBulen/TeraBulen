@@ -82,6 +82,7 @@ function Header({ user, onLogout }) {
             Beranda
           </TopLink>
           <TopLink to="/katalog">Katalog</TopLink>
+          <CategoryMenu />
         </nav>
 
         <SearchBox />
@@ -161,6 +162,58 @@ function Header({ user, onLogout }) {
         )}
       </div>
     </header>
+  );
+}
+
+// C-01: dropdown Kategori di navbar desktop, isinya dari /categories.
+function CategoryMenu() {
+  const categories = useApi("/categories").data ?? [];
+  const [open, setOpen] = useState(false);
+  const ref = useRef();
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => {
+      if (e.key === "Escape" || (e.type === "pointerdown" && !ref.current?.contains(e.target))) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen(!open)}
+        className={`flex items-center gap-1 text-sm transition-colors hover:text-navy ${open ? "font-bold text-navy" : "font-medium text-meta"}`}
+      >
+        Kategori
+        <ChevronDown size={15} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <ul className="absolute top-full left-0 z-30 mt-3 w-64 rounded-card bg-white p-2 shadow-soft">
+          {categories.length === 0 && <li className="px-3 py-2 text-meta">Kategori belum bisa dimuat.</li>}
+          {categories.map((c) => (
+            <li key={c.id}>
+              <Link
+                to={`/katalog?kategori=${c.id}`}
+                onClick={() => setOpen(false)}
+                className="flex items-center justify-between gap-2 rounded-field px-3 py-2 text-navy hover:bg-rose-tint"
+              >
+                {c.name}
+                <span className="text-meta-d text-meta tabular-nums">{c.product_count}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

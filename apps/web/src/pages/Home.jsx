@@ -1,171 +1,150 @@
-import { Link } from "react-router";
-import { MapPin, Plus, ShoppingBag, Truck } from "lucide-react";
-import { addToCart, FREE_SHIPPING_MIN } from "../lib/cart.js";
-import { formatRupiah } from "../lib/format.js";
-import { useToast } from "../components/ui.jsx";
-
-const CATEGORIES = [
-  "Sembako",
-  "Minyak & Bumbu",
-  "Minuman",
-  "Camilan",
-  "Kebutuhan Rumah",
-  "Telur & Segar",
-];
-
-const SAMPLE_PRODUCTS = [
-  { id: "p1", name: "Minyak Goreng Bimoli 2L", unit: "Pouch 2L", price: 36500 },
-  { id: "p2", name: "Beras Ramos Setra 5kg", unit: "Karung 5kg", price: 72000 },
-  {
-    id: "p3",
-    name: "Gula Pasir Gulaku 1kg",
-    unit: "Bungkus 1kg",
-    price: 17500,
-  },
-  {
-    id: "p4",
-    name: "Telur Ayam Negeri",
-    unit: "1 kg (±16 butir)",
-    price: 28000,
-  },
-];
+import { Link, useOutletContext } from 'react-router'
+import { Clock, LayoutGrid, MapPin, Package, Truck } from 'lucide-react'
+import { useApi } from '../lib/useApi.js'
+import { formatRupiah, nextOpening } from '../lib/format.js'
+import ProductCard, { ProductCardSkeleton } from '../components/ProductCard.jsx'
+import EmptyState from '../components/EmptyState.jsx'
 
 export default function Home() {
-  const toast = useToast();
-
-  function handleAdd(product) {
-    addToCart(product);
-    toast?.(`${product.name} masuk keranjang`);
-  }
+  const { store } = useOutletContext()
+  const categories = useApi('/categories')
+  const top = useApi('/analytics/top-products?limit=4')
+  const topItems = top.data?.items ?? []
 
   return (
-    <div className="bg-gradient-to-b from-[#FBE4E8]/50 via-white to-white">
-      <div className="page py-5 lg:py-8">
-        <section className="relative overflow-hidden rounded-3xl bg-[#FBE4E8] px-6 py-8 sm:px-10 sm:py-12 lg:flex lg:items-center lg:justify-between lg:px-14">
-          <div className="relative z-10 max-w-lg">
-            <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-navy sm:text-4xl lg:text-[42px]">
-              Kebutuhan harian, tinggal klik.
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-meta sm:text-base">
-              Sembako, camilan, minuman, dan kebutuhan rumah diantar sampai
-              depan pintu.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link
-                to="/katalog"
-                className="btn-primary rounded-full px-6 py-2.5 text-sm font-semibold"
-              >
-                Belanja sekarang
-              </Link>
-              <a
-                href="#kategori"
-                className="rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-navy shadow-2xs transition hover:bg-slate-50"
-              >
-                Lihat kategori
-              </a>
-            </div>
-          </div>
+    <div className="page space-y-6 py-4 lg:space-y-10 lg:py-8">
+      <Hero />
 
-          <div className="mt-8 flex items-center justify-center lg:mt-0">
-            <div className="relative flex size-48 items-center justify-center rounded-full bg-rose-300/40 sm:size-60">
-              <div className="flex size-36 flex-col items-center justify-center rounded-3xl border border-white/60 bg-white/80 p-4 text-center shadow-sm backdrop-blur-xs sm:size-44">
-                <ShoppingBag size={44} className="text-[#C82D65]" />
-                <span className="mt-2 text-xs font-bold text-navy">
-                  Grosir & Eceran
-                </span>
-                <span className="text-[11px] text-meta">
-                  Siap antar hari ini
-                </span>
+      {store && !store.is_open_now && (
+        <p className="flex items-center gap-2 rounded-field border border-line bg-white px-4 py-3 text-meta">
+          <Clock size={18} className="shrink-0" aria-hidden />
+          Toko sedang tutup. Pesanan diproses mulai {nextOpening(store.opening_hours) ?? 'jam buka berikutnya'}.
+        </p>
+      )}
+
+      {store && (
+        <section className="grid grid-cols-2 gap-3 lg:gap-6">
+          <InfoStrip icon={MapPin}>Antar sampai {store.delivery_radius_km} km dari toko</InfoStrip>
+          <InfoStrip icon={Truck}>Gratis ongkir mulai {formatRupiah(store.free_shipping_min)}</InfoStrip>
+        </section>
+      )}
+
+      {categories.error && top.error ? (
+        <EmptyState error title="Daftar barang belum bisa dimuat." hint="Periksa koneksi lalu coba lagi.">
+          <button
+            className="btn-secondary"
+            onClick={() => {
+              categories.reload()
+              top.reload()
+            }}
+          >
+            Coba lagi
+          </button>
+        </EmptyState>
+      ) : (
+        <>
+          {!categories.error && <Categories data={categories.data} />}
+
+          {/* Terlaris bukan bagian inti: < 4 produk atau gagal muat → disembunyikan. */}
+          {(top.loading && !top.data) || topItems.length >= 4 ? (
+            <section>
+              <div className="mb-3 flex items-center justify-between lg:mb-4">
+                <h2 className="text-heading">Terlaris</h2>
+                <Link to="/katalog?urut=terlaris" className="link">
+                  Lihat semua
+                </Link>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:mt-6 lg:gap-5">
-          <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-white px-5 py-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#FBE4E8] text-navy">
-              <MapPin size={18} aria-hidden />
-            </span>
-            <p className="text-xs font-bold text-navy sm:text-sm">
-              Antar sampai 5 km dari toko
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3.5 rounded-2xl border border-line bg-white px-5 py-4">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#FBE4E8] text-navy">
-              <Truck size={18} aria-hidden />
-            </span>
-            <p className="text-xs font-bold text-navy sm:text-sm">
-              Gratis ongkir mulai {formatRupiah(FREE_SHIPPING_MIN)}
-            </p>
-          </div>
-        </section>
-
-        <section id="kategori" className="mt-8 lg:mt-10">
-          <h2 className="mb-4 text-lg font-bold text-navy sm:text-xl">
-            Kategori
-          </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {CATEGORIES.map((cat, idx) => (
-              <Link
-                key={cat}
-                to={`/katalog?kategori=${encodeURIComponent(cat)}`}
-                className={`flex h-24 flex-col justify-end rounded-2xl p-4 text-sm font-bold text-navy transition hover:brightness-95 ${
-                  idx % 2 === 0 ? "bg-[#FBE4E8]/70" : "bg-[#FDF2E9]"
-                }`}
-              >
-                {cat}
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-8 lg:mt-10">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-navy sm:text-xl">
-              Kebutuhan Harian
-            </h2>
-            <Link
-              to="/katalog"
-              className="text-xs font-semibold text-navy underline sm:text-sm"
-            >
-              Lihat semua
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:gap-5">
-            {SAMPLE_PRODUCTS.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col justify-between rounded-2xl border border-line bg-white p-4"
-              >
-                <div>
-                  <div className="mb-3 flex aspect-square w-full items-center justify-center rounded-xl bg-[#FBE4E8]/50 text-meta">
-                    <ShoppingBag size={28} />
-                  </div>
-                  <h3 className="line-clamp-2 text-sm font-bold text-navy">
-                    {item.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs text-meta">{item.unit}</p>
-                </div>
-
-                <div className="mt-4">
-                  <p className="mb-2.5 text-sm font-extrabold text-navy">
-                    Rp {item.price.toLocaleString("id-ID")}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleAdd(item)}
-                    className="btn-primary flex h-9 w-full items-center justify-center gap-1 rounded-full text-xs font-semibold"
-                  >
-                    <Plus size={15} /> Keranjang
-                  </button>
-                </div>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
+                {top.data
+                  ? topItems.slice(0, 4).map((p) => <ProductCard key={p.id} product={p} badge="Terlaris" />)
+                  : Array.from({ length: 4 }, (_, i) => <ProductCardSkeleton key={i} />)}
               </div>
-            ))}
+            </section>
+          ) : null}
+        </>
+      )}
+
+      {store && (
+        <section className="relative overflow-hidden rounded-card border border-line bg-cream px-5 py-5 lg:px-8 lg:py-6">
+          <span className="absolute -top-10 -right-10 size-28 rounded-full bg-pink lg:size-36" aria-hidden />
+          <div className="relative max-w-[80%]">
+            <h2 className="text-title lg:text-heading">Belanja lebih banyak, ongkir gratis</h2>
+            <p className="mt-1 text-meta lg:text-body">
+              Gratis ongkir untuk belanja mulai {formatRupiah(store.free_shipping_min)} dalam jarak {store.delivery_radius_km} km.
+            </p>
           </div>
         </section>
-      </div>
+      )}
     </div>
-  );
+  )
+}
+
+function Hero() {
+  return (
+    <section className="relative overflow-hidden rounded-hero bg-pink-soft p-5 lg:flex lg:flex-row-reverse lg:items-center lg:gap-8 lg:rounded-hero-lg lg:px-12 lg:py-10">
+      <span className="absolute -top-6 -right-6 size-28 rounded-full bg-pink lg:size-40" aria-hidden />
+      <span className="absolute top-10 -left-8 size-28 rounded-full bg-pink lg:top-auto lg:bottom-10 lg:left-auto lg:right-[36%] lg:size-20" aria-hidden />
+      <img
+        src="/hero-belanjaan.svg"
+        alt=""
+        width="152"
+        height="104"
+        className="relative mx-auto h-auto w-full max-w-[320px] motion-safe:animate-[float_6s_ease-in-out_infinite] lg:w-[44%] lg:max-w-[440px]"
+      />
+      <div className="relative mt-6 lg:mt-0 lg:flex-1">
+        <h1 className="text-[28px] leading-[34px] tracking-tight lg:text-[44px] lg:leading-[52px]">Kebutuhan harian, tinggal klik.</h1>
+        <p className="mt-3 text-meta lg:text-body lg:max-w-md">
+          Sembako, camilan, minuman, dan kebutuhan rumah diantar sampai depan pintu.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link to="/katalog" className="btn-primary">
+            Belanja sekarang
+          </Link>
+          <a href="#kategori" className="btn-secondary border-white">
+            Lihat kategori
+          </a>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function InfoStrip({ icon: Icon, children }) {
+  return (
+    <div className="flex items-center gap-3 rounded-field border border-line bg-white p-3 lg:px-5 lg:py-4">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-pink-soft">
+        <Icon size={18} aria-hidden />
+      </span>
+      <p className="text-meta-d leading-4 font-bold lg:text-body-d">{children}</p>
+    </div>
+  )
+}
+
+function Categories({ data }) {
+  // 6 kategori dengan barang terbanyak; sisanya ada di Katalog.
+  const list = data && [...data].sort((a, b) => b.product_count - a.product_count).slice(0, 6)
+  return (
+    <section id="kategori" className="scroll-mt-36">
+      <h2 className="mb-3 text-heading lg:mb-4">Kategori</h2>
+      <div className="grid grid-cols-3 gap-3 lg:grid-cols-6 lg:gap-4">
+        {list
+          ? list.map((c, i) => {
+              const Icon = i % 2 ? LayoutGrid : Package
+              return (
+                <Link
+                  key={c.id}
+                  to={`/katalog?kategori=${c.id}`}
+                  className={`flex min-h-[120px] flex-col justify-between gap-3 rounded-card p-3 transition-[filter] hover:brightness-[.97] ${i % 2 ? 'bg-cream' : 'bg-pink-soft'}`}
+                >
+                  <span className="flex size-10 items-center justify-center rounded-full bg-white">
+                    <Icon size={18} aria-hidden />
+                  </span>
+                  <span className="text-meta-d leading-4 font-bold break-words lg:text-body-d">{c.name}</span>
+                </Link>
+              )
+            })
+          : Array.from({ length: 6 }, (_, i) => <div key={i} className="min-h-[120px] rounded-card bg-pink-soft" aria-hidden />)}
+      </div>
+    </section>
+  )
 }
