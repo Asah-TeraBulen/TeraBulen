@@ -71,6 +71,21 @@ export function toOrderSummary(o) {
   }
 }
 
+export function itemsPreview(names = []) {
+  if (!names.length) return ''
+  if (names.length <= 2) return names.join(', ')
+  return `${names[0]}, ${names[1]}, +${names.length - 2}`
+}
+
+export function toAdminOrderRow(o) {
+  return {
+    ...toOrderSummary(o),
+    customer_name: o.customer_name,
+    shop_name: o.shop_name ?? null,
+    items_preview: itemsPreview(o.item_names ?? []),
+  }
+}
+
 // Bentuk Order di contract. userId diisi untuk pembeli: pesanan orang lain = null (dibalas NOT_FOUND).
 export async function getOrder(id, userId = null, db = { query }) {
   const { rows } = await db.query(

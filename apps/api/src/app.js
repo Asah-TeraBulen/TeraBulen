@@ -4,6 +4,7 @@ import { errorHandler, notFound } from './lib/errors.js'
 import { adminRoutes } from './routes/admin.js'
 import { authRoutes } from './routes/auth.js'
 import { cartRoutes } from './routes/cart.js'
+import { chatRoutes } from './routes/chat.js'
 import { orderRoutes } from './routes/orders.js'
 import { catalogRoutes } from './routes/catalog.js'
 
@@ -20,6 +21,7 @@ export function createApp() {
   api.use(catalogRoutes)
   api.use(authRoutes)
   api.use(cartRoutes)
+  api.use(chatRoutes)
   api.use(orderRoutes)
   api.use('/admin', adminRoutes)
   app.use('/api/v1', api)

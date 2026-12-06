@@ -20,6 +20,7 @@ export default function ProductCard({ product, eager = false, badge }) {
       name: product.name,
       unit: unitText,
       price: product.price,
+      image_url: product.image_url,
     });
     toast(`${product.name} masuk keranjang`);
   }

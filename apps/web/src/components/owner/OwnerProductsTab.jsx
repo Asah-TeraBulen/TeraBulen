@@ -1,173 +1,138 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Box, Plus, Search, Upload, X } from "lucide-react";
+import { api } from "../../lib/api.js";
+import { formatRupiah } from "../../lib/format.js";
 import { useToast } from "../ui.jsx";
 
-const INITIAL_PRODUCTS = [
-  {
-    id: "p1",
-    name: "Minyak Goreng Bimoli 2L",
-    category: "Sembako",
-    unit: "Pouch 2L",
-    price: 36500,
-    wholesalePrice: 34500,
-    stock: 24,
-    minStock: 5,
-  },
-  {
-    id: "p2",
-    name: "Teh Pucuk Harum 350ml",
-    category: "Minuman sachet",
-    unit: "Botol",
-    price: 3500,
-    wholesalePrice: 3000,
-    stock: 4,
-    minStock: 5,
-  },
-  {
-    id: "p3",
-    name: "Chitato Sapi Panggang",
-    category: "Makanan ringan",
-    unit: "Bungkus",
-    price: 11000,
-    wholesalePrice: 9800,
-    stock: 18,
-    minStock: 5,
-  },
-  {
-    id: "p4",
-    name: "Sabun Lifebuoy Cair",
-    category: "Perawatan diri",
-    unit: "Pouch 450ml",
-    price: 22000,
-    wholesalePrice: 20500,
-    stock: 0,
-    minStock: 3,
-  },
-  {
-    id: "p5",
-    name: "Sunlight Jeruk Nipis",
-    category: "Kebutuhan rumah tangga",
-    unit: "Pouch 755ml",
-    price: 14500,
-    wholesalePrice: 13200,
-    stock: 12,
-    minStock: 4,
-  },
-  {
-    id: "p6",
-    name: "Beras Ramos Setra 5kg",
-    category: "Sembako",
-    unit: "Karung 5kg",
-    price: 72000,
-    wholesalePrice: 69000,
-    stock: 15,
-    minStock: 5,
-  },
-  {
-    id: "p7",
-    name: "Kopi Kapal Api Special",
-    category: "Minuman sachet",
-    unit: "Renteng",
-    price: 15000,
-    wholesalePrice: 13800,
-    stock: 3,
-    minStock: 5,
-  },
-];
+const PAGE_SIZE = 10;
+const UNITS = ["PCS", "BKS", "RCG"];
 
-const CATEGORIES = [
-  "Semua kategori",
-  "Sembako",
-  "Minuman sachet",
-  "Makanan ringan",
-  "Perawatan diri",
-  "Kebutuhan rumah tangga",
-];
-const PAGE_SIZE = 7;
-
-export default function OwnerProductsTab() {
+export default function OwnerProductsTab({ onChanged }) {
   const toast = useToast();
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [data, setData] = useState({ items: [], total: 0 });
+  const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
-  const [selectedCat, setSelectedCat] = useState("Semua kategori");
+  const [selectedCat, setSelectedCat] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  // State Panel Slide-over Kanan
   const [panelOpen, setPanelOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
+  const [imageFile, setImageFile] = useState(null);
+
+  useEffect(() => {
+    api("/categories").then(setCategories).catch(() => {});
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ active: "active", page: String(page), limit: String(PAGE_SIZE) });
+      if (search.trim()) qs.set("q", search.trim());
+      if (selectedCat) qs.set("category", selectedCat);
+      if (onlyLow) qs.set("low_stock", "true");
+      setData(await api(`/admin/products?${qs}`));
+    } catch {}
+    setLoading(false);
+  }, [page, search, selectedCat, onlyLow]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   function openEditPanel(product = null) {
+    setImageFile(null);
     if (product) {
-      setEditingProduct({ ...product });
+      setEditingProduct({
+        id: product.id,
+        code: product.code,
+        name: product.name,
+        category_id: String(product.category_id),
+        unit: product.unit,
+        retail_price: product.retail_price,
+        wholesale_price: product.wholesale_price,
+        stock: product.stock,
+        low_stock_threshold: product.low_stock_threshold,
+        image_url: product.image_url,
+        isNew: false,
+      });
     } else {
       setEditingProduct({
-        id: `p${Date.now()}`,
+        code: "",
         name: "",
-        category: "Sembako",
-        unit: "",
-        price: "",
-        wholesalePrice: "",
+        category_id: String(categories[0]?.id ?? ""),
+        unit: "PCS",
+        retail_price: "",
+        wholesale_price: "",
         stock: "",
-        minStock: 5,
+        low_stock_threshold: 10,
         isNew: true,
       });
     }
     setPanelOpen(true);
   }
 
-  function handleSaveProduct(e) {
+  async function handleSaveProduct(e) {
     e.preventDefault();
-    const cleanData = {
-      ...editingProduct,
-      price: Number(editingProduct.price) || 0,
-      wholesalePrice: Number(editingProduct.wholesalePrice) || 0,
-      stock: Number(editingProduct.stock) || 0,
-      minStock: Number(editingProduct.minStock) || 5,
-    };
+    setSaving(true);
+    try {
+      const body = {
+        code: editingProduct.code.trim(),
+        name: editingProduct.name.trim(),
+        category_id: Number(editingProduct.category_id),
+        unit: editingProduct.unit,
+        retail_price: Number(editingProduct.retail_price),
+        wholesale_price: Number(editingProduct.wholesale_price),
+        stock: Number(editingProduct.stock),
+        low_stock_threshold: Number(editingProduct.low_stock_threshold),
+      };
+      const saved = editingProduct.isNew
+        ? await api("/admin/products", { method: "POST", body })
+        : await api(`/admin/products/${editingProduct.id}`, { method: "PATCH", body });
 
-    if (cleanData.isNew) {
-      delete cleanData.isNew;
-      setProducts((prev) => [cleanData, ...prev]);
-      setPage(1);
-    } else {
-      setProducts((prev) =>
-        prev.map((p) => (p.id === cleanData.id ? cleanData : p)),
-      );
+      if (imageFile) {
+        const form = new FormData();
+        form.append("image", imageFile);
+        await api(`/admin/products/${saved.id}/image`, { method: "POST", body: form });
+      }
+      setPanelOpen(false);
+      toast?.("Perubahan produk disimpan.");
+      load();
+      onChanged?.();
+    } catch (err) {
+      toast?.(err.message);
+    } finally {
+      setSaving(false);
     }
-
-    setPanelOpen(false);
-    toast?.("Perubahan produk disimpan.");
   }
 
-  function handleDeleteProduct() {
-    setProducts((prev) => prev.filter((p) => p.id !== editingProduct.id));
-    setPanelOpen(false);
-    toast?.("Produk dihapus dari katalog.");
+  async function handleDeleteProduct() {
+    setSaving(true);
+    try {
+      await api(`/admin/products/${editingProduct.id}`, { method: "DELETE" });
+      setPanelOpen(false);
+      toast?.("Produk dihapus dari katalog.");
+      load();
+      onChanged?.();
+    } catch (err) {
+      toast?.(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
-  const filtered = products.filter((p) => {
-    const matchName =
-      !search || p.name.toLowerCase().includes(search.toLowerCase());
-    const matchCat =
-      selectedCat === "Semua kategori" || p.category === selectedCat;
-    const matchLow = !onlyLow || p.stock <= p.minStock;
-    return matchName && matchCat && matchLow;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const startIdx = (safePage - 1) * PAGE_SIZE;
-  const paginated = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const startIdx = (page - 1) * PAGE_SIZE;
 
   return (
     <div>
-      {/* Header + Tombol Tambah Produk */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-navy">Produk</h1>
           <p className="mt-0.5 text-xs text-meta sm:text-sm">
-            {products.length} produk di katalog
+            {data.total} produk aktif di katalog
           </p>
         </div>
 
@@ -181,7 +146,6 @@ export default function OwnerProductsTab() {
         </button>
       </div>
 
-      {/* Bar Pencarian + Filter Kategori + Toggle Stok Menipis */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative w-full sm:w-64">
@@ -196,7 +160,7 @@ export default function OwnerProductsTab() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Cari nama produk"
+              placeholder="Cari nama atau kode produk"
               className="h-10 w-full rounded-full border border-line bg-white pr-4 pl-9 text-xs placeholder:text-meta focus:outline-2 focus:outline-navy"
             />
           </div>
@@ -209,9 +173,10 @@ export default function OwnerProductsTab() {
             }}
             className="h-10 rounded-full border border-line bg-white px-4 text-xs font-semibold text-navy focus:outline-2 focus:outline-navy"
           >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
+            <option value="">Semua kategori</option>
+            {categories.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {c.name}
               </option>
             ))}
           </select>
@@ -232,9 +197,10 @@ export default function OwnerProductsTab() {
         </label>
       </div>
 
-      {/* Tabel Produk */}
       <div className="overflow-x-auto rounded-3xl bg-white p-4 shadow-soft sm:p-5">
-        {paginated.length === 0 ? (
+        {loading && data.items.length === 0 ? (
+          <p className="py-8 text-center text-xs text-meta sm:text-sm">Memuat produk…</p>
+        ) : data.items.length === 0 ? (
           <p className="py-8 text-center text-xs text-meta sm:text-sm">
             Tidak ada produk yang cocok.
           </p>
@@ -251,31 +217,34 @@ export default function OwnerProductsTab() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {paginated.map((prod) => (
+              {data.items.map((prod) => (
                 <tr key={prod.id} className="hover:bg-slate-50/60">
                   <td className="py-3">
                     <div className="flex items-center gap-3">
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-cream text-meta">
-                        <Box size={17} />
+                      <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cream text-meta">
+                        {prod.image_url ? (
+                          <img src={prod.image_url} alt="" className="size-full object-contain" />
+                        ) : (
+                          <Box size={17} />
+                        )}
                       </span>
-                      <span className="font-bold text-navy">{prod.name}</span>
+                      <div>
+                        <p className="font-bold text-navy">{prod.name}</p>
+                        <p className="text-[11px] text-meta">{prod.code}</p>
+                      </div>
                     </div>
                   </td>
-                  <td className="py-3 text-meta">{prod.category}</td>
-                  <td className="py-3 text-meta">{prod.unit}</td>
-                  <td className="py-3 font-bold text-navy">
-                    Rp {prod.price.toLocaleString("id-ID")}
-                  </td>
+                  <td className="py-3 text-meta">{prod.category_name}</td>
+                  <td className="py-3 text-meta">{prod.unit_label || prod.unit}</td>
+                  <td className="py-3 font-bold text-navy">{formatRupiah(prod.retail_price)}</td>
                   <td className="py-3">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-navy">
-                        {prod.stock}
-                      </span>
+                      <span className="font-semibold text-navy">{prod.stock}</span>
                       {prod.stock === 0 ? (
                         <span className="rounded-full bg-bad-tint px-2 py-0.5 text-[11px] font-bold text-bad">
                           Habis
                         </span>
-                      ) : prod.stock <= prod.minStock ? (
+                      ) : prod.stock <= prod.low_stock_threshold ? (
                         <span className="rounded-full bg-warn-tint px-2 py-0.5 text-[11px] font-bold text-warn">
                           Menipis
                         </span>
@@ -298,19 +267,18 @@ export default function OwnerProductsTab() {
         )}
       </div>
 
-      {/* Footer Info & Pagination (Muncul otomatis jika lebih dari 1 halaman) */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-meta">
         <span>
-          {filtered.length === 0
+          {data.total === 0
             ? "Menampilkan 0 produk"
-            : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, filtered.length)} dari ${filtered.length} produk`}
+            : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, data.total)} dari ${data.total} produk`}
         </span>
 
         {totalPages > 1 && (
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={safePage <= 1}
+              disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
             >
@@ -318,7 +286,7 @@ export default function OwnerProductsTab() {
             </button>
             <button
               type="button"
-              disabled={safePage >= totalPages}
+              disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
             >
@@ -328,7 +296,6 @@ export default function OwnerProductsTab() {
         )}
       </div>
 
-      {/* OVERLAY SLIDE-OVER KANAN: Panel Ubah / Tambah Produk */}
       <aside
         aria-label="Panel ubah produk"
         className={`fixed inset-y-0 right-0 z-40 flex w-full max-w-md flex-col border-l border-line bg-white shadow-2xl transition-transform duration-300 ease-out ${
@@ -352,61 +319,63 @@ export default function OwnerProductsTab() {
 
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 text-xs sm:text-sm">
               <div className="flex items-center gap-4">
-                <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-cream text-meta">
-                  <Box size={24} />
+                <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-cream text-meta">
+                  {editingProduct.image_url ? (
+                    <img src={editingProduct.image_url} alt="" className="size-full object-contain" />
+                  ) : (
+                    <Box size={24} />
+                  )}
                 </div>
                 <div>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 font-bold text-navy hover:underline">
                     <Upload size={14} />
-                    <span>Ganti foto</span>
+                    <span>{imageFile ? imageFile.name : "Ganti foto"}</span>
                     <input
                       type="file"
                       accept="image/png, image/jpeg"
+                      onChange={(e) => setImageFile(e.target.files?.[0] || null)}
                       className="sr-only"
                     />
                   </label>
-                  <p className="mt-1 text-[11px] text-meta">
-                    JPG atau PNG, maks. 2 MB
-                  </p>
+                  <p className="mt-1 text-[11px] text-meta">JPG atau PNG, maks. 2 MB</p>
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-navy">
-                  Nama produk
-                </label>
+                <label className="mb-1.5 block text-xs font-bold text-navy">Kode produk</label>
                 <input
                   type="text"
                   required
-                  value={editingProduct.name}
-                  onChange={(e) =>
-                    setEditingProduct({
-                      ...editingProduct,
-                      name: e.target.value,
-                    })
-                  }
-                  placeholder="Contoh: Minyak Goreng Bimoli 2L"
+                  value={editingProduct.code}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, code: e.target.value })}
+                  placeholder="Contoh: SEMB027"
                   className="h-10 w-full rounded-field border border-line px-3.5 text-sm focus:outline-2 focus:outline-navy"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-bold text-navy">
-                  Kategori
-                </label>
+                <label className="mb-1.5 block text-xs font-bold text-navy">Nama produk</label>
+                <input
+                  type="text"
+                  required
+                  value={editingProduct.name}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                  placeholder="Contoh: Indomie Ayam Bawang"
+                  className="h-10 w-full rounded-field border border-line px-3.5 text-sm focus:outline-2 focus:outline-navy"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-navy">Kategori</label>
                 <select
-                  value={editingProduct.category}
-                  onChange={(e) =>
-                    setEditingProduct({
-                      ...editingProduct,
-                      category: e.target.value,
-                    })
-                  }
+                  required
+                  value={editingProduct.category_id}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, category_id: e.target.value })}
                   className="h-10 w-full rounded-field border border-line bg-white px-3.5 text-sm focus:outline-2 focus:outline-navy"
                 >
-                  {CATEGORIES.filter((c) => c !== "Semua kategori").map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {categories.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -414,123 +383,77 @@ export default function OwnerProductsTab() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold text-navy">
-                    Satuan
-                  </label>
-                  <input
-                    type="text"
-                    required
+                  <label className="mb-1.5 block text-xs font-bold text-navy">Satuan</label>
+                  <select
                     value={editingProduct.unit}
-                    onChange={(e) =>
-                      setEditingProduct({
-                        ...editingProduct,
-                        unit: e.target.value,
-                      })
-                    }
-                    placeholder="Pouch 2L"
+                    onChange={(e) => setEditingProduct({ ...editingProduct, unit: e.target.value })}
+                    className="h-10 w-full rounded-field border border-line bg-white px-3.5 text-sm focus:outline-2 focus:outline-navy"
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-navy">Harga eceran</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={editingProduct.retail_price}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, retail_price: e.target.value })}
                     className="h-10 w-full rounded-field border border-line px-3.5 text-sm focus:outline-2 focus:outline-navy"
                   />
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-navy">
-                    Harga eceran
-                  </label>
-                  <div className="relative flex items-center">
-                    <span className="pointer-events-none absolute left-3 text-xs font-semibold text-meta">
-                      Rp
-                    </span>
-                    <input
-                      type="number"
-                      required
-                      value={editingProduct.price}
-                      onChange={(e) =>
-                        setEditingProduct({
-                          ...editingProduct,
-                          price: e.target.value,
-                        })
-                      }
-                      className="h-10 w-full rounded-field border border-line pr-3 pl-9 text-sm focus:outline-2 focus:outline-navy"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div />
-                <div>
-                  <label className="mb-1.5 block text-xs font-bold text-navy">
-                    Harga warung
-                  </label>
-                  <div className="relative flex items-center">
-                    <span className="pointer-events-none absolute left-3 text-xs font-semibold text-meta">
-                      Rp
-                    </span>
-                    <input
-                      type="number"
-                      required
-                      value={editingProduct.wholesalePrice}
-                      onChange={(e) =>
-                        setEditingProduct({
-                          ...editingProduct,
-                          wholesalePrice: e.target.value,
-                        })
-                      }
-                      className="h-10 w-full rounded-field border border-line pr-3 pl-9 text-sm focus:outline-2 focus:outline-navy"
-                    />
-                  </div>
-                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold text-navy">
-                    Stok
-                  </label>
+                  <label className="mb-1.5 block text-xs font-bold text-navy">Stok</label>
                   <input
                     type="number"
+                    min={0}
                     required
                     value={editingProduct.stock}
-                    onChange={(e) =>
-                      setEditingProduct({
-                        ...editingProduct,
-                        stock: e.target.value,
-                      })
-                    }
+                    onChange={(e) => setEditingProduct({ ...editingProduct, stock: e.target.value })}
                     className="h-10 w-full rounded-field border border-line px-3.5 text-sm focus:outline-2 focus:outline-navy"
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold text-navy">
-                    Batas stok menipis
-                  </label>
+                  <label className="mb-1.5 block text-xs font-bold text-navy">Harga warung</label>
                   <input
                     type="number"
+                    min={0}
                     required
-                    value={editingProduct.minStock}
-                    onChange={(e) =>
-                      setEditingProduct({
-                        ...editingProduct,
-                        minStock: e.target.value,
-                      })
-                    }
+                    value={editingProduct.wholesale_price}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, wholesale_price: e.target.value })}
                     className="h-10 w-full rounded-field border border-line px-3.5 text-sm focus:outline-2 focus:outline-navy"
                   />
-                  <p className="mt-1 text-[11px] leading-snug text-meta">
-                    Peringatan muncul di dasbor saat stok sama atau di bawah
-                    angka ini.
-                  </p>
                 </div>
               </div>
 
-              <p className="pt-1 text-xs text-meta">
-                Perubahan langsung tampil di katalog pembeli setelah disimpan.
-              </p>
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-navy">Batas stok menipis</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={editingProduct.low_stock_threshold}
+                  onChange={(e) =>
+                    setEditingProduct({ ...editingProduct, low_stock_threshold: e.target.value })
+                  }
+                  className="h-10 w-full rounded-field border border-line px-3.5 text-sm focus:outline-2 focus:outline-navy"
+                />
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 border-t border-line px-6 py-4">
               {!editingProduct.isNew ? (
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={handleDeleteProduct}
                   className="btn-danger h-10 px-4 text-xs font-bold"
                 >
@@ -550,9 +473,10 @@ export default function OwnerProductsTab() {
                 </button>
                 <button
                   type="submit"
+                  disabled={saving}
                   className="btn-primary h-10 px-5 text-xs font-bold"
                 >
-                  Simpan perubahan
+                  {saving ? "Menyimpan…" : "Simpan perubahan"}
                 </button>
               </div>
             </div>

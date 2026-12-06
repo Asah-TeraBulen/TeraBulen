@@ -16,10 +16,17 @@ export const onSession = (fn) => { onSessionChange = fn }
 
 async function send(path, { method = 'GET', body, signal } = {}) {
   const headers = {}
-  if (body) headers['Content-Type'] = 'application/json'
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body && !isForm) headers['Content-Type'] = 'application/json'
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   try {
-    return await fetch(BASE + path, { method, headers, body: body && JSON.stringify(body), signal, credentials: 'include' })
+    return await fetch(BASE + path, {
+      method,
+      headers,
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+      signal,
+      credentials: 'include',
+    })
   } catch (err) {
     if (signal?.aborted) throw err
     throw new ApiError(0, { code: 'NETWORK_ERROR', message: 'Tidak bisa terhubung. Periksa koneksi internet.' })

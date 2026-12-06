@@ -9,7 +9,11 @@ export const shippingFor = (subtotal, method) =>
 
 export function getCart() {
   try {
-    return JSON.parse(localStorage.getItem(CART_KEY)) || [];
+    const items = JSON.parse(localStorage.getItem(CART_KEY)) || [];
+    // Pastikan hanya ID produk integer yang valid tersimpan di keranjang.
+    return Array.isArray(items)
+      ? items.filter((i) => Number.isInteger(Number(i.id)) && Number(i.id) > 0 && Number(i.qty) > 0)
+      : [];
   } catch {
     return [];
   }
@@ -21,14 +25,18 @@ export function saveCart(items) {
   window.dispatchEvent(new Event("cart-updated"));
 }
 
-export function addToCart(product) {
+export function addToCart(product, qty = 1) {
   const cart = getCart();
-  const index = cart.findIndex((item) => item.id === product.id);
+  const id = Number(product.id);
+  if (!Number.isInteger(id) || id <= 0) return cart;
+  const index = cart.findIndex((item) => Number(item.id) === id);
 
   if (index > -1) {
-    cart[index].qty += 1;
+    cart[index].qty += qty;
+    cart[index].price = product.price ?? cart[index].price;
+    if (product.image_url !== undefined) cart[index].image_url = product.image_url;
   } else {
-    cart.push({ ...product, qty: 1 });
+    cart.push({ ...product, id, qty });
   }
 
   saveCart(cart);
