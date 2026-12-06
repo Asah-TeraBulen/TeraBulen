@@ -15,6 +15,7 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  ReceiptText,
   Search,
   ShoppingCart,
   User,
@@ -23,6 +24,7 @@ import {
 import { useApi } from "../lib/useApi.js";
 import { useAuth } from "../lib/auth.jsx";
 import { formatPhone, hoursToday } from "../lib/format.js";
+import ChatbotWidget from "./ChatbotWidget.jsx";
 
 export default function Layout() {
   const store = useApi("/store");
@@ -40,6 +42,7 @@ export default function Layout() {
       <main className="flex-1 pb-24 lg:pb-0">
         <Outlet context={{ store: store.data, user }} />
       </main>
+      <ChatbotWidget />
       <Footer store={store.data} />
       <BottomNav user={user} onLogout={handleLogout} />
     </div>
@@ -133,6 +136,15 @@ function Header({ user, onLogout }) {
                   </p>
                   <p className="text-[11px] text-meta">{user.phone}</p>
                 </div>
+
+                <Link
+                  to="/pesanan"
+                  onClick={() => setMenuOpen(false)}
+                  className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-navy hover:bg-slate-50"
+                >
+                  <ReceiptText size={14} /> Pesanan saya
+                </Link>
+
                 {user.role === "owner" && (
                   <Link
                     to="/dashboard-pemilik"
@@ -142,6 +154,7 @@ function Header({ user, onLogout }) {
                     <User size={14} /> Dasbor Pemilik
                   </Link>
                 )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -174,7 +187,11 @@ function CategoryMenu() {
   useEffect(() => {
     if (!open) return;
     const close = (e) => {
-      if (e.key === "Escape" || (e.type === "pointerdown" && !ref.current?.contains(e.target))) setOpen(false);
+      if (
+        e.key === "Escape" ||
+        (e.type === "pointerdown" && !ref.current?.contains(e.target))
+      )
+        setOpen(false);
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", close);
@@ -194,11 +211,17 @@ function CategoryMenu() {
         className={`flex items-center gap-1 text-sm transition-colors hover:text-navy ${open ? "font-bold text-navy" : "font-medium text-meta"}`}
       >
         Kategori
-        <ChevronDown size={15} className={`transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        <ChevronDown
+          size={15}
+          className={`transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden
+        />
       </button>
       {open && (
         <ul className="absolute top-full left-0 z-30 mt-3 w-64 rounded-card bg-white p-2 shadow-soft">
-          {categories.length === 0 && <li className="px-3 py-2 text-meta">Kategori belum bisa dimuat.</li>}
+          {categories.length === 0 && (
+            <li className="px-3 py-2 text-meta">Kategori belum bisa dimuat.</li>
+          )}
           {categories.map((c) => (
             <li key={c.id}>
               <Link
@@ -207,7 +230,9 @@ function CategoryMenu() {
                 className="flex items-center justify-between gap-2 rounded-field px-3 py-2 text-navy hover:bg-rose-tint"
               >
                 {c.name}
-                <span className="text-meta-d text-meta tabular-nums">{c.product_count}</span>
+                <span className="text-meta-d text-meta tabular-nums">
+                  {c.product_count}
+                </span>
               </Link>
             </li>
           ))}
@@ -313,7 +338,7 @@ function BottomNav({ user, onLogout }) {
   return (
     <nav
       aria-label="Navigasi bawah"
-      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <NavLink
         to="/"
@@ -344,6 +369,24 @@ function BottomNav({ user, onLogout }) {
               aria-hidden
             />
             Katalog
+          </>
+        )}
+      </NavLink>
+
+      <NavLink
+        to="/pesanan"
+        className={({ isActive }) =>
+          `flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d ${isActive ? "font-bold text-navy" : "text-meta"}`
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <ReceiptText
+              size={22}
+              strokeWidth={isActive ? 2.25 : 1.75}
+              aria-hidden
+            />
+            Pesanan
           </>
         )}
       </NavLink>

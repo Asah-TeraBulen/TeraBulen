@@ -1,26 +1,41 @@
-import { useState } from 'react'
-import { Package, Plus } from 'lucide-react'
-import { addToCart } from '../lib/cart.js'
-import { formatRupiah } from '../lib/format.js'
-import { Badge, StockBadge, useToast } from './ui.jsx'
+import { useState } from "react";
+import { Link } from "react-router";
+import { Package, Plus } from "lucide-react";
+import { addToCart } from "../lib/cart.js";
+import { formatRupiah } from "../lib/format.js";
+import { Badge, StockBadge, useToast } from "./ui.jsx";
 
 // C-04: foto pink-soft di dalam kartu, tombol + rose di pojok foto, harga di atas nama.
 export default function ProductCard({ product, eager = false, badge }) {
-  const toast = useToast()
-  const out = product.stock_status === 'out'
+  const toast = useToast();
+  const out = product.stock_status === "out" || product.stock === 0;
+  const displayBadge = badge || (product.isBestseller ? "Terlaris" : null);
+  const unitText = product.unit_label || product.unit;
 
-  function add() {
-    addToCart({ id: product.id, name: product.name, unit: product.unit_label, price: product.price })
-    toast(`${product.name} masuk keranjang`)
+  function add(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    addToCart({
+      id: product.id,
+      name: product.name,
+      unit: unitText,
+      price: product.price,
+    });
+    toast(`${product.name} masuk keranjang`);
   }
 
   return (
-    <article className="card flex h-full flex-col p-2">
+    <article className="card relative flex h-full flex-col p-2 transition hover:shadow-sm">
       <div className="relative">
-        <ProductImage src={product.image_url} eager={eager} />
-        {badge && (
-          <Badge tone="accent" className="absolute top-2 left-2">
-            {badge}
+        <Link to={`/produk/${product.id}`} className="block">
+          <ProductImage src={product.image_url} eager={eager} />
+        </Link>
+        {displayBadge && (
+          <Badge
+            tone="accent"
+            className="pointer-events-none absolute top-2 left-2"
+          >
+            {displayBadge}
           </Badge>
         )}
         <button
@@ -28,37 +43,59 @@ export default function ProductCard({ product, eager = false, badge }) {
           onClick={add}
           disabled={out}
           aria-label={`Tambah ${product.name} ke keranjang`}
-          className="absolute right-2 bottom-2 flex size-11 items-center justify-center rounded-full bg-rose text-white shadow-soft transition-[background-color,scale] hover:bg-rose-pressed active:scale-95 disabled:opacity-40 lg:size-9"
+          className="absolute right-2 bottom-2 z-10 flex size-11 items-center justify-center rounded-full bg-rose text-white shadow-soft transition-[background-color,scale] hover:bg-rose-pressed active:scale-95 disabled:opacity-40 lg:size-9"
         >
           <Plus size={20} strokeWidth={2.5} aria-hidden />
         </button>
       </div>
-      <div className="flex flex-1 flex-col items-start gap-1 px-1 pt-2 pb-1">
-        <p className="text-title font-bold text-navy tabular-nums">{formatRupiah(product.price)}</p>
+
+      <Link
+        to={`/produk/${product.id}`}
+        className="flex flex-1 flex-col items-start gap-1 px-1 pt-2 pb-1"
+      >
+        <p className="text-title font-bold text-navy tabular-nums">
+          {formatRupiah(product.price)}
+        </p>
         <h3 className="line-clamp-2 font-medium" title={product.name}>
           {product.name}
         </h3>
-        <p className="text-meta text-meta lg:text-meta-d">{product.unit_label}</p>
+        <p className="text-meta text-meta lg:text-meta-d">{unitText}</p>
         <div className="mt-auto flex flex-wrap gap-1 pt-1">
-          {product.price_tier === 'wholesale' && <Badge tone="active">Harga warung</Badge>}
-          <StockBadge status={product.stock_status} stock={product.stock} />
+          {product.price_tier === "wholesale" && (
+            <Badge tone="active">Harga warung</Badge>
+          )}
+          <StockBadge
+            status={product.stock_status || (out ? "out" : "in")}
+            stock={product.stock}
+          />
         </div>
-      </div>
+      </Link>
     </article>
-  )
+  );
 }
 
 function ProductImage({ src, eager }) {
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState(false);
   return (
     <div className="flex aspect-square items-center justify-center overflow-hidden rounded-photo bg-pink-soft">
       {src && !failed ? (
-        <img src={src} alt="" loading={eager ? 'eager' : 'lazy'} onError={() => setFailed(true)} className="size-full object-contain p-2 mix-blend-multiply" />
+        <img
+          src={src}
+          alt=""
+          loading={eager ? "eager" : "lazy"}
+          onError={() => setFailed(true)}
+          className="size-full object-contain p-2 mix-blend-multiply"
+        />
       ) : (
-        <Package size={24} strokeWidth={1.5} className="text-muted" aria-hidden />
+        <Package
+          size={24}
+          strokeWidth={1.5}
+          className="text-muted"
+          aria-hidden
+        />
       )}
     </div>
-  )
+  );
 }
 
 export function ProductCardSkeleton() {
@@ -72,5 +109,5 @@ export function ProductCardSkeleton() {
         <div className="h-5 w-16 rounded-full bg-pink-soft" />
       </div>
     </div>
-  )
+  );
 }
