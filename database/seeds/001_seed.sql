@@ -58,19 +58,19 @@ insert into products (
   ('RKK0002', 'JARUM COKLAT', 'JARUM COKLAT', (select id from categories where code = 'RKK'), 'BKS', 17500, 16500, 77, 116, '/products/RKK0002.webp'),
   ('SEMB007', 'INDOMIE GORENG', 'INDOMIE GORENG', (select id from categories where code = 'MKN'), 'PCS', 3500, 3100, 26, 93, '/products/SEMB007.webp'),
   ('JJN003', 'ECER 2000', 'ECER 2000', (select id from categories where code = 'MKN'), 'PCS', 2000, 1900, 112, 80, null),
-  ('RKK00290', 'APEL D76', 'APEL D76', (select id from categories where code = 'RKK'), 'BKS', 15500, 14500, 54, 78, null),
-  ('RKK06630', 'INTRA LINE', 'INTRA LINE', (select id from categories where code = 'RKK'), 'BKS', 10500, 10000, 62, 78, null),
+  ('RKK00290', 'APEL D76', 'APEL D76', (select id from categories where code = 'RKK'), 'BKS', 15500, 14500, 54, 78, '/products/RKK00290.webp'),
+  ('RKK06630', 'INTRA LINE', 'INTRA LINE', (select id from categories where code = 'RKK'), 'BKS', 10500, 10000, 62, 78, '/products/RKK06630.webp'),
   ('SNACK015', 'NABATI 2000', 'NABATI 2000', (select id from categories where code = 'MKN'), 'PCS', 2000, 1800, 26, 74, '/products/SNACK015.webp'),
   ('AQV003', 'AQUVIVA 250ML', 'AQUVIVA 250ML', (select id from categories where code = 'MNM'), 'PCS', 1000, 800, 88, 72, '/products/AQV003.webp'),
   ('MINUM030', 'GOLDA', 'GOLDA', (select id from categories where code = 'MNM'), 'PCS', 4000, 3600, 84, 61, '/products/MINUM030.webp'),
-  ('DET016', 'LIQUID', 'LIQUID', (select id from categories where code = 'DET'), 'RCG', 5500, 5000, 45, 60, null),
+  ('DET016', 'LIQUID', 'LIQUID', (select id from categories where code = 'DET'), 'RCG', 5500, 5000, 45, 60, '/products/DET016.webp'),
   ('MINUM050', 'OKKY JELLY', 'OKKY JELLY', (select id from categories where code = 'MNM'), 'PCS', 1000, 950, 57, 60, '/products/MINUM050.webp'),
   ('FB001', 'KAPAL API SPECIAL MIX', 'KAPAL API SPECIAL MIX', (select id from categories where code = 'MNM'), 'RCG', 18000, 17500, 100, 56, '/products/FB001.webp'),
   ('DET007', 'MAMA LIME 1000', 'MAMA LIME 1000', (select id from categories where code = 'DET'), 'PCS', 1000, 800, 82, 50, '/products/DET007.webp'),
   ('RKK023', 'SAMSOE KRETEK', 'SAMSOE KRETEK', (select id from categories where code = 'RKK'), 'BKS', 21000, 20000, 46, 49, '/products/RKK023.webp'),
   ('MINUM020', 'FLORIDINA', 'FLORIDINA', (select id from categories where code = 'MNM'), 'PCS', 3000, 2750, 113, 48, '/products/MINUM020.webp'),
   ('SEMB008', 'INDOMIE RENDANG', 'INDOMIE RENDANG', (select id from categories where code = 'MKN'), 'PCS', 3500, 3100, 73, 43, '/products/SEMB008.webp'),
-  ('DET001', 'EKONOMI 2000', 'EKONOMI 2000', (select id from categories where code = 'DET'), 'PCS', 2000, 1800, 15, 43, null)
+  ('DET001', 'EKONOMI 2000', 'EKONOMI 2000', (select id from categories where code = 'DET'), 'PCS', 2000, 1800, 15, 43, '/products/DET001.webp')
 on conflict (code) do update set
   name = excluded.name,
   ipos_name = excluded.ipos_name,
