@@ -1,13 +1,15 @@
 import { env } from '../config/env.js'
 import { AppError } from './errors.js'
 
+const storageBase = () => `${env.SUPABASE_URL.replace(/\/+$/, '')}/storage/v1`
+
 // Supabase Storage lewat REST (tanpa SDK). Kunci service role hanya di server.
 async function storage(path, init) {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error('SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY belum diisi; unggah file tidak bisa dipakai.')
   }
   const key = env.SUPABASE_SERVICE_ROLE_KEY
-  const res = await fetch(`${env.SUPABASE_URL}/storage/v1${path}`, {
+  const res = await fetch(`${storageBase()}${path}`, {
     ...init,
     headers: { apikey: key, Authorization: `Bearer ${key}`, ...init.headers },
   })
@@ -19,6 +21,14 @@ export async function uploadObject(bucket, objectPath, bytes, contentType) {
   await storage(`/object/${bucket}/${objectPath}`, { method: 'POST', headers: { 'Content-Type': contentType }, body: bytes })
 }
 
+export async function deleteObject(bucket, objectPath) {
+  await storage(`/object/${bucket}/${objectPath}`, { method: 'DELETE' })
+}
+
+export function publicUrl(bucket, objectPath) {
+  return `${storageBase()}/object/public/${bucket}/${objectPath}`
+}
+
 // URL sementara untuk file di bucket privat.
 export async function signedUrl(bucket, objectPath, expiresIn = 3600) {
   const { signedURL } = await storage(`/object/sign/${bucket}/${objectPath}`, {
@@ -26,7 +36,7 @@ export async function signedUrl(bucket, objectPath, expiresIn = 3600) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ expiresIn }),
   })
-  return `${env.SUPABASE_URL}/storage/v1${signedURL}`
+  return `${storageBase()}${signedURL}`
 }
 
 const SIGNATURES = [
@@ -45,7 +55,7 @@ export function imageUpload(field, maxBytes) {
   const tooLarge = () => new AppError(413, 'FILE_TOO_LARGE', `Ukuran foto maksimal ${maxBytes / 1024 / 1024} MB.`, field)
   return async (req, res, next) => {
     const contentType = req.headers['content-type'] ?? ''
-    if (!contentType.startsWith('multipart/form-data')) {
+    if (!contentType.toLowerCase().startsWith('multipart/form-data')) {
       throw new AppError(422, 'VALIDATION_ERROR', 'Pilih foto dulu.', field)
     }
     const chunks = []

@@ -92,19 +92,70 @@ export async function getProduct(req, res) {
   res.json(toProduct(rows[0], req.user))
 }
 
-// shortcut: hanya riwayat IPOS; pakai pesanan web (v_top_products) setelah pesanan completed cukup banyak.
-export async function topProducts(req, res) {
+export async function getTopProducts({ limit = 6, days, user } = {}) {
+  if (days != null) {
+    const { rows } = await query(
+      `select ${PRODUCT_COLUMNS}, sum(oi.qty)::int as sold_qty
+       from order_items oi
+       join orders o on o.id = oi.order_id
+       join products p on p.id = oi.product_id
+       join categories c on c.id = p.category_id
+       where p.is_active and o.status = 'completed' and o.created_at >= now() - make_interval(days => $2)
+       group by p.id, c.name
+       order by sold_qty desc, p.id
+       limit $1`,
+      [limit, days],
+    )
+    if (rows.length > 0) {
+      return {
+        period_days: days,
+        source: 'web_orders',
+        generated_at: toStoreTime(new Date()),
+        items: rows.map((r) => ({ ...toProduct(r, user), sold_qty: r.sold_qty })),
+      }
+    }
+  }
+
+  // Cek apakah sudah ada pesanan web completed di 30 hari terakhir (v_top_products).
+  const { rows: webCount } = await query(
+    `select exists(select 1 from orders where status = 'completed' and created_at >= now() - interval '30 days') as has_web`,
+  )
+  if (webCount[0].has_web) {
+    const { rows } = await query(
+      `select ${PRODUCT_COLUMNS}, sum(v.sold_qty)::int as sold_qty
+       from v_top_products v
+       join products p on p.id = v.product_id
+       join categories c on c.id = p.category_id
+       where p.is_active
+       group by p.id, c.name
+       having sum(v.sold_qty) > 0
+       order by sold_qty desc, p.id
+       limit $1`,
+      [limit],
+    )
+    return {
+      period_days: 30,
+      source: 'combined',
+      generated_at: toStoreTime(new Date()),
+      items: rows.map((r) => ({ ...toProduct(r, user), sold_qty: r.sold_qty })),
+    }
+  }
+
   const { rows } = await query(
     `select ${PRODUCT_COLUMNS}, p.ipos_sold_total as sold_qty
      from products p join categories c on c.id = p.category_id
      where p.is_active and p.ipos_sold_total > 0
      order by p.ipos_sold_total desc, p.id limit $1`,
-    [req.query.limit],
+    [limit],
   )
-  res.json({
+  return {
     period_days: null,
     source: 'ipos_history',
     generated_at: toStoreTime(new Date()),
-    items: rows.map((r) => ({ ...toProduct(r, req.user), sold_qty: r.sold_qty })),
-  })
+    items: rows.map((r) => ({ ...toProduct(r, user), sold_qty: r.sold_qty })),
+  }
+}
+
+export async function topProducts(req, res) {
+  res.json(await getTopProducts({ limit: req.query.limit, days: req.query.days, user: req.user }))
 }

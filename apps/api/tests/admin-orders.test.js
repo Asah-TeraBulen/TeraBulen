@@ -100,3 +100,28 @@ describe('POST /admin/orders/{id}/reject', () => {
     expect((await reject({ reason: 'other' })).body.error.code).toBe('INVALID_STATUS')
   })
 })
+
+describe('GET /admin/orders & POST /admin/orders/{id}/status', () => {
+  test('daftar pesanan dengan filter status, pencarian, counts, dan items_preview', async () => {
+    const r = await api().get('/api/v1/admin/orders?status=awaiting_verification&q=Siti').set(as(owner))
+    expect(r.status).toBe(200)
+    expect(r.body).toMatchObject({
+      page: 1,
+      total: 1,
+      counts: { all: 1, awaiting_verification: 1, processing: 0, completed: 0, rejected: 0 },
+    })
+    expect(r.body.items[0]).toMatchObject({ id: orderId, customer_name: 'Siti', items_preview: 'Gula, Mie' })
+  })
+
+  test('transisi tahap: processing → out_for_delivery → completed; transisi salah → 409 INVALID_TRANSITION', async () => {
+    expect((await api().post(`/api/v1/admin/orders/${orderId}/status`).set(as(owner)).send({ status: 'completed' })).body.error.code).toBe('INVALID_TRANSITION')
+    await verify()
+    expect((await api().post(`/api/v1/admin/orders/${orderId}/status`).set(as(owner)).send({ status: 'ready_for_pickup' })).body.error.code).toBe('INVALID_TRANSITION')
+    const out = await api().post(`/api/v1/admin/orders/${orderId}/status`).set(as(owner)).send({ status: 'out_for_delivery' })
+    expect(out.status).toBe(200)
+    expect(out.body).toMatchObject({ status: 'out_for_delivery', next_action: 'mark_completed' })
+    const done = await api().post(`/api/v1/admin/orders/${orderId}/status`).set(as(owner)).send({ status: 'completed' })
+    expect(done.status).toBe(200)
+    expect(done.body).toMatchObject({ status: 'completed', next_action: null })
+  })
+})

@@ -1,30 +1,68 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useOutletContext, useParams } from "react-router";
 import { ArrowLeft, Minus, Package, Plus, ShoppingBag } from "lucide-react";
-import { PRODUCTS } from "../lib/mockData.js";
+import { useApi } from "../lib/useApi.js";
 import { addToCart } from "../lib/cart.js";
-import { formatRupiah } from "../lib/format.js";
+import { formatRupiah, hoursToday } from "../lib/format.js";
+import EmptyState from "../components/EmptyState.jsx";
 import { Badge, StockBadge, useToast } from "../components/ui.jsx";
 
 export default function ProductDetail() {
   const { id } = useParams();
+  const { store } = useOutletContext() ?? {};
   const toast = useToast();
   const [qty, setQty] = useState(1);
+  const { data: product, loading, error, reload } = useApi(`/products/${id}`);
 
-  const product = PRODUCTS.find((p) => p.id === id) || PRODUCTS[0];
+  if (loading && !product) {
+    return (
+      <div className="min-h-dvh bg-buyer py-6 lg:py-10">
+        <div className="page">
+          <div className="h-96 animate-pulse rounded-3xl bg-white p-8 shadow-soft" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !product) {
+    return (
+      <div className="page py-10">
+        <EmptyState
+          error={error?.status !== 404}
+          title={error?.status === 404 ? "Produk tidak ditemukan." : "Detail produk belum bisa dimuat."}
+          hint={error?.status === 404 ? "Produk mungkin sudah tidak tersedia di katalog." : "Periksa koneksi lalu coba lagi."}
+        >
+          <div className="flex flex-wrap gap-2">
+            {error?.status !== 404 && (
+              <button type="button" onClick={reload} className="btn-secondary">
+                Coba lagi
+              </button>
+            )}
+            <Link to="/katalog" className="btn-primary">
+              Kembali ke katalog
+            </Link>
+          </div>
+        </EmptyState>
+      </div>
+    );
+  }
+
   const out = product.stock_status === "out" || product.stock === 0;
   const unitText = product.unit_label || product.unit;
+  const hours = hoursToday(store?.opening_hours);
 
   function handleAddToCart() {
-    for (let i = 0; i < qty; i++) {
-      addToCart({
+    addToCart(
+      {
         id: product.id,
         name: product.name,
         unit: unitText,
         price: product.price,
-      });
-    }
-    toast?.(`${qty}x${product.name} masuk keranjang`);
+        image_url: product.image_url,
+      },
+      qty,
+    );
+    toast?.(`${qty}x ${product.name} masuk keranjang`);
   }
 
   return (
@@ -39,7 +77,6 @@ export default function ProductDetail() {
         </Link>
 
         <div className="grid grid-cols-1 gap-6 rounded-3xl bg-white p-5 shadow-soft sm:p-8 lg:grid-cols-12 lg:gap-10">
-          {/* Foto Produk */}
           <div className="lg:col-span-5">
             <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-photo bg-pink-soft">
               {product.image_url ? (
@@ -56,56 +93,53 @@ export default function ProductDetail() {
                   aria-hidden
                 />
               )}
-
-              {product.isBestseller && (
-                <Badge tone="accent" className="absolute top-3 left-3">
-                  Terlaris
-                </Badge>
-              )}
             </div>
           </div>
 
-          {/* Detail & Aksi Beli */}
           <div className="flex flex-col justify-between lg:col-span-7">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-rose-tint px-3 py-1 text-xs font-semibold text-navy">
-                  {product.category}
-                </span>
+                {product.category_name && (
+                  <span className="rounded-full bg-rose-tint px-3 py-1 text-xs font-semibold text-navy">
+                    {product.category_name}
+                  </span>
+                )}
                 <StockBadge
-                  status={product.stock_status || (out ? "out" : "in")}
+                  status={product.stock_status || (out ? "out" : "available")}
                   stock={product.stock}
                 />
+                {product.price_tier === "wholesale" && (
+                  <Badge tone="active">Harga warung</Badge>
+                )}
               </div>
 
               <h1 className="mt-3 text-2xl font-bold text-navy sm:text-3xl">
                 {product.name}
               </h1>
               <p className="mt-1 text-xs text-meta sm:text-sm">
-                Satuan: {unitText}
+                Kode: {product.code} · Satuan: {unitText}
               </p>
 
               <div className="mt-5 rounded-2xl bg-cream p-4">
-                <p className="text-xs text-meta">Harga eceran</p>
+                <p className="text-xs text-meta">
+                  {product.price_tier === "wholesale" ? "Harga warung" : "Harga eceran"}
+                </p>
                 <p className="mt-0.5 text-2xl font-extrabold text-navy tabular-nums sm:text-3xl">
                   {formatRupiah(product.price)}
                 </p>
-                {product.wholesalePrice && (
-                  <p className="mt-1.5 text-xs font-semibold text-ok">
-                    Harga khusus akun warung:{" "}
-                    {formatRupiah(product.wholesalePrice)}
+                {product.wholesale_price != null && product.price_tier === "wholesale" && (
+                  <p className="mt-1.5 text-xs text-meta">
+                    Harga eceran: {formatRupiah(product.retail_price)}
                   </p>
                 )}
               </div>
 
               <p className="mt-5 text-xs leading-relaxed text-meta sm:text-sm">
-                Tersedia untuk pengantaran langsung dari Toko Tera’ Bulen (maks.
-                5 km) atau ambil sendiri di toko setiap hari pukul 07.00–21.00
-                WIB.
+                Tersedia untuk pengantaran langsung (maks. {store?.delivery_radius_km ?? 5} km) atau ambil sendiri di toko
+                {hours ? ` hari ini pukul ${hours} WIB.` : "."}
               </p>
             </div>
 
-            {/* Pemilih Jumlah & Tombol Tambah */}
             <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-line pt-5">
               <div className="flex h-11 items-center rounded-full border border-line bg-white px-2">
                 <button

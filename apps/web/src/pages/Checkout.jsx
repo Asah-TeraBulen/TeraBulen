@@ -24,7 +24,7 @@ export default function Checkout() {
   const [deliveryMethod, setDeliveryMethod] = useState(
     location.state?.deliveryMethod || "antar",
   );
-  const [address, setAddress] = useState(savedUser?.address || "");
+  const [address, setAddress] = useState("");
   const [receiverName, setReceiverName] = useState(savedUser?.name || "");
   const [receiverPhone, setReceiverPhone] = useState(savedUser?.phone || "");
   const [coords, setCoords] = useState(null);
@@ -83,13 +83,17 @@ export default function Checkout() {
       setError("Tekan \"Pakai lokasi saya\" dulu supaya jarak antar bisa dicek.");
       return;
     }
+    if (isDelivery && delivery && !delivery.deliverable) {
+      setError(`Alamat di luar jangkauan antar ${delivery.radius_km} km. Pilih ambil di toko.`);
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
       const order = await api("/orders", {
         method: "POST",
         body: {
-          items: items.map((i) => ({ product_id: i.id, qty: i.qty, price: i.price })),
+          items: items.map((i) => ({ product_id: Number(i.id), qty: i.qty, price: i.price })),
           fulfillment: isDelivery ? "delivery" : "pickup",
           address: isDelivery ? address.trim() : null,
           lat: isDelivery ? coords.lat : null,
@@ -100,7 +104,7 @@ export default function Checkout() {
       });
       clearCart();
       toast?.(`Pesanan ${order.code} dibuat. Bayar dengan QRIS dalam 1 jam.`);
-      navigate("/");
+      navigate(`/pembayaran/${order.id}`);
     } catch (err) {
       setError(err.message);
     } finally {

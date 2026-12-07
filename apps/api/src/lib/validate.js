@@ -1,4 +1,9 @@
+import { z } from 'zod'
 import { AppError } from './errors.js'
+
+// Batas aman integer JS & PostgreSQL bigint agar ID di luar jangkauan ditolak sebagai 422, bukan 500.
+export const positiveId = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+export const idParams = validate(z.object({ id: positiveId }), 'params')
 
 // Hasil parse menggantikan req[where], jadi route menerima nilai yang sudah di-coerce/default.
 // Express 5: req.query hanya getter, jadi ditimpa lewat defineProperty.

@@ -1,6 +1,8 @@
 export const PRODUCT_COLUMNS = `p.id, p.code, p.name, p.unit, p.retail_price, p.wholesale_price, p.stock,
   p.low_stock_threshold, p.category_id, c.name as category_name, p.image_url`
 
+export const ADMIN_PRODUCT_COLUMNS = `${PRODUCT_COLUMNS}, p.ipos_name, p.is_active`
+
 export const UNIT_LABELS = { PCS: 'pcs', BKS: 'bungkus', RCG: 'renceng' }
 
 export const tierOf = (user) => (user?.price_tier === 'wholesale' ? 'wholesale' : 'retail')
@@ -26,4 +28,13 @@ export function toProduct(row, user) {
   }
   if (tier === 'wholesale' || user?.role === 'owner') product.wholesale_price = row.wholesale_price
   return product
+}
+
+export function toAdminProduct(row) {
+  return {
+    ...toProduct(row, { role: 'owner' }),
+    ipos_name: row.ipos_name ?? null,
+    is_active: row.is_active,
+    wholesale_price: row.wholesale_price,
+  }
 }

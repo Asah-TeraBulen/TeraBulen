@@ -4,7 +4,7 @@ import { env } from '../config/env.js'
 import { DELIVERY_RADIUS_KM, PAYMENT_WINDOW_MINUTES, shippingFeeFor } from '../config/rules.js'
 import { AppError } from '../lib/errors.js'
 import { distanceKm } from '../lib/geo.js'
-import { uploadObject } from '../lib/storage.js'
+import { deleteObject, uploadObject } from '../lib/storage.js'
 import { toStoreTime } from '../lib/time.js'
 import { priceCart } from '../services/cart.js'
 import { expireOverdue, getOrder, toOrderSummary } from '../services/orders.js'
@@ -119,24 +119,33 @@ const PROOF_ACCEPTED = ['awaiting_payment', 'payment_rejected']
 
 function assertAcceptsProof(order) {
   if (!order) throw new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
-  if (order.status === 'expired') throw new AppError(409, 'ORDER_EXPIRED', 'Batas bayar sudah lewat. Silakan buat pesanan baru.')
+  if (order.status === 'expired' || (order.status === 'awaiting_payment' && order.pay_before && new Date(order.pay_before) <= new Date())) {
+    throw new AppError(409, 'ORDER_EXPIRED', 'Batas bayar sudah lewat. Silakan buat pesanan baru.')
+  }
   if (!PROOF_ACCEPTED.includes(order.status)) throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak sedang menunggu bukti bayar.')
 }
 
 export async function uploadPaymentProof(req, res) {
   const { id } = req.params
   await expireOverdue()
-  const mine = (db) => db.query('select id, status from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
+  const preCheck = await query('select id, status, pay_before from orders where id = $1 and user_id = $2', [id, req.user.id])
   // Dicek sebelum mengunggah supaya file tidak tersimpan untuk pesanan yang menolak bukti.
-  assertAcceptsProof((await mine({ query })).rows[0])
+  assertAcceptsProof(preCheck.rows[0])
   const path = `orders/${id}/${randomUUID()}.${req.file.ext}`
   await uploadObject(env.STORAGE_BUCKET_PROOFS, path, req.file.bytes, req.file.type)
-  await tx(async (db) => {
-    // Dicek ulang dengan kunci baris: status bisa berubah selama file diunggah.
-    assertAcceptsProof((await mine(db)).rows[0])
-    await db.query('insert into payment_proofs (order_id, image_path) values ($1, $2)', [id, path])
-    await db.query(`update orders set status = 'awaiting_verification' where id = $1`, [id])
-    await db.query(`insert into order_events (order_id, status) values ($1, 'awaiting_verification')`, [id])
-  })
+  try {
+    await tx(async (db) => {
+      await expireOverdue(db)
+      // Dicek ulang dengan kunci baris: status/batas bayar bisa berubah selama file diunggah.
+      const { rows } = await db.query('select id, status, pay_before from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
+      assertAcceptsProof(rows[0])
+      await db.query('insert into payment_proofs (order_id, image_path) values ($1, $2)', [id, path])
+      await db.query(`update orders set status = 'awaiting_verification' where id = $1`, [id])
+      await db.query(`insert into order_events (order_id, status) values ($1, 'awaiting_verification')`, [id])
+    })
+  } catch (err) {
+    await deleteObject(env.STORAGE_BUCKET_PROOFS, path).catch(() => {})
+    throw err
+  }
   res.json(await getOrder(id, req.user.id))
 }

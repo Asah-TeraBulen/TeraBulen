@@ -1,91 +1,106 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Search } from "lucide-react";
+import { api } from "../../lib/api.js";
+import { formatRupiah } from "../../lib/format.js";
 import OwnerOrderDetail from "./OwnerOrderDetail.jsx";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
+
+const STATUS_LABELS = {
+  awaiting_payment: "Menunggu bayar",
+  awaiting_verification: "Perlu diverifikasi",
+  payment_rejected: "Ditolak",
+  processing: "Disiapkan",
+  out_for_delivery: "Diantar",
+  ready_for_pickup: "Siap diambil",
+  completed: "Selesai",
+  expired: "Kedaluwarsa",
+};
+
+function formatTime(iso) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
 
 export default function OwnerOrdersTab({
-  orders,
-  onUpdateStatus,
   initialSelectedOrderId = null,
   onClearInitialOrder,
+  onChanged,
 }) {
-  const [filterTab, setFilterTab] = useState("semua");
+  const [filterTab, setFilterTab] = useState("all");
   const [search, setSearch] = useState("");
-  const [selectedOrderId, setSelectedOrderId] = useState(
-    initialSelectedOrderId,
-  );
+  const [selectedOrderId, setSelectedOrderId] = useState(initialSelectedOrderId);
   const [page, setPage] = useState(1);
+  const [data, setData] = useState({ items: [], total: 0, counts: {} });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setSelectedOrderId(initialSelectedOrderId);
   }, [initialSelectedOrderId]);
 
-  const selectedOrder = orders.find((o) => o.id === selectedOrderId) || null;
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ status: filterTab, page: String(page), limit: String(PAGE_SIZE) });
+      if (search.trim()) qs.set("q", search.trim());
+      setData(await api(`/admin/orders?${qs}`));
+    } catch {}
+    setLoading(false);
+  }, [filterTab, page, search]);
 
-  if (selectedOrder) {
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (selectedOrderId) {
     return (
       <OwnerOrderDetail
-        order={selectedOrder}
+        orderId={selectedOrderId}
         onBack={() => {
           setSelectedOrderId(null);
           onClearInitialOrder?.();
         }}
-        onUpdateStatus={onUpdateStatus}
+        onUpdated={() => {
+          load();
+          onChanged?.();
+        }}
       />
     );
   }
 
-  const verifyCount = orders.filter(
-    (o) => o.status === "perlu_verifikasi",
-  ).length;
-
+  const counts = data.counts ?? {};
   const tabs = [
-    { id: "semua", label: "Semua" },
+    { id: "all", label: "Semua" },
     {
-      id: "perlu_verifikasi",
-      label:
-        verifyCount > 0
-          ? `Perlu diverifikasi · ${verifyCount}`
-          : "Perlu diverifikasi",
+      id: "awaiting_verification",
+      label: counts.awaiting_verification > 0 ? `Perlu diverifikasi · ${counts.awaiting_verification}` : "Perlu diverifikasi",
     },
-    { id: "diproses", label: "Diproses" },
-    { id: "selesai", label: "Selesai" },
-    { id: "ditolak", label: "Ditolak" },
+    { id: "processing", label: "Diproses" },
+    { id: "completed", label: "Selesai" },
+    { id: "rejected", label: "Ditolak" },
   ];
 
-  const filtered = orders.filter((o) => {
-    const matchSearch =
-      !search ||
-      o.id.includes(search) ||
-      o.buyer.toLowerCase().includes(search.toLowerCase());
+  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const startIdx = (page - 1) * PAGE_SIZE;
 
-    if (!matchSearch) return false;
-    if (filterTab === "semua") return true;
-    if (filterTab === "diproses")
-      return o.status === "disiapkan" || o.status === "diantar";
-    return o.status === filterTab;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const startIdx = (safePage - 1) * PAGE_SIZE;
-  const paginated = filtered.slice(startIdx, startIdx + PAGE_SIZE);
-
-  function renderStatusDot(status, label) {
+  function renderStatusDot(status) {
     const dotColor =
-      status === "perlu_verifikasi"
+      status === "awaiting_verification"
         ? "bg-warn"
-        : status === "selesai"
+        : status === "completed"
           ? "bg-ok"
-          : status === "ditolak"
+          : status === "payment_rejected" || status === "expired"
             ? "bg-bad"
             : "bg-navy";
 
     return (
       <span className="inline-flex items-center gap-2 font-medium text-navy">
         <span className={`size-2 rounded-full ${dotColor}`} />
-        {label}
+        {STATUS_LABELS[status] ?? status}
       </span>
     );
   }
@@ -99,7 +114,6 @@ export default function OwnerOrdersTab({
         </p>
       </div>
 
-      {/* Filter Bar & Pencarian */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-line bg-white p-1">
           {tabs.map((t) => (
@@ -139,9 +153,10 @@ export default function OwnerOrdersTab({
         </div>
       </div>
 
-      {/* Tabel Pesanan */}
       <div className="overflow-x-auto rounded-3xl bg-white p-4 shadow-soft sm:p-5">
-        {paginated.length === 0 ? (
+        {loading && data.items.length === 0 ? (
+          <p className="py-8 text-center text-xs text-meta sm:text-sm">Memuat pesanan…</p>
+        ) : data.items.length === 0 ? (
           <p className="py-8 text-center text-xs text-meta sm:text-sm">
             Tidak ada pesanan yang cocok.
           </p>
@@ -159,25 +174,21 @@ export default function OwnerOrdersTab({
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {paginated.map((order) => (
+              {data.items.map((order) => (
                 <tr
                   key={order.id}
                   onClick={() => setSelectedOrderId(order.id)}
                   className="cursor-pointer transition hover:bg-rose-tint/30"
                 >
-                  <td className="py-3.5 font-bold text-navy">#{order.id}</td>
-                  <td className="py-3.5 font-medium text-navy">
-                    {order.buyer}
+                  <td className="py-3.5 font-bold text-navy">{order.code}</td>
+                  <td className="py-3.5 font-medium text-navy">{order.customer_name}</td>
+                  <td className="py-3.5 text-meta">{order.item_count} barang</td>
+                  <td className="py-3.5 font-bold text-navy">{formatRupiah(order.total)}</td>
+                  <td className="py-3.5 text-navy">
+                    {order.fulfillment === "delivery" ? "Antar" : "Ambil di toko"}
                   </td>
-                  <td className="py-3.5 text-meta">{order.itemCount} barang</td>
-                  <td className="py-3.5 font-bold text-navy">
-                    Rp {order.total.toLocaleString("id-ID")}
-                  </td>
-                  <td className="py-3.5 text-navy">{order.method}</td>
-                  <td className="py-3.5">
-                    {renderStatusDot(order.status, order.statusLabel)}
-                  </td>
-                  <td className="py-3.5 text-right text-meta">{order.time}</td>
+                  <td className="py-3.5">{renderStatusDot(order.status)}</td>
+                  <td className="py-3.5 text-right text-meta">{formatTime(order.created_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -185,19 +196,18 @@ export default function OwnerOrdersTab({
         )}
       </div>
 
-      {/* Footer Info & Pagination (Muncul otomatis jika lebih dari 1 halaman) */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-meta">
         <span>
-          {filtered.length === 0
+          {data.total === 0
             ? "Menampilkan 0 pesanan"
-            : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, filtered.length)} dari ${filtered.length} pesanan`}
+            : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, data.total)} dari ${data.total} pesanan`}
         </span>
 
         {totalPages > 1 && (
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={safePage <= 1}
+              disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
             >
@@ -205,7 +215,7 @@ export default function OwnerOrdersTab({
             </button>
             <button
               type="button"
-              disabled={safePage >= totalPages}
+              disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
             >

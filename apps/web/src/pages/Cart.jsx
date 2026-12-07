@@ -1,23 +1,49 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Box, Minus, Plus, Store, Trash2, Truck } from "lucide-react";
+import { api } from "../lib/api.js";
 import {
   FREE_SHIPPING_MIN,
   getCart,
   removeFromCart,
+  saveCart,
   shippingFor,
   updateCartQty,
 } from "../lib/cart.js";
 import EmptyState from "../components/EmptyState.jsx";
+import { useToast } from "../components/ui.jsx";
 
 export default function Cart() {
   const [items, setItems] = useState([]);
   const [deliveryMethod, setDeliveryMethod] = useState("antar"); // 'antar' | 'ambil'
   const navigate = useNavigate();
+  const toast = useToast();
 
   useEffect(() => {
-    setItems(getCart());
-  }, []);
+    const local = getCart();
+    setItems(local);
+    if (!local.length) return;
+    api("/cart/validate", {
+      method: "POST",
+      body: { items: local.map((i) => ({ product_id: Number(i.id), qty: i.qty, price: i.price })) },
+    })
+      .then((res) => {
+        const synced = res.items.map((line) => ({
+          id: line.product.id,
+          name: line.product.name,
+          unit: line.product.unit_label || line.product.unit,
+          price: line.product.price,
+          image_url: line.product.image_url,
+          qty: line.qty,
+        }));
+        saveCart(synced);
+        setItems(synced);
+        if (res.adjusted.length > 0) {
+          toast?.("Beberapa harga atau stok barang diperbarui.");
+        }
+      })
+      .catch(() => {});
+  }, [toast]);
 
   function handleQty(id, delta) {
     setItems(updateCartQty(id, delta));

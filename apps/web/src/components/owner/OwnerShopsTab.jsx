@@ -1,28 +1,65 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { LayoutGrid, Search } from "lucide-react";
+import { api } from "../../lib/api.js";
+import { useToast } from "../ui.jsx";
 
-const PAGE_SIZE = 5;
+const PAGE_SIZE = 10;
 
-export default function OwnerShopsTab({ shops, onDecision }) {
-  const [statusTab, setStatusTab] = useState("menunggu");
+function formatDate(iso) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(iso));
+}
+
+export default function OwnerShopsTab({ onChanged }) {
+  const toast = useToast();
+  const [statusTab, setStatusTab] = useState("pending");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [data, setData] = useState({ items: [], total: 0, counts: { pending: 0, approved: 0, rejected: 0 } });
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState(null);
 
-  const pendingCount = shops.filter((s) => s.status === "menunggu").length;
-  const filtered = shops.filter((s) => {
-    const matchTab = s.status === statusTab;
-    const matchSearch =
-      !search ||
-      s.ownerName.toLowerCase().includes(search.toLowerCase()) ||
-      s.shopName.toLowerCase().includes(search.toLowerCase()) ||
-      s.phone.includes(search);
-    return matchTab && matchSearch;
-  });
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ status: statusTab, page: String(page), limit: String(PAGE_SIZE) });
+      if (search.trim()) qs.set("q", search.trim());
+      setData(await api(`/admin/wholesale-applications?${qs}`));
+    } catch {}
+    setLoading(false);
+  }, [statusTab, page, search]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const startIdx = (safePage - 1) * PAGE_SIZE;
-  const paginated = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleDecision(id, action) {
+    setBusyId(id);
+    try {
+      await api(`/admin/wholesale-applications/${id}/${action}`, {
+        method: "POST",
+        body: action === "reject" ? {} : undefined,
+      });
+      toast?.(
+        action === "approve"
+          ? "Pengajuan akun warung disetujui."
+          : "Pengajuan akun warung ditolak.",
+      );
+      load();
+      onChanged?.();
+    } catch (err) {
+      toast?.(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const pendingCount = data.counts?.pending ?? 0;
+  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+  const startIdx = (page - 1) * PAGE_SIZE;
 
   return (
     <div>
@@ -33,17 +70,12 @@ export default function OwnerShopsTab({ shops, onDecision }) {
         </p>
       </div>
 
-      {/* Filter Tab + Pencarian */}
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {[
-            {
-              id: "menunggu",
-              label:
-                pendingCount > 0 ? `Menunggu · ${pendingCount}` : "Menunggu",
-            },
-            { id: "disetujui", label: "Disetujui" },
-            { id: "ditolak", label: "Ditolak" },
+            { id: "pending", label: pendingCount > 0 ? `Menunggu · ${pendingCount}` : "Menunggu" },
+            { id: "approved", label: "Disetujui" },
+            { id: "rejected", label: "Ditolak" },
           ].map((t) => (
             <button
               key={t.id}
@@ -78,9 +110,10 @@ export default function OwnerShopsTab({ shops, onDecision }) {
         </div>
       </div>
 
-      {/* Tabel Pengajuan Warung */}
       <div className="overflow-x-auto rounded-3xl bg-white p-4 shadow-soft sm:p-5">
-        {paginated.length === 0 ? (
+        {loading && data.items.length === 0 ? (
+          <p className="py-8 text-center text-xs text-meta sm:text-sm">Memuat pengajuan…</p>
+        ) : data.items.length === 0 ? (
           <p className="py-8 text-center text-xs text-meta sm:text-sm">
             Tidak ada data pengajuan pada tab ini.
           </p>
@@ -97,34 +130,34 @@ export default function OwnerShopsTab({ shops, onDecision }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {paginated.map((s) => (
+              {data.items.map((s) => (
                 <tr key={s.id}>
                   <td className="py-3.5">
-                    <p className="font-bold text-navy">{s.ownerName}</p>
-                    <p className="text-xs text-meta">{s.phone}</p>
+                    <p className="font-bold text-navy">{s.customer?.name}</p>
+                    <p className="text-xs text-meta">{s.customer?.phone}</p>
                   </td>
                   <td className="py-3.5">
-                    <p className="font-bold text-navy">{s.shopName}</p>
-                    <p className="text-xs text-meta">{s.shopAddress}</p>
+                    <p className="font-bold text-navy">{s.shop_name}</p>
+                    <p className="text-xs text-meta">{s.shop_address || "-"}</p>
                   </td>
-                  <td className="py-3.5 text-meta">{s.note}</td>
-                  <td className="py-3.5 font-semibold text-navy">
-                    {s.completedOrders}
-                  </td>
-                  <td className="py-3.5 text-meta">{s.submittedAt}</td>
+                  <td className="py-3.5 text-meta">{s.note || "-"}</td>
+                  <td className="py-3.5 font-semibold text-navy">{s.customer?.order_count ?? 0}</td>
+                  <td className="py-3.5 text-meta">{formatDate(s.submitted_at)}</td>
                   <td className="py-3.5 text-right">
-                    {s.status === "menunggu" ? (
+                    {s.status === "pending" ? (
                       <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => onDecision(s.id, "ditolak")}
+                          disabled={busyId === s.id}
+                          onClick={() => handleDecision(s.id, "reject")}
                           className="btn-danger h-9 px-4 text-xs font-bold"
                         >
                           Tolak
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDecision(s.id, "disetujui")}
+                          disabled={busyId === s.id}
+                          onClick={() => handleDecision(s.id, "approve")}
                           className="btn-primary h-9 px-4 text-xs font-bold"
                         >
                           Setujui
@@ -133,12 +166,12 @@ export default function OwnerShopsTab({ shops, onDecision }) {
                     ) : (
                       <span
                         className={`rounded-full px-3 py-1 text-xs font-bold ${
-                          s.status === "disetujui"
+                          s.status === "approved"
                             ? "bg-ok-tint text-ok"
                             : "bg-bad-tint text-bad"
                         }`}
                       >
-                        {s.status === "disetujui" ? "Disetujui" : "Ditolak"}
+                        {s.status === "approved" ? "Disetujui" : "Ditolak"}
                       </span>
                     )}
                   </td>
@@ -149,31 +182,32 @@ export default function OwnerShopsTab({ shops, onDecision }) {
         )}
       </div>
 
-      {/* Footer Pagination */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-meta">
         <span>
-          {filtered.length === 0
+          {data.total === 0
             ? "Menampilkan 0 pengajuan"
-            : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, filtered.length)} dari ${filtered.length} pengajuan`}
+            : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, data.total)} dari ${data.total} pengajuan`}
         </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={safePage <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
-          >
-            Sebelumnya
-          </button>
-          <button
-            type="button"
-            disabled={safePage >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
-          >
-            Berikutnya
-          </button>
-        </div>
+        {totalPages > 1 && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
+            >
+              Sebelumnya
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
+            >
+              Berikutnya
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,97 +1,100 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { MessageCircle, Plus, Send, Sparkles, X } from "lucide-react";
-import { PRODUCTS } from "../lib/mockData.js";
+import { api } from "../lib/api.js";
+import { useAuth } from "../lib/auth.jsx";
 import { addToCart } from "../lib/cart.js";
 import { formatRupiah } from "../lib/format.js";
 import { useToast } from "./ui.jsx";
 
 const QUICK_PROMPTS = [
   "Minyak goreng ready?",
-  "Beras 5kg harga berapa?",
+  "Indomie harga berapa?",
   "Jam buka toko kapan?",
   "Ongkir gratis minimal berapa?",
 ];
 
+const WELCOME = {
+  id: "welcome",
+  role: "bot",
+  text: "Halo! Ada yang bisa dibantu? Tanya stok barang, harga grosir warung, atau ketik daftar belanjaanmu di sini.",
+};
+
 export default function ChatbotWidget() {
   const toast = useToast();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      sender: "bot",
-      text: "Halo! Ada yang bisa dibantu? Tanya stok barang, harga grosir warung, atau ketik daftar belanjaanmu di sini.",
-    },
-  ]);
+  const [sending, setSending] = useState(false);
+  const [messages, setMessages] = useState([WELCOME]);
 
-  function handleAdd(product) {
-    addToCart({
-      id: product.id,
-      name: product.name,
-      unit: product.unit_label || product.unit,
-      price: product.price,
-    });
+  useEffect(() => {
+    if (!open || !user) return;
+    api("/chat/history?limit=30")
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setMessages(rows);
+      })
+      .catch(() => {});
+  }, [open, user]);
+
+  function handleAdd(product, qty = 1) {
+    addToCart(
+      {
+        id: product.id,
+        name: product.name,
+        unit: product.unit_label || product.unit,
+        price: product.price,
+        image_url: product.image_url,
+      },
+      qty,
+    );
     toast?.(`${product.name} masuk keranjang`);
   }
 
-  function buildReply(query) {
-    const q = query.toLowerCase();
-
-    if (q.includes("jam") || q.includes("buka") || q.includes("tutup")) {
-      return {
-        text: "Toko Tera’ Bulen buka setiap hari pukul 07.00–21.00 WIB di Ruko Raoseun House Kav. VII, Jl. Manisi.",
-      };
-    }
-
-    if (q.includes("ongkir") || q.includes("antar") || q.includes("kirim")) {
-      return {
-        text: "Pengantaran maksimal 5 km dari toko dengan ongkir Rp 10.000, atau GRATIS ongkir untuk belanja minimal Rp 100.000.",
-      };
-    }
-
-    const matched = PRODUCTS.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        q
-          .split(/[\s,]+/)
-          .some(
-            (word) => word.length > 2 && p.name.toLowerCase().includes(word),
-          ),
-    );
-
-    if (matched.length > 0) {
-      return {
-        text: `Ini produk yang cocok dengan pencarianmu (${matched.length} ditemukan):`,
-        products: matched.slice(0, 3),
-      };
-    }
-
-    return {
-      text: 'Maaf, barang tersebut belum ketemu. Coba kata kunci seperti "minyak", "beras", "gula", "telur", atau "indomie".',
-    };
-  }
-
-  function handleSend(textToSend) {
+  async function handleSend(textToSend) {
     const clean = textToSend.trim();
-    if (!clean) return;
+    if (!clean || sending) return;
 
-    const userMsg = { id: Date.now(), sender: "user", text: clean };
-    const reply = buildReply(clean);
-    const botMsg = {
-      id: Date.now() + 1,
-      sender: "bot",
-      text: reply.text,
-      products: reply.products || null,
-    };
-
-    setMessages((prev) => [...prev, userMsg, botMsg]);
+    const userMsg = { id: `u-${Date.now()}`, role: "user", text: clean };
+    setMessages((prev) => [...prev, userMsg]);
     setInput("");
+
+    if (!user) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `b-${Date.now()}`,
+          role: "bot",
+          text: "Silakan masuk terlebih dahulu untuk bertanya ke asisten AI toko.",
+          needLogin: true,
+        },
+      ]);
+      return;
+    }
+
+    setSending(true);
+    try {
+      const reply = await api("/chat/messages", {
+        method: "POST",
+        body: { text: clean },
+      });
+      setMessages((prev) => [...prev, reply]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `e-${Date.now()}`,
+          role: "bot",
+          text: err.message || "Asisten sedang tidak tersedia. Coba cari langsung di katalog.",
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
     <>
-      {/* Tombol Melayang Pojok Kanan Bawah */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -102,7 +105,6 @@ export default function ChatbotWidget() {
         <span>{open ? "Tutup" : "Tanya toko"}</span>
       </button>
 
-      {/* Panel Chat dengan Transisi Mulus */}
       <div
         className={`fixed right-4 bottom-34 z-40 flex w-[calc(100vw-2rem)] max-w-sm origin-bottom-right flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-2xl transition-all duration-200 lg:right-6 lg:bottom-20 ${
           open
@@ -110,16 +112,13 @@ export default function ChatbotWidget() {
             : "pointer-events-none translate-y-3 scale-95 opacity-0"
         }`}
       >
-        {/* Header */}
         <div className="flex items-center justify-between bg-navy px-4 py-3.5 text-white">
           <div className="flex items-center gap-2">
             <Sparkles size={16} className="text-pink" />
             <div>
-              <p className="text-xs font-bold sm:text-sm">
-                Asisten Tera’ Bulen
-              </p>
+              <p className="text-xs font-bold sm:text-sm">Asisten Tera’ Bulen</p>
               <p className="text-[11px] text-white/75">
-                Tanya stok, harga & info toko
+                Tanya stok, harga & daftar belanja
               </p>
             </div>
           </div>
@@ -132,24 +131,28 @@ export default function ChatbotWidget() {
           </button>
         </div>
 
-        {/* Daftar Pesan */}
         <div className="max-h-80 space-y-3 overflow-y-auto bg-cream/50 p-4 text-xs">
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"}`}
+              className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
             >
               <div
                 className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
-                  msg.sender === "user"
+                  msg.role === "user"
                     ? "bg-navy text-white"
                     : "border border-line bg-white text-navy"
                 }`}
               >
                 {msg.text}
+                {msg.needLogin && (
+                  <Link to="/masuk" onClick={() => setOpen(false)} className="mt-1.5 block font-bold underline">
+                    Masuk sekarang
+                  </Link>
+                )}
               </div>
 
-              {msg.products && (
+              {msg.products?.length > 0 && (
                 <div className="mt-2 w-full space-y-1.5">
                   {msg.products.map((prod) => (
                     <div
@@ -157,9 +160,7 @@ export default function ChatbotWidget() {
                       className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-white p-2.5"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-bold text-navy">
-                          {prod.name}
-                        </p>
+                        <p className="truncate font-bold text-navy">{prod.name}</p>
                         <p className="text-[11px] text-meta">
                           {formatRupiah(prod.price)} · Stok {prod.stock}
                         </p>
@@ -177,11 +178,42 @@ export default function ChatbotWidget() {
                   ))}
                 </div>
               )}
+
+              {msg.parsed_order?.length > 0 && (
+                <div className="mt-2 w-full space-y-1.5">
+                  {msg.parsed_order.map((line, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between gap-2 rounded-2xl border border-line bg-white p-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-navy">
+                          {line.product?.name ?? line.query}
+                        </p>
+                        <p className="text-[11px] text-meta">
+                          {line.product
+                            ? `${line.qty}x · ${formatRupiah(line.subtotal ?? line.product.price * line.qty)}`
+                            : "Barang tidak ditemukan"}
+                        </p>
+                      </div>
+                      {line.product && line.qty > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleAdd(line.product, line.qty)}
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-rose text-white hover:bg-rose-pressed"
+                          aria-label={`Tambah ${line.product.name}`}
+                        >
+                          <Plus size={15} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
 
-        {/* Pertanyaan Cepat */}
         <div className="flex gap-1.5 overflow-x-auto border-t border-line bg-white px-3 py-2">
           {QUICK_PROMPTS.map((prompt) => (
             <button
@@ -195,7 +227,6 @@ export default function ChatbotWidget() {
           ))}
         </div>
 
-        {/* Input Chat */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -212,8 +243,9 @@ export default function ChatbotWidget() {
           />
           <button
             type="submit"
+            disabled={sending}
             aria-label="Kirim pesan"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose text-white hover:bg-rose-pressed"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-rose text-white hover:bg-rose-pressed disabled:opacity-50"
           >
             <Send size={14} />
           </button>

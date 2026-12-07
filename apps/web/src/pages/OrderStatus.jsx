@@ -1,58 +1,91 @@
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useOutletContext, useParams } from "react-router";
 import { Check, Image as ImageIcon, MessageCircle, Store } from "lucide-react";
-import { getOrders } from "../lib/mockData.js";
+import { useAuth } from "../lib/auth.jsx";
+import { useApi } from "../lib/useApi.js";
+import { formatRupiah, hoursToday } from "../lib/format.js";
+import EmptyState from "../components/EmptyState.jsx";
+
+const STEP_LABELS = {
+  created: "Pesanan dibuat",
+  proof_uploaded: "Bukti bayar diunggah",
+  verified: "Pembayaran diverifikasi",
+  prepared: "Pesanan disiapkan",
+  out_for_delivery: "Sedang diantar",
+  ready_for_pickup: "Siap diambil",
+  completed: "Selesai",
+};
+
+const STATUS_BANNER = {
+  awaiting_payment: { label: "Menunggu pembayaran", msg: "Segera selesaikan pembayaran QRIS dan unggah buktinya." },
+  awaiting_verification: { label: "Menunggu verifikasi", msg: "Bukti bayar sudah diterima. Pemilik toko sedang mengeceknya." },
+  payment_rejected: { label: "Bukti bayar ditolak", msg: "Silakan unggah ulang bukti transfer yang sesuai." },
+  processing: { label: "Disiapkan", msg: "Toko sedang menyiapkan barangmu." },
+  out_for_delivery: { label: "Sedang diantar", msg: "Pesanan sedang dalam perjalanan ke alamatmu." },
+  ready_for_pickup: { label: "Siap diambil", msg: "Pesanan siap diambil di toko." },
+  completed: { label: "Selesai", msg: "Pesanan telah selesai diterima." },
+  expired: { label: "Kedaluwarsa", msg: "Batas waktu pembayaran 1 jam sudah lewat." },
+};
+
+function formatDateTime(iso) {
+  if (!iso) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
 
 export default function OrderStatus() {
   const { id } = useParams();
-  const order = getOrders().find((o) => o.id === id) || getOrders()[0];
-  const isPickup = order.deliveryMethod === "ambil";
+  const { user } = useAuth();
+  const { store } = useOutletContext() ?? {};
+  const { data: order, loading, error, reload } = useApi(`/orders/${id}`);
 
-  // Tahapan timeline menyesuaikan Antar vs Ambil di toko (Sesuai Gambar Figma)
-  const steps = [
-    {
-      key: "menunggu",
-      label: "Menunggu pembayaran",
-      time: order.date,
-      done: true,
-    },
-    {
-      key: "dicek",
-      label: "Pembayaran dicek",
-      time: order.proofUploadedAt || "Menunggu verifikasi",
-      done: order.status !== "menunggu_pembayaran",
-    },
-    {
-      key: "disiapkan",
-      label: "Pesanan disiapkan",
-      time:
-        order.status === "disiapkan" || order.status === "selesai"
-          ? "Sedang diproses"
-          : "-",
-      active:
-        order.status === "disiapkan" || order.status === "menunggu_verifikasi",
-      done: order.status === "selesai",
-    },
-    {
-      key: "pengiriman",
-      label: isPickup ? "Siap diambil" : "Sedang diantar",
-      time: order.status === "selesai" ? "Selesai" : "-",
-      done: order.status === "selesai",
-    },
-    {
-      key: "selesai",
-      label: "Selesai",
-      time: order.status === "selesai" ? order.date : "-",
-      done: order.status === "selesai",
-    },
-  ];
+  if (!user) return <Navigate to="/masuk" replace />;
 
-  const subtotal = order.items.reduce((sum, it) => sum + it.price * it.qty, 0);
+  if (loading && !order) {
+    return (
+      <div className="page py-10">
+        <div className="h-96 animate-pulse rounded-3xl bg-white p-6 shadow-xs" />
+      </div>
+    );
+  }
+
+  if (error || !order) {
+    return (
+      <div className="page py-10">
+        <EmptyState
+          error={error?.status !== 404}
+          title={error?.status === 404 ? "Pesanan tidak ditemukan." : "Status pesanan belum bisa dimuat."}
+          hint={error?.message}
+        >
+          <div className="flex gap-2">
+            {error?.status !== 404 && (
+              <button type="button" onClick={reload} className="btn-secondary">
+                Coba lagi
+              </button>
+            )}
+            <Link to="/pesanan" className="btn-primary">
+              Lihat semua pesanan
+            </Link>
+          </div>
+        </EmptyState>
+      </div>
+    );
+  }
+
+  const isPickup = order.fulfillment === "pickup";
+  const banner = STATUS_BANNER[order.status] ?? { label: order.status, msg: "" };
+  const hours = hoursToday(store?.opening_hours);
+  const needsProof = order.status === "awaiting_payment" || order.status === "payment_rejected";
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-[#FBE4E8]/40 via-white to-white py-6 lg:py-10">
       <div className="page">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold text-navy">Pesanan #{order.id}</h1>
+          <h1 className="text-2xl font-bold text-navy">Pesanan {order.code}</h1>
           <Link
             to="/pesanan"
             className="text-xs font-semibold text-navy underline sm:text-sm"
@@ -62,48 +95,53 @@ export default function OrderStatus() {
         </div>
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-          {/* Kolom Kiri: Banner Status & Timeline Vertikal */}
           <div className="space-y-5 lg:col-span-7">
             <section className="rounded-3xl bg-white p-5 shadow-xs sm:p-6">
               <span className="inline-block rounded-full bg-[#FBE4E8] px-3 py-1 text-xs font-bold text-navy">
-                {order.status === "selesai" ? "Selesai" : "Disiapkan"}
+                {banner.label}
               </span>
-              <p className="mt-2.5 text-sm font-bold text-navy">
-                {order.status === "selesai"
-                  ? "Pesanan telah selesai diterima."
-                  : "Toko sedang menyiapkan barangmu."}
-              </p>
+              <p className="mt-2.5 text-sm font-bold text-navy">{banner.msg}</p>
+              {order.rejection && (
+                <p className="mt-2 text-xs text-bad">
+                  Alasan penolakan: {order.rejection.message || order.rejection.reason}
+                </p>
+              )}
+              {needsProof && (
+                <Link
+                  to={`/pembayaran/${order.id}`}
+                  className="btn-primary mt-4 inline-flex h-10 items-center justify-center rounded-full px-5 text-xs font-bold"
+                >
+                  {order.status === "payment_rejected" ? "Unggah ulang bukti bayar" : "Bayar & unggah bukti"}
+                </Link>
+              )}
             </section>
 
-            {/* Timeline Vertikal */}
             <section className="rounded-3xl bg-white p-6 shadow-xs">
-              <h2 className="mb-5 text-base font-bold text-navy">
-                Status pesanan
-              </h2>
-
+              <h2 className="mb-5 text-base font-bold text-navy">Status pesanan</h2>
               <div className="space-y-0">
-                {steps.map((step, idx) => {
-                  const isLast = idx === steps.length - 1;
+                {order.timeline.map((step, idx) => {
+                  const isLast = idx === order.timeline.length - 1;
+                  const done = step.state === "done";
+                  const active = step.state === "current";
                   return (
                     <div
-                      key={step.key}
+                      key={step.step}
                       className="relative flex gap-4 pb-6 last:pb-0"
                     >
                       {!isLast && (
                         <span
                           className={`absolute top-7 left-3.5 h-full w-0.5 -translate-x-1/2 ${
-                            step.done ? "bg-emerald-500" : "bg-line"
+                            done ? "bg-emerald-500" : "bg-line"
                           }`}
                         />
                       )}
 
-                      {/* Titik Bulat Status */}
                       <div className="relative z-10 flex size-7 shrink-0 items-center justify-center">
-                        {step.done ? (
+                        {done ? (
                           <span className="flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white">
                             <Check size={15} strokeWidth={2.5} />
                           </span>
-                        ) : step.active ? (
+                        ) : active ? (
                           <span className="flex size-7 items-center justify-center rounded-full bg-navy">
                             <span className="size-2.5 rounded-full bg-white" />
                           </span>
@@ -113,12 +151,12 @@ export default function OrderStatus() {
                       </div>
 
                       <div className="pt-0.5">
-                        <p
-                          className={`text-sm font-bold ${step.done || step.active ? "text-navy" : "text-meta"}`}
-                        >
-                          {step.label}
+                        <p className={`text-sm font-bold ${done || active ? "text-navy" : "text-meta"}`}>
+                          {STEP_LABELS[step.step] ?? step.step}
                         </p>
-                        <p className="text-xs text-meta">{step.time}</p>
+                        <p className="text-xs text-meta">
+                          {step.at ? formatDateTime(step.at) : active ? "Sedang berlangsung" : "-"}
+                        </p>
                       </div>
                     </div>
                   );
@@ -127,18 +165,17 @@ export default function OrderStatus() {
             </section>
           </div>
 
-          {/* Kolom Kanan: Rincian Barang, Alamat / Ambil di Toko, Bukti Bayar, WA */}
           <div className="space-y-4 lg:col-span-5">
             <section className="rounded-3xl bg-white p-6 shadow-xs">
               <h2 className="mb-3 text-base font-bold text-navy">Barang</h2>
               <div className="space-y-2 text-xs sm:text-sm">
                 {order.items.map((it) => (
-                  <div key={it.id} className="flex justify-between">
+                  <div key={it.product_id} className="flex justify-between">
                     <span className="text-meta">
                       {it.name} × {it.qty}
                     </span>
                     <span className="font-bold text-navy">
-                      Rp {(it.price * it.qty).toLocaleString("id-ID")}
+                      {formatRupiah(it.subtotal)}
                     </span>
                   </div>
                 ))}
@@ -147,24 +184,21 @@ export default function OrderStatus() {
               <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-xs sm:text-sm">
                 <div className="flex justify-between text-meta">
                   <span>Subtotal</span>
-                  <span>Rp {subtotal.toLocaleString("id-ID")}</span>
+                  <span>{formatRupiah(order.subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-meta">
                   <span>Ongkos kirim</span>
                   <span>
-                    {order.shippingCost === 0
-                      ? "Gratis"
-                      : `Rp ${order.shippingCost.toLocaleString("id-ID")}`}
+                    {order.shipping_fee === 0 ? "Gratis" : formatRupiah(order.shipping_fee)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-1 text-base font-extrabold text-navy">
                   <span>Total</span>
-                  <span>Rp {order.total.toLocaleString("id-ID")}</span>
+                  <span>{formatRupiah(order.total)}</span>
                 </div>
               </div>
             </section>
 
-            {/* Info Antar vs Ambil di Toko */}
             <section className="rounded-3xl bg-white p-5 shadow-xs">
               {isPickup ? (
                 <div className="flex items-start gap-3">
@@ -172,54 +206,60 @@ export default function OrderStatus() {
                     <Store size={18} />
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-navy">
-                      Ambil di toko
-                    </h3>
+                    <h3 className="text-sm font-bold text-navy">Ambil di toko</h3>
                     <p className="mt-0.5 text-xs text-meta">
-                      Ruko Raoseun House Kav. VII, Jl. Manisi · buka 07.00–21.00
+                      {store?.address || "Grosir Tera Bulen"}{hours ? ` · buka ${hours}` : ""}
                     </p>
                   </div>
                 </div>
               ) : (
                 <div>
-                  <h3 className="text-sm font-bold text-navy">
-                    Antar ke alamat
-                  </h3>
+                  <h3 className="text-sm font-bold text-navy">Antar ke alamat</h3>
                   <p className="mt-1 text-xs leading-relaxed text-meta">
-                    {order.address}
+                    {order.delivery?.address}
                   </p>
-                  <p className="mt-1 text-xs text-meta">
-                    {order.distance || "± 1,8 km dari toko"}
-                  </p>
+                  {order.delivery?.distance_km != null && (
+                    <p className="mt-1 text-xs text-meta">
+                      ± {Number(order.delivery.distance_km).toLocaleString("id-ID")} km dari toko
+                    </p>
+                  )}
                 </div>
               )}
             </section>
 
-            {/* Bukti Bayar Terkirim */}
-            <section className="flex items-center gap-3.5 rounded-3xl bg-white p-5 shadow-xs">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE4E8] text-navy">
-                <ImageIcon size={20} />
-              </span>
-              <div>
-                <p className="text-sm font-bold text-navy">
-                  Bukti bayar terkirim
-                </p>
-                <p className="text-xs text-meta">
-                  {order.proofUploadedAt || order.date}
-                </p>
-              </div>
-            </section>
+            {order.payment_proof && (
+              <section className="flex items-center gap-3.5 rounded-3xl bg-white p-5 shadow-xs">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE4E8] text-navy">
+                  <ImageIcon size={20} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-navy">Bukti bayar terkirim</p>
+                  <p className="text-xs text-meta">
+                    {formatDateTime(order.payment_proof.uploaded_at)}
+                  </p>
+                </div>
+                <a
+                  href={order.payment_proof.image_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-bold text-navy underline"
+                >
+                  Lihat
+                </a>
+              </section>
+            )}
 
-            {/* Tombol WhatsApp Toko */}
-            <a
-              href="https://wa.me/6282118854212"
-              target="_blank"
-              rel="noreferrer"
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-line bg-white text-xs font-bold text-navy shadow-2xs hover:bg-slate-50 sm:text-sm"
-            >
-              <MessageCircle size={17} />
-              Hubungi toko lewat WhatsApp
-            </a>
+            {store?.whatsapp && (
+              <a
+                href={`https://wa.me/${store.whatsapp}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-line bg-white text-xs font-bold text-navy shadow-2xs hover:bg-slate-50 sm:text-sm"
+              >
+                <MessageCircle size={17} />
+                Hubungi toko lewat WhatsApp
+              </a>
+            )}
           </div>
         </div>
       </div>

@@ -7,11 +7,22 @@ const schema = z.object({
   PORT: z.coerce.number().int().default(3000),
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
   // Opsional saat start supaya tes dan dev tanpa Storage tetap jalan; dicek saat file diunggah.
-  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_URL: z
+    .string()
+    .url()
+    .transform((v) => v.replace(/\/+$/, ''))
+    .optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   // Nilai kosong di .env dianggap tidak diisi, jadi default nama bucket di Supabase yang dipakai.
   STORAGE_BUCKET_PROOFS: z.string().transform((v) => v || 'proofs').default('proofs'),
   STORAGE_BUCKET_PRODUCTS: z.string().transform((v) => v || 'products').default('products'),
+  // Layanan AI dari repo terpisah; opsional saat start.
+  AI_SERVICE_URL: z
+    .string()
+    .url()
+    .transform((v) => v.replace(/\/+$/, ''))
+    .optional(),
+  AI_INTERNAL_KEY: z.string().min(1).optional(),
 })
 
 // Variabel kosong (KEY=) dianggap tidak diisi.

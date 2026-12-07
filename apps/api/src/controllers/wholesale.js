@@ -21,8 +21,8 @@ export async function apply(req, res) {
   const { shop_name, shop_address, note } = req.body
   const app = await tx(async (db) => {
     const last = await latestApplication(req.user.id, db)
-    // Disetujui lalu dicabut pemilik (price_tier kembali retail) boleh mengajukan lagi.
-    if (last?.status === 'pending' || (last?.status === 'approved' && req.user.price_tier === 'wholesale')) {
+    // Akun yang sudah wholesale atau masih punya pengajuan pending tidak boleh mengajukan lagi.
+    if (req.user.price_tier === 'wholesale' || last?.status === 'pending') {
       throw APPLICATION_EXISTS()
     }
     const { rows } = await db
