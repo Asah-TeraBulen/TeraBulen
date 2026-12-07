@@ -11,8 +11,8 @@ import {
 import {
   ChevronDown,
   House,
+  LayoutDashboard,
   LayoutGrid,
-  LogIn,
   LogOut,
   MapPin,
   ReceiptText,
@@ -44,25 +44,26 @@ export default function Layout() {
       </main>
       <ChatbotWidget />
       <Footer store={store.data} />
-      <BottomNav user={user} onLogout={handleLogout} />
+      <BottomNav user={user} />
     </div>
   );
 }
 
+function useCartCount() {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const sync = () => setCount(getCart().reduce((sum, item) => sum + item.qty, 0));
+    sync();
+    window.addEventListener("cart-updated", sync);
+    return () => window.removeEventListener("cart-updated", sync);
+  }, []);
+  return count;
+}
+
 function Header({ user, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [cartCount, setCartCount] = useState(0);
+  const cartCount = useCartCount();
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "A";
-
-  useEffect(() => {
-    const syncCart = () => {
-      const total = getCart().reduce((sum, item) => sum + item.qty, 0);
-      setCartCount(total);
-    };
-    syncCart();
-    window.addEventListener("cart-updated", syncCart);
-    return () => window.removeEventListener("cart-updated", syncCart);
-  }, []);
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white">
@@ -119,6 +120,8 @@ function Header({ user, onLogout }) {
           <div className="relative hidden lg:block">
             <button
               type="button"
+              aria-label="Menu akun"
+              aria-expanded={menuOpen}
               onClick={() => setMenuOpen(!menuOpen)}
               className="flex items-center gap-1.5 rounded-full border border-line bg-white py-1 pr-2.5 pl-1.5 hover:bg-slate-50"
             >
@@ -138,6 +141,14 @@ function Header({ user, onLogout }) {
                 </div>
 
                 <Link
+                  to="/akun"
+                  onClick={() => setMenuOpen(false)}
+                  className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-navy hover:bg-slate-50"
+                >
+                  <User size={14} /> Akun saya
+                </Link>
+
+                <Link
                   to="/pesanan"
                   onClick={() => setMenuOpen(false)}
                   className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-navy hover:bg-slate-50"
@@ -151,7 +162,7 @@ function Header({ user, onLogout }) {
                     onClick={() => setMenuOpen(false)}
                     className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-navy hover:bg-slate-50"
                   >
-                    <User size={14} /> Dasbor Pemilik
+                    <LayoutDashboard size={14} /> Dasbor toko
                   </Link>
                 )}
 
@@ -334,91 +345,45 @@ function Footer({ store }) {
   );
 }
 
-function BottomNav({ user, onLogout }) {
+// C-03: Beranda, Katalog, Keranjang, Akun. Pesanan saya dan Keluar ada di Akun saya.
+function BottomNav({ user }) {
+  const cartCount = useCartCount();
   return (
     <nav
       aria-label="Navigasi bawah"
       className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <NavLink
-        to="/"
-        end
-        className={({ isActive }) =>
-          `flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d ${isActive ? "font-bold text-navy" : "text-meta"}`
-        }
-      >
-        {({ isActive }) => (
-          <>
-            <House size={22} strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
-            Beranda
-          </>
-        )}
-      </NavLink>
-
-      <NavLink
-        to="/katalog"
-        className={({ isActive }) =>
-          `flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d ${isActive ? "font-bold text-navy" : "text-meta"}`
-        }
-      >
-        {({ isActive }) => (
-          <>
-            <LayoutGrid
-              size={22}
-              strokeWidth={isActive ? 2.25 : 1.75}
-              aria-hidden
-            />
-            Katalog
-          </>
-        )}
-      </NavLink>
-
-      <NavLink
-        to="/pesanan"
-        className={({ isActive }) =>
-          `flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d ${isActive ? "font-bold text-navy" : "text-meta"}`
-        }
-      >
-        {({ isActive }) => (
-          <>
-            <ReceiptText
-              size={22}
-              strokeWidth={isActive ? 2.25 : 1.75}
-              aria-hidden
-            />
-            Pesanan
-          </>
-        )}
-      </NavLink>
-
-      {user ? (
-        <button
-          type="button"
-          onClick={onLogout}
-          className="flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d text-meta hover:text-navy"
-        >
-          <LogOut size={22} strokeWidth={1.75} aria-hidden />
-          Keluar
-        </button>
-      ) : (
-        <NavLink
-          to="/masuk"
-          className={({ isActive }) =>
-            `flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d ${isActive ? "font-bold text-navy" : "text-meta"}`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <LogIn
-                size={22}
-                strokeWidth={isActive ? 2.25 : 1.75}
-                aria-hidden
-              />
-              Masuk
-            </>
-          )}
-        </NavLink>
-      )}
+      <BottomLink to="/" end icon={House} label="Beranda" />
+      <BottomLink to="/katalog" icon={LayoutGrid} label="Katalog" />
+      <BottomLink to="/keranjang" icon={ShoppingCart} label="Keranjang" badge={cartCount} />
+      <BottomLink to={user ? "/akun" : "/masuk"} icon={User} label="Akun" />
     </nav>
+  );
+}
+
+function BottomLink({ to, end, icon: Icon, label, badge = 0 }) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        `flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d ${isActive ? "font-bold text-navy" : "text-meta"}`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <span className={`relative flex h-7 w-12 items-center justify-center rounded-full ${isActive ? "bg-rose-tint" : ""}`}>
+            <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
+            {badge > 0 && (
+              <span aria-hidden className="absolute -top-1 right-0 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {badge}
+              </span>
+            )}
+          </span>
+          {label}
+          {badge > 0 && <span className="sr-only">, {badge} barang</span>}
+        </>
+      )}
+    </NavLink>
   );
 }

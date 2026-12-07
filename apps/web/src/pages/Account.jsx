@@ -1,0 +1,134 @@
+import { useState } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { ChevronRight, LayoutDashboard, LogOut, ReceiptText } from 'lucide-react'
+import { api } from '../lib/api.js'
+import { useAuth } from '../lib/auth.jsx'
+import { formatPhone } from '../lib/format.js'
+import { Button, Field } from '../components/ui.jsx'
+import WholesaleCard from '../components/WholesaleCard.jsx'
+
+// Akun saya: docs/mockup/03-akun.md. Foto profil belum ada di contract, jadi avatar selalu inisial.
+export default function Account() {
+  const { user, updateUser, logout } = useAuth()
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
+
+  if (!user) return <Navigate to="/masuk" replace />
+
+  async function handleLogout() {
+    await logout()
+    navigate('/masuk')
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 px-4 py-6 sm:px-5 lg:gap-5 lg:py-10">
+      <h1 className="text-heading">Akun saya</h1>
+
+      <section aria-label="Profil" className="card p-5 lg:p-6">
+        <div className="flex items-center gap-4">
+          <span
+            aria-hidden
+            className="flex size-16 shrink-0 items-center justify-center rounded-full bg-rose-tint text-heading font-bold text-navy"
+          >
+            {user.name.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-title font-bold">{user.name}</p>
+            <p className="text-meta lg:text-body-d">{formatPhone(user.phone)}</p>
+            {user.shop_name && <p className="truncate text-meta lg:text-body-d">{user.shop_name}</p>}
+          </div>
+          {!editing && (
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              Ubah
+            </Button>
+          )}
+        </div>
+        {editing && (
+          <ProfileForm
+            user={user}
+            onSaved={(fresh) => {
+              updateUser(fresh)
+              setEditing(false)
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        )}
+      </section>
+
+      <WholesaleCard user={user} onChange={updateUser} />
+
+      <nav aria-label="Menu akun" className="card flex flex-col p-2">
+        <Row to="/pesanan" icon={ReceiptText}>
+          Pesanan saya
+        </Row>
+        {user.role === 'owner' && (
+          <Row to="/dashboard-pemilik" icon={LayoutDashboard}>
+            Dasbor toko
+          </Row>
+        )}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex h-12 items-center gap-3 rounded-field px-3 text-bad transition-colors hover:bg-bad-tint"
+        >
+          <LogOut size={18} aria-hidden />
+          Keluar
+        </button>
+      </nav>
+    </div>
+  )
+}
+
+function Row({ to, icon: Icon, children }) {
+  return (
+    <Link to={to} className="flex h-12 items-center gap-3 rounded-field px-3 text-navy transition-colors hover:bg-rose-tint">
+      <Icon size={18} aria-hidden />
+      <span className="flex-1">{children}</span>
+      <ChevronRight size={18} className="text-meta" aria-hidden />
+    </Link>
+  )
+}
+
+// Nomor HP tidak bisa diubah di MVP; hanya nama dan nama warung.
+function ProfileForm({ user, onSaved, onCancel }) {
+  const [form, setForm] = useState({ name: user.name, shop_name: user.shop_name ?? '' })
+  const [error, setError] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const fieldError = (key) => (error?.field === key ? error.message : undefined)
+
+  async function submit(e) {
+    e.preventDefault()
+    if (saving) return
+    if (!form.name.trim()) return setError({ field: 'name', message: 'Nama wajib diisi.' })
+    setSaving(true)
+    setError(null)
+    try {
+      onSaved(await api('/me', { method: 'PATCH', body: { name: form.name.trim(), shop_name: form.shop_name.trim() || null } }))
+    } catch (err) {
+      setError(err)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="mt-5 flex flex-col gap-4 border-t border-line pt-5">
+      <Field label="Nama" value={form.name} onChange={set('name')} error={fieldError('name')} autoComplete="name" required />
+      <Field label="Nama warung atau toko (opsional)" value={form.shop_name} onChange={set('shop_name')} error={fieldError('shop_name')} />
+      <p className="text-meta lg:text-body-d">Nomor HP tidak bisa diubah. Hubungi toko kalau nomor berganti.</p>
+      {error && !error.field && (
+        <p role="alert" className="text-bad">
+          {error.message}
+        </p>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
+        <Button variant="secondary" type="submit" disabled={saving}>
+          {saving ? 'Memproses…' : 'Simpan'}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} disabled={saving}>
+          Batal
+        </Button>
+      </div>
+    </form>
+  )
+}

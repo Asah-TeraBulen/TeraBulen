@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { api, onSession, refreshSession, setToken } from './api.js'
 
-const AuthContext = createContext(null)
+export const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -20,6 +20,7 @@ export function AuthProvider({ children }) {
     }
     return {
       user,
+      updateUser: setUser,
       login: (phone, password) => api('/auth/login', { method: 'POST', body: { phone, password } }).then(start),
       register: (body) => api('/auth/register', { method: 'POST', body }).then(start),
       async logout() {

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useOutletContext, useSearchParams } from 'react-router'
 import { ChevronDown, ListFilter, X } from 'lucide-react'
 import { api } from '../lib/api.js'
 import { useApi } from '../lib/useApi.js'
 import { PAGE_SIZE, SORTS, readFilters, toApiQuery } from '../lib/catalog.js'
 import ProductCard, { ProductCardSkeleton } from '../components/ProductCard.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import WholesaleHint from '../components/WholesaleHint.jsx'
 
 export default function Catalog() {
+  const { user } = useOutletContext()
   const [params, setParams] = useSearchParams()
   const filters = readFilters(params)
   const categories = useApi('/categories').data ?? []
@@ -63,6 +65,8 @@ export default function Catalog() {
               </button>
             </div>
           )}
+
+          <WholesaleHint user={user} className="mt-4 lg:mt-0 lg:mb-4" />
 
           <Results products={products} filters={filters} filterCount={filterCount} onClearFilters={clearFilters} />
         </div>

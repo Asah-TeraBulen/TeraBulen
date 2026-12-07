@@ -4,9 +4,10 @@ import { useApi } from '../lib/useApi.js'
 import { formatRupiah, nextOpening } from '../lib/format.js'
 import ProductCard, { ProductCardSkeleton } from '../components/ProductCard.jsx'
 import EmptyState from '../components/EmptyState.jsx'
+import WholesaleHint from '../components/WholesaleHint.jsx'
 
 export default function Home() {
-  const { store } = useOutletContext()
+  const { store, user } = useOutletContext()
   const categories = useApi('/categories')
   const top = useApi('/analytics/top-products?limit=4')
   const topItems = top.data?.items ?? []
@@ -44,6 +45,8 @@ export default function Home() {
       ) : (
         <>
           {!categories.error && <Categories data={categories.data} />}
+
+          <WholesaleHint user={user} />
 
           {/* Terlaris bukan bagian inti: < 4 produk atau gagal muat → disembunyikan. */}
           {(top.loading && !top.data) || topItems.length >= 4 ? (

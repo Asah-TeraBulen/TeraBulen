@@ -15,6 +15,7 @@ import Checkout from "./pages/Checkout.jsx";
 import PaymentQris from "./pages/PaymentQris.jsx";
 import Orders from "./pages/Orders.jsx";
 import OrderStatus from "./pages/OrderStatus.jsx";
+import Account from "./pages/Account.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 import OwnerDashboard from "./pages/OwnerDashboard.jsx";
@@ -50,6 +51,7 @@ createRoot(document.getElementById("root")).render(
               <Route path="pembayaran/:id" element={<PaymentQris />} />
               <Route path="pesanan" element={<Orders />} />
               <Route path="pesanan/:id" element={<OrderStatus />} />
+              <Route path="akun" element={<Account />} />
               <Route path="*" element={<NotFound />} />
             </Route>
 
