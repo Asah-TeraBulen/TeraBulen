@@ -78,7 +78,7 @@ export default function ProductDetail() {
 
         <div className="grid grid-cols-1 gap-6 rounded-3xl bg-white p-5 shadow-soft sm:p-8 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
-            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-photo bg-pink-soft">
+            <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-photo bg-white">
               {product.image_url ? (
                 <img
                   src={product.image_url}

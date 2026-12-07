@@ -5,7 +5,7 @@ import { addToCart } from "../lib/cart.js";
 import { formatRupiah } from "../lib/format.js";
 import { Badge, StockBadge, useToast } from "./ui.jsx";
 
-// C-04: foto pink-soft di dalam kartu, tombol + rose di pojok foto, harga di atas nama.
+// C-04: foto latar putih di dalam kartu, tombol + rose di pojok foto, harga di atas nama.
 export default function ProductCard({ product, eager = false, badge }) {
   const toast = useToast();
   const out = product.stock_status === "out" || product.stock === 0;
@@ -78,7 +78,7 @@ export default function ProductCard({ product, eager = false, badge }) {
 function ProductImage({ src, eager }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div className="flex aspect-square items-center justify-center overflow-hidden rounded-photo bg-pink-soft">
+    <div className="flex aspect-square items-center justify-center overflow-hidden rounded-photo bg-white">
       {src && !failed ? (
         <img
           src={src}
