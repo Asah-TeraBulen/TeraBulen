@@ -11,7 +11,9 @@ import { catalogRoutes } from './routes/catalog.js'
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
-  // Render meletakkan API di belakang satu proxy; req.ip = IP pembeli, dipakai batas percobaan login.
+  // Vercel menimpa X-Forwarded-For dengan IP pembeli; req.ip dipakai batas percobaan login.
+  // Jangan pasang proxy lain di depan (mis. rewrite dari proyek Vercel terpisah): req.ip jadi IP proxy itu,
+  // semua pembeli berbagi satu kunci, dan orang lain bisa mengunci akun pemilik.
   app.set('trust proxy', 1)
   app.use(cors(env.WEB_ORIGIN))
   app.use(express.json({ limit: '100kb' }))

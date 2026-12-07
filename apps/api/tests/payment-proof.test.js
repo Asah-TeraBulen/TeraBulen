@@ -61,11 +61,11 @@ describe('POST /orders/{id}/payment-proof', () => {
     expect(uploads).toEqual([])
   })
 
-  test('bukan JPG/PNG (dicek dari isi file) → 415; lebih dari 5 MB → 413; tanpa file → 422', async () => {
+  test('bukan JPG/PNG (dicek dari isi file) → 415; lebih dari 4 MB → 413; tanpa file → 422', async () => {
     const fake = await upload(user, orderId, Buffer.from('%PDF-1.4 bukan gambar'), 'bukti.png')
     expect(fake.status).toBe(415)
     expect(fake.body.error.code).toBe('UNSUPPORTED_FILE')
-    const big = Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)])
+    const big = Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024)])
     const tooBig = await upload(user, orderId, big)
     expect(tooBig.status).toBe(413)
     expect(tooBig.body.error.code).toBe('FILE_TOO_LARGE')

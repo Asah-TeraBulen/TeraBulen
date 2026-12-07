@@ -1364,7 +1364,7 @@
             }
           },
           "413": {
-            "description": "Ukuran foto lebih dari 5 MB. Kode: FILE_TOO_LARGE",
+            "description": "Ukuran foto lebih dari 4 MB. Kode: FILE_TOO_LARGE",
             "content": {
               "application/json": {
                 "schema": {
@@ -1430,7 +1430,7 @@
                   "image": {
                     "type": "string",
                     "contentMediaType": "image/*",
-                    "description": "JPG/PNG maks. 5 MB"
+                    "description": "JPG/PNG maks. 4 MB"
                   }
                 },
                 "required": [

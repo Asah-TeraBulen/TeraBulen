@@ -8,6 +8,8 @@ import { formatRupiah } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
 import { useToast } from "../components/ui.jsx";
 
+const MAX_PROOF_BYTES = 4 * 1024 * 1024;
+
 export default function PaymentQris() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -176,12 +178,18 @@ export default function PaymentQris() {
                     {proofFile ? proofFile.name : "Pilih foto bukti bayar"}
                   </span>
                   <span className="mt-1 text-[11px] text-meta">
-                    JPG atau PNG, maks. 5 MB
+                    JPG atau PNG, maks. 4 MB
                   </span>
                   <input
                     type="file"
                     accept="image/png, image/jpeg"
-                    onChange={(e) => setProofFile(e.target.files?.[0] || null)}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      // Dicek di sini: Vercel menolak body > 4,5 MB sebelum sampai ke API, tanpa pesan yang jelas.
+                      const tooBig = file && file.size > MAX_PROOF_BYTES;
+                      setError(tooBig ? "Ukuran foto lebih dari 4 MB." : null);
+                      setProofFile(tooBig ? null : file);
+                    }}
                     className="sr-only"
                   />
                 </label>

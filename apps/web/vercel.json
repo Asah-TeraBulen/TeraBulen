@@ -1,6 +1,11 @@
 {
+  "installCommand": "npm ci && npm ci --prefix ../api --omit=dev",
+  "regions": ["sin1"],
+  "functions": {
+    "api/index.js": { "maxDuration": 30 }
+  },
   "rewrites": [
-    { "source": "/api/v1/:path*", "destination": "https://GANTI-DENGAN-URL-API/api/v1/:path*" },
+    { "source": "/api/v1/:path*", "destination": "/api" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
