@@ -23,6 +23,13 @@ const schema = z.object({
     .transform((v) => v.replace(/\/+$/, ''))
     .optional(),
   AI_INTERNAL_KEY: z.string().min(1).optional(),
+  // Email notifikasi; opsional. Tanpa SMTP_HOST, email dilewati dan hanya dicatat di log.
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().default(465),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASS: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(1).optional(),
+  OWNER_NOTIFY_EMAIL: z.email().optional(),
 })
 
 // Variabel kosong (KEY=) dianggap tidak diisi.

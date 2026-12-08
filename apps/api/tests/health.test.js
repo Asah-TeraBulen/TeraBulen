@@ -66,3 +66,19 @@ test('validate → 422 dengan field path zod pertama, query di-coerce', async ()
   expect(bad.body.error).toMatchObject({ code: 'VALIDATION_ERROR', field: 'limit' })
   expect((await request(app).get('/q')).body).toEqual({ limit: 20 })
 })
+
+test('header keamanan dipasang di semua respons API', async () => {
+  const r = await request(createApp()).get('/api/v1/health')
+  expect(r.headers).toMatchObject({
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'x-frame-options': 'DENY',
+    'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  })
+})
+
+test('respons auth dan /me tidak boleh di-cache', async () => {
+  expect((await request(createApp()).post('/api/v1/auth/login').send({})).headers['cache-control']).toBe('no-store')
+  expect((await request(createApp()).get('/api/v1/me')).headers['cache-control']).toBe('no-store')
+  expect((await request(createApp()).get('/api/v1/health')).headers['cache-control']).toBeUndefined()
+})

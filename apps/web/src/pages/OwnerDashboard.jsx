@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Bell,
+  CircleHelp,
   LayoutGrid,
   LogOut,
   Package,
@@ -172,6 +173,13 @@ export default function OwnerDashboard() {
             <Store size={18} aria-hidden />
             Lihat toko
           </Link>
+          <Link
+            to="/panduan#pemilik"
+            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-meta hover:bg-slate-50 hover:text-navy"
+          >
+            <CircleHelp size={18} aria-hidden />
+            Panduan
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
@@ -226,6 +234,13 @@ export default function OwnerDashboard() {
                     </span>
                   </button>
 
+                  <Link
+                    to="/panduan#pemilik"
+                    className="rounded-xl border border-line bg-white p-2.5 text-meta lg:hidden"
+                    aria-label="Panduan"
+                  >
+                    <CircleHelp size={16} aria-hidden />
+                  </Link>
                   <button
                     type="button"
                     onClick={handleLogout}

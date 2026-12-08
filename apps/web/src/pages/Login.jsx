@@ -3,9 +3,11 @@ import { Link, useNavigate } from "react-router";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { useToast } from "../components/ui.jsx";
 import { useAuth } from "../lib/auth.jsx";
+import { formatPhone } from "../lib/format.js";
+import { useApi } from "../lib/useApi.js";
 
 export default function Login() {
-  const [phone, setPhone] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
@@ -13,13 +15,14 @@ export default function Login() {
   const navigate = useNavigate();
   const toast = useToast();
   const { login } = useAuth();
+  const store = useApi("/store").data;
 
   async function handleLogin(e) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      const user = await login(phone.trim(), password);
+      const user = await login(identifier.trim(), password);
       toast?.("Berhasil masuk!");
       navigate(user.role === "owner" ? "/dashboard-pemilik" : "/");
     } catch (err) {
@@ -62,13 +65,14 @@ export default function Login() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-navy sm:text-sm">
-              Nomor HP
+              Nomor HP atau email
             </label>
             <input
-              type="tel"
-              placeholder="08xx xxxx xxxx"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              type="text"
+              autoComplete="username"
+              placeholder="08xx xxxx xxxx atau nama@contoh.com"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
               required
               className="h-11 w-full rounded-field border border-line bg-white px-3.5 text-sm placeholder:text-meta focus:outline-2 focus:outline-navy"
             />
@@ -95,9 +99,15 @@ export default function Login() {
                 {showPassword ? "Sembunyikan" : "Tampilkan"}
               </button>
             </div>
-            <p className="mt-1.5 text-xs text-meta">
-              Lupa kata sandi? Hubungi toko lewat WhatsApp 0821-1885-4212.
-            </p>
+            {store?.whatsapp && (
+              <p className="mt-1.5 text-xs text-meta">
+                Lupa kata sandi? Hubungi toko lewat WhatsApp{" "}
+                <a href={`https://wa.me/${store.whatsapp}`} className="font-medium text-navy underline">
+                  {formatPhone(store.whatsapp)}
+                </a>
+                .
+              </p>
+            )}
           </div>
 
           {error && (

@@ -10,6 +10,7 @@ import { priceCart } from '../services/cart.js'
 import { expireOverdue, getOrder, toOrderSummary } from '../services/orders.js'
 import { PRODUCT_COLUMNS, tierOf, toProduct } from '../services/products.js'
 import { normalizePhone } from '../services/users.js'
+import { notifyOwnerProof } from '../services/notify.js'
 
 // Harga, subtotal, ongkir, dan jarak dihitung ulang di server; klien hanya mengirim product_id dan qty.
 export async function createOrder(req, res) {
@@ -147,5 +148,6 @@ export async function uploadPaymentProof(req, res) {
     await deleteObject(env.STORAGE_BUCKET_PROOFS, path).catch(() => {})
     throw err
   }
+  await notifyOwnerProof(id)
   res.json(await getOrder(id, req.user.id))
 }

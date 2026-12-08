@@ -57,7 +57,37 @@ test('Ubah → Simpan memanggil PATCH /me lalu updateUser', async () => {
   fireEvent.change(screen.getByLabelText('Nama'), { target: { value: 'Siti A.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
   await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith(saved))
-  expect(api).toHaveBeenCalledWith('/me', { method: 'PATCH', body: { name: 'Siti A.', shop_name: null } })
+  expect(api).toHaveBeenCalledWith('/me', { method: 'PATCH', body: { name: 'Siti A.', shop_name: null, email: null } })
+})
+
+test('menyimpan email', async () => {
+  api.mockResolvedValueOnce({ ...siti, email: 'budi@contoh.com' })
+  show(siti)
+  fireEvent.click(screen.getByRole('button', { name: 'Ubah' }))
+  fireEvent.change(screen.getByLabelText('Email (opsional)'), { target: { value: ' budi@contoh.com ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  await waitFor(() => expect(auth.updateUser).toHaveBeenCalled())
+  expect(api.mock.calls[0][1].body.email).toBe('budi@contoh.com')
+})
+
+test('mengosongkan email mengirim null', async () => {
+  api.mockResolvedValueOnce({ ...siti, email: null })
+  show({ ...siti, email: 'budi@contoh.com' })
+  fireEvent.click(screen.getByRole('button', { name: 'Ubah' }))
+  const input = screen.getByLabelText('Email (opsional)')
+  expect(input.value).toBe('budi@contoh.com')
+  fireEvent.change(input, { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  await waitFor(() => expect(auth.updateUser).toHaveBeenCalled())
+  expect(api.mock.calls[0][1].body.email).toBeNull()
+})
+
+test('422 pada email menampilkan pesan format', async () => {
+  api.mockRejectedValueOnce(new ApiError(422, { code: 'VALIDATION_ERROR', message: 'Data tidak valid.', field: 'email' }))
+  show(siti)
+  fireEvent.click(screen.getByRole('button', { name: 'Ubah' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  await screen.findByText('Format email belum benar.')
 })
 
 test('422 dengan field menampilkan pesan di field itu', async () => {
@@ -93,4 +123,45 @@ test('Pesanan saya dan Keluar', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Keluar' }))
   await screen.findByText('Halaman masuk')
   expect(auth.logout).toHaveBeenCalled()
+})
+
+test('email belum dikonfirmasi: Kirim ulang memanggil API lalu tampil pesan sukses', async () => {
+  api.mockResolvedValueOnce(null)
+  show({ ...siti, email: 'siti@contoh.com', email_verified: false })
+  expect(screen.getByText('Belum dikonfirmasi')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Kirim ulang' }))
+  await screen.findByText('Tautan dikirim. Cek kotak masuk atau Spam.')
+  expect(api).toHaveBeenCalledWith('/me/email-verification', { method: 'POST' })
+})
+
+test('email terkonfirmasi: ada Terkonfirmasi, tanpa Kirim ulang', () => {
+  show({ ...siti, email: 'siti@contoh.com', email_verified: true })
+  expect(screen.getByText('Terkonfirmasi')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Kirim ulang' })).toBeNull()
+})
+
+test('tanpa email: Tambah email membuka form Ubah', () => {
+  show(siti)
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah email' }))
+  expect(screen.getByLabelText('Email (opsional)')).toBeTruthy()
+})
+
+test('Kirim ulang dinonaktifkan saat proses: klik dua kali hanya satu POST', async () => {
+  let done
+  api.mockReturnValueOnce(new Promise((r) => (done = r)))
+  show({ ...siti, email: 'siti@contoh.com', email_verified: false })
+  const btn = screen.getByRole('button', { name: 'Kirim ulang' })
+  fireEvent.click(btn)
+  fireEvent.click(btn)
+  expect(btn.disabled).toBe(true)
+  done(null)
+  await screen.findByRole('status')
+  expect(api).toHaveBeenCalledTimes(1)
+})
+
+test('Kirim ulang 429 menampilkan pesan dari API', async () => {
+  api.mockRejectedValueOnce(new ApiError(429, { code: 'TOO_MANY_REQUESTS', message: 'Tunggu sebentar sebelum mengirim ulang.' }))
+  show({ ...siti, email: 'siti@contoh.com', email_verified: false })
+  fireEvent.click(screen.getByRole('button', { name: 'Kirim ulang' }))
+  await screen.findByText('Tunggu sebentar sebelum mengirim ulang.')
 })

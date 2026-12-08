@@ -4,12 +4,13 @@ import { describe, expect, test } from 'vitest'
 import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
 import { toStoreTime } from '../src/lib/time.js'
-import { hashPassword, verifyPassword } from '../src/services/users.js'
+import { randomBytes, scryptSync } from 'node:crypto'
+import { hashPassword, needsRehash, verifyPassword } from '../src/services/users.js'
 import { makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
-const register = (body) => api().post('/api/v1/auth/register').send({ name: 'Siti', phone: '081234567890', password: 'rahasia123', ...body })
-const login = (phone, password) => api().post('/api/v1/auth/login').send({ phone, password })
+const register = (body) => api().post('/api/v1/auth/register').send({ name: 'Siti', phone: '081234567890', password: 'gudang-beras-7', ...body })
+const login = (identifier, password) => api().post('/api/v1/auth/login').send({ identifier, password })
 const ISO_WIB = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+07:00$/
 
 test('toStoreTime menulis jam WIB dengan offset +07:00', () => {
@@ -18,13 +19,27 @@ test('toStoreTime menulis jam WIB dengan offset +07:00', () => {
 })
 
 test('hash kata sandi: scrypt dengan salt, cocok hanya untuk kata sandi yang benar', async () => {
-  const a = await hashPassword('rahasia123')
+  const a = await hashPassword('gudang-beras-7')
   expect(a).toMatch(/^scrypt\$/)
-  expect(a).not.toBe(await hashPassword('rahasia123'))
-  expect(await verifyPassword('rahasia123', a)).toBe(true)
+  expect(a).not.toBe(await hashPassword('gudang-beras-7'))
+  expect(await verifyPassword('gudang-beras-7', a)).toBe(true)
   expect(await verifyPassword('rahasia124', a)).toBe(false)
   expect(await verifyPassword('apa saja', 'belum-dipakai')).toBe(false)
 })
+
+test('hash baru menyimpan parameter scrypt OWASP; format lama perlu rehash', async () => {
+  const h = await hashPassword('gudang-beras-cipadung')
+  expect(h).toMatch(/^scrypt\$N=16384,r=8,p=5\$[0-9a-f]{32}\$[0-9a-f]{128}$/)
+  expect(needsRehash(h)).toBe(false)
+  expect(needsRehash(legacyHash('apa saja'))).toBe(true)
+  expect(await verifyPassword('apa saja', legacyHash('apa saja'))).toBe(true)
+})
+
+// Format sebelum 08-12-2026: scrypt$salt$hash dengan parameter bawaan Node (N=16384, r=8, p=1).
+function legacyHash(password) {
+  const salt = randomBytes(16)
+  return `scrypt$${salt.toString('hex')}$${scryptSync(password, salt, 64).toString('hex')}`
+}
 
 describe('POST /auth/register', () => {
   test('akun eceran baru, HP disimpan 62xxx, langsung dapat access token 15 menit', async () => {
@@ -45,7 +60,7 @@ describe('POST /auth/register', () => {
     expect({ sub, role }).toEqual({ sub: String(r.body.user.id), role: 'customer' })
     expect(exp - iat).toBe(15 * 60)
     const { rows } = await query('select password_hash from users')
-    expect(rows[0].password_hash).not.toContain('rahasia123')
+    expect(rows[0].password_hash).not.toContain('gudang-beras-7')
   })
 
   test('shop_name diisi → pengajuan warung pending + notifikasi pemilik, harga tetap eceran', async () => {
@@ -59,6 +74,21 @@ describe('POST /auth/register', () => {
     })
     const n = await query('select type, application_id from notifications')
     expect(n.rows).toEqual([{ type: 'wholesale_application', application_id: r.body.user.wholesale_application.id }])
+  })
+
+  test.each([
+    ['password', 'terlalu umum'],
+    ['Bismillah123', 'terlalu umum'],
+    ['12345678', 'terlalu umum'],
+    ['x81234567890', 'nomor HP'],
+    ['aku567890!', 'nomor HP'],
+    ['Siti Aminah', 'nama Anda'],
+  ])('kata sandi lemah %s → 422 WEAK_PASSWORD, akun tidak dibuat', async (password, part) => {
+    const r = await register({ name: 'Siti Aminah', password })
+    expect(r.status).toBe(422)
+    expect(r.body.error).toMatchObject({ code: 'WEAK_PASSWORD', field: 'password' })
+    expect(r.body.error.message).toContain(part)
+    expect((await query('select count(*)::int as n from users')).rows[0].n).toBe(0)
   })
 
   test('shop_name kosong tidak membuat pengajuan', async () => {
@@ -92,7 +122,7 @@ describe('POST /auth/login', () => {
   test('benar → token; format nomor bebas (0/62/+62)', async () => {
     await register({})
     for (const phone of ['081234567890', '6281234567890', '+6281234567890']) {
-      const r = await login(phone, 'rahasia123')
+      const r = await login(phone, 'gudang-beras-7')
       expect(r.status).toBe(200)
       expect(r.body.user.phone).toBe('6281234567890')
       expect(r.body.token).toBeTruthy()
@@ -102,15 +132,59 @@ describe('POST /auth/login', () => {
   test('kata sandi salah atau nomor tak terdaftar → 401 dengan pesan yang sama', async () => {
     await register({})
     const wrong = await login('081234567890', 'salah12345')
-    const unknown = await login('089999999999', 'rahasia123')
+    const unknown = await login('089999999999', 'gudang-beras-7')
     expect(wrong.status).toBe(401)
     expect(unknown.status).toBe(401)
     expect(wrong.body).toEqual(unknown.body)
     expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS')
   })
 
+  test('akun dengan hash format lama tetap bisa masuk, lalu hash diganti ke format baru', async () => {
+    const user = await makeUser({ phone: '6281299990000' })
+    await query('update users set password_hash = $1 where id = $2', [legacyHash('gudang-beras-cipadung'), user.id])
+    expect((await login('081299990000', 'gudang-beras-cipadung')).status).toBe(200)
+    const { rows } = await query('select password_hash from users where id = $1', [user.id])
+    expect(rows[0].password_hash).toMatch(/^scrypt\$N=16384,r=8,p=5\$/)
+    expect((await login('081299990000', 'gudang-beras-cipadung')).status).toBe(200)
+  })
+
+  describe('dengan email', () => {
+    const MSG = 'Nomor HP/email atau kata sandi salah.'
+    const confirm = () => query(`update users set email_verified_at = now() where email = 'budi@contoh.com'`)
+
+    test('email terkonfirmasi (huruf besar pun) → 200', async () => {
+      await register({ email: 'budi@contoh.com' })
+      await confirm()
+      const r = await login('Budi@Contoh.com', 'gudang-beras-7')
+      expect(r.status).toBe(200)
+      expect(r.body.user.phone).toBe('6281234567890')
+    })
+
+    test('email belum dikonfirmasi ditolak', async () => {
+      await register({ email: 'budi@contoh.com' })
+      const r = await login('budi@contoh.com', 'gudang-beras-7')
+      expect(r.status).toBe(401)
+      expect(r.body.error.message).toBe(MSG)
+    })
+
+    test('kata sandi salah lewat email → 401 pesan sama', async () => {
+      await register({ email: 'budi@contoh.com' })
+      await confirm()
+      const r = await login('budi@contoh.com', 'salah12345')
+      expect(r.status).toBe(401)
+      expect(r.body.error.message).toBe(MSG)
+    })
+
+    test('batas percobaan berlaku untuk email', async () => {
+      await register({ email: 'budi@contoh.com' })
+      await confirm()
+      for (let i = 0; i < 5; i++) expect((await login('budi@contoh.com', 'salah12345')).status).toBe(401)
+      expect((await login('BUDI@contoh.com', 'gudang-beras-7')).status).toBe(429)
+    })
+  })
+
   test('field kosong → 422', async () => {
-    const r = await api().post('/api/v1/auth/login').send({ phone: '081234567890' })
+    const r = await api().post('/api/v1/auth/login').send({ identifier: '081234567890' })
     expect(r.status).toBe(422)
     expect(r.body.error.field).toBe('password')
   })
@@ -183,7 +257,7 @@ describe('sesi: refresh token di cookie', () => {
 
   test('login memasang cookie HttpOnly SameSite=Strict di path /api/v1/auth, berlaku 30 hari; DB hanya menyimpan hash', async () => {
     await register({})
-    const r = await login('081234567890', 'rahasia123')
+    const r = await login('081234567890', 'gudang-beras-7')
     const cookie = cookieOf(r)
     expect(cookie).toMatch(/HttpOnly/)
     expect(cookie).toMatch(/SameSite=Strict/)
@@ -212,7 +286,7 @@ describe('sesi: refresh token di cookie', () => {
 
   test('token lama dipakai ulang → seluruh sesi login itu dicabut, sesi lain tetap', async () => {
     const first = valueOf(cookieOf(await register({})))
-    const other = valueOf(cookieOf(await login('081234567890', 'rahasia123')))
+    const other = valueOf(cookieOf(await login('081234567890', 'gudang-beras-7')))
     const second = valueOf(cookieOf(await refresh(first)))
     const reuse = await refresh(first)
     expect(reuse.status).toBe(401)
@@ -243,5 +317,34 @@ describe('sesi: refresh token di cookie', () => {
     const user = await makeUser()
     const none = jwt.sign({ sub: String(user.id), role: 'customer' }, null, { algorithm: 'none' })
     expect((await api().get('/api/v1/me').set('Authorization', `Bearer ${none}`)).status).toBe(401)
+  })
+})
+
+describe('email pembeli', () => {
+  test('daftar dengan email menyimpan email huruf kecil', async () => {
+    const r = await register({ email: ' Budi@Contoh.COM ' })
+    expect(r.status).toBe(201)
+    expect(r.body.user.email).toBe('budi@contoh.com')
+  })
+
+  test('daftar tanpa email atau email kosong → null', async () => {
+    expect((await register({})).body.user.email).toBeNull()
+    expect((await register({ phone: '081234567891', email: '' })).body.user.email).toBeNull()
+  })
+
+  test('email tidak valid ditolak', async () => {
+    const r = await register({ email: 'bukan-email' })
+    expect(r.status).toBe(422)
+    expect(r.body.error.code).toBe('VALIDATION_ERROR')
+    expect(r.body.error.field).toBe('email')
+  })
+
+  test('PATCH /me mengganti dan menghapus email', async () => {
+    const user = await makeUser()
+    const patch = (body) => api().patch('/api/v1/me').set('Authorization', `Bearer ${tokenFor(user)}`).send(body)
+    expect((await patch({ email: 'a@b.co' })).body.email).toBe('a@b.co')
+    expect((await patch({ email: null })).body.email).toBeNull()
+    await patch({ email: 'a@b.co' })
+    expect((await patch({ name: 'X' })).body.email).toBe('a@b.co')
   })
 })

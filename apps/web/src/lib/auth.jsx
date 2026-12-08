@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
     return {
       user,
       updateUser: setUser,
-      login: (phone, password) => api('/auth/login', { method: 'POST', body: { phone, password } }).then(start),
+      login: (identifier, password) => api('/auth/login', { method: 'POST', body: { identifier, password } }).then(start),
       register: (body) => api('/auth/register', { method: 'POST', body }).then(start),
       async logout() {
         await api('/auth/logout', { method: 'POST' }).catch(() => {})

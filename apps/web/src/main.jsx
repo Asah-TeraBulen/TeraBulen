@@ -19,6 +19,8 @@ import Account from "./pages/Account.jsx";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
 import OwnerDashboard from "./pages/OwnerDashboard.jsx";
+import ConfirmEmail from "./pages/ConfirmEmail.jsx";
+import Guide from "./pages/Guide.jsx";
 
 function NotFound() {
   return (
@@ -52,12 +54,14 @@ createRoot(document.getElementById("root")).render(
               <Route path="pesanan" element={<Orders />} />
               <Route path="pesanan/:id" element={<OrderStatus />} />
               <Route path="akun" element={<Account />} />
+              <Route path="panduan" element={<Guide />} />
               <Route path="*" element={<NotFound />} />
             </Route>
 
             {/* Rute Autentikasi */}
             <Route path="masuk" element={<Login />} />
             <Route path="daftar" element={<Register />} />
+            <Route path="konfirmasi-email" element={<ConfirmEmail />} />
 
             {/* Rute Dasbor Pemilik */}
             <Route

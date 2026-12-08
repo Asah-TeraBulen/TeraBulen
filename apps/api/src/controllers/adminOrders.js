@@ -1,5 +1,6 @@
 import { query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
+import { notifyCustomerOrder } from '../services/notify.js'
 import { expireOverdue, getAdminOrder, toAdminOrderRow } from '../services/orders.js'
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
@@ -86,6 +87,7 @@ export async function verify(req, res) {
     await db.query(`insert into order_events (order_id, status) values ($1, 'processing')`, [id])
     await db.query('update notifications set read_at = now() where order_id = $1 and read_at is null', [id])
   })
+  await notifyCustomerOrder(id)
   res.json(await getAdminOrder(id))
 }
 
@@ -98,6 +100,7 @@ export async function reject(req, res) {
     await db.query(`insert into order_events (order_id, status, reason, message) values ($1, 'payment_rejected', $2, $3)`, [id, reason, message])
     await db.query('update notifications set read_at = now() where order_id = $1 and read_at is null', [id])
   })
+  await notifyCustomerOrder(id)
   res.json(await getAdminOrder(id))
 }
 
@@ -123,5 +126,6 @@ export async function setStatus(req, res) {
     await db.query('update orders set status = $2 where id = $1', [id, status])
     await db.query('insert into order_events (order_id, status) values ($1, $2)', [id, status])
   })
+  await notifyCustomerOrder(id)
   res.json(await getAdminOrder(id))
 }

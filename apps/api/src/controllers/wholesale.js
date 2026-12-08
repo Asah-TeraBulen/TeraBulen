@@ -1,6 +1,7 @@
 import { query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
 import { toStoreTime } from '../lib/time.js'
+import { notifyCustomerApplication, notifyOwnerApplication } from '../services/notify.js'
 import { getUser, toApplication } from '../services/users.js'
 
 const latestApplication = (userId, db = { query }) =>
@@ -38,6 +39,7 @@ export async function apply(req, res) {
     await db.query(`insert into notifications (type, application_id) values ('wholesale_application', $1)`, [rows[0].id])
     return rows[0]
   })
+  await notifyOwnerApplication(app.id)
   res.status(201).json(toApplication(app))
 }
 
@@ -112,11 +114,15 @@ async function decide(id, status, message) {
 }
 
 export async function adminApprove(req, res) {
-  res.json(await decide(req.params.id, 'approved', null))
+  const app = await decide(req.params.id, 'approved', null)
+  await notifyCustomerApplication(app.id)
+  res.json(app)
 }
 
 export async function adminReject(req, res) {
-  res.json(await decide(req.params.id, 'rejected', req.body.message))
+  const app = await decide(req.params.id, 'rejected', req.body.message)
+  await notifyCustomerApplication(app.id)
+  res.json(app)
 }
 
 export async function adminSetPriceTier(req, res) {

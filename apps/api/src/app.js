@@ -15,6 +15,7 @@ export function createApp() {
   // Jangan pasang proxy lain di depan (mis. rewrite dari proyek Vercel terpisah): req.ip jadi IP proxy itu,
   // semua pembeli berbagi satu kunci, dan orang lain bisa mengunci akun pemilik.
   app.set('trust proxy', 1)
+  app.use(securityHeaders)
   app.use(cors(env.WEB_ORIGIN))
   app.use(express.json({ limit: '100kb' }))
 
@@ -31,6 +32,18 @@ export function createApp() {
   app.use(notFound)
   app.use(errorHandler)
   return app
+}
+
+// API hanya mengirim JSON, jadi CSP paling ketat. Respons berisi data pribadi (token, profil, apa pun dengan Authorization) tidak boleh disimpan cache.
+function securityHeaders(req, res, next) {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+  })
+  if (req.headers.authorization || /^\/api\/v1\/(auth|me)(\/|$)/.test(req.path)) res.set('Cache-Control', 'no-store')
+  next()
 }
 
 // CORS hanya untuk WEB_ORIGIN. Credentials diizinkan untuk cookie refresh (tb_refresh) bila web dan API beda origin dalam satu site.

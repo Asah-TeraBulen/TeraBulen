@@ -7,6 +7,7 @@ export default defineConfig({
     globalSetup: './tests/global-setup.js',
     setupFiles: './tests/setup.js',
     fileParallelism: false, // semua file test memakai satu database
+    testTimeout: 15_000, // hash scrypt ±0,4 dtk per login; tes batas login memakai banyak login
     env: {
       TEST_DATABASE_URL,
       DATABASE_URL: TEST_DATABASE_URL,

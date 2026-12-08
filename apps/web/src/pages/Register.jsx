@@ -10,6 +10,7 @@ const FIELD_ERRORS = {
   phone: "Nomor HP tidak valid. Contoh: 0812 3456 7890.",
   password: "Kata sandi minimal 8 karakter.",
   shop_name: "Nama warung terlalu panjang.",
+  email: "Format email belum benar.",
 };
 
 export default function Register() {
@@ -17,6 +18,7 @@ export default function Register() {
   const [hasShop, setHasShop] = useState(false);
   const [shopName, setShopName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -32,6 +34,7 @@ export default function Register() {
       await register({
         name: name.trim(),
         phone: phone.trim(),
+        email: email.trim() || null,
         password,
         shop_name: hasShop ? shopName.trim() : null,
       });
@@ -142,6 +145,28 @@ export default function Register() {
           </div>
 
           <div>
+            <label
+              htmlFor="register-email"
+              className="mb-1.5 block text-xs font-semibold text-navy sm:text-sm"
+            >
+              Email (opsional)
+            </label>
+            <input
+              id="register-email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="nama@contoh.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-11 w-full rounded-field border border-line bg-white px-3.5 text-sm placeholder:text-meta focus:outline-2 focus:outline-navy"
+            />
+            <p className="mt-1.5 text-xs text-meta">
+              Untuk kabar status pesanan dan masuk. Kami kirim tautan konfirmasi ke email ini. Boleh dikosongkan.
+            </p>
+          </div>
+
+          <div>
             <label className="mb-1.5 block text-xs font-semibold text-navy sm:text-sm">
               Kata sandi
             </label>
@@ -154,6 +179,9 @@ export default function Register() {
               required
               className="h-11 w-full rounded-field border border-line bg-white px-3.5 text-sm placeholder:text-meta focus:outline-2 focus:outline-navy"
             />
+            <p className="mt-1.5 text-xs text-meta">
+              Jangan pakai nomor HP, nama, atau kata sandi umum seperti 12345678.
+            </p>
           </div>
 
           {error && (

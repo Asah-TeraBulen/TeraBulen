@@ -107,6 +107,9 @@ function Hero() {
             Lihat kategori
           </a>
         </div>
+        <Link to="/panduan" className="link mt-4 inline-block">
+          Baru pertama belanja? Lihat caranya
+        </Link>
       </div>
     </section>
   )

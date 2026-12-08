@@ -6,11 +6,11 @@ import { lockedFor, MAX_FAILURES, recordFailure, WINDOW_MS } from '../src/lib/lo
 import { makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
-const login = (phone, password, ip) => {
-  const req = api().post('/api/v1/auth/login').send({ phone, password })
+const login = (identifier, password, ip) => {
+  const req = api().post('/api/v1/auth/login').send({ identifier, password })
   return ip ? req.set('X-Forwarded-For', ip) : req
 }
-const register = () => api().post('/api/v1/auth/register').send({ name: 'Siti', phone: '081234567890', password: 'rahasia123' })
+const register = () => api().post('/api/v1/auth/register').send({ name: 'Siti', phone: '081234567890', password: 'gudang-beras-7' })
 
 describe('/admin/* hanya untuk pemilik', () => {
   test('tamu 401, pembeli 403 FORBIDDEN, pemilik lolos ke rute', async () => {
@@ -40,7 +40,7 @@ describe('batas percobaan login', () => {
   test(`${MAX_FAILURES} kali gagal → 429 dengan Retry-After, walau kata sandi berikutnya benar`, async () => {
     await register()
     for (let i = 0; i < MAX_FAILURES; i++) expect((await login('081234567890', 'salah12345')).status).toBe(401)
-    const r = await login('6281234567890', 'rahasia123') // format nomor lain tetap terhitung sama
+    const r = await login('6281234567890', 'gudang-beras-7') // format nomor lain tetap terhitung sama
     expect(r.status).toBe(429)
     expect(r.body.error.code).toBe('TOO_MANY_ATTEMPTS')
     expect(Number(r.headers['retry-after'])).toBeGreaterThan(0)
@@ -49,16 +49,16 @@ describe('batas percobaan login', () => {
   test('IP lain dengan nomor yang sama tetap bisa masuk', async () => {
     await register()
     for (let i = 0; i < MAX_FAILURES; i++) await login('081234567890', 'salah12345', '1.1.1.1')
-    expect((await login('081234567890', 'rahasia123', '1.1.1.1')).status).toBe(429)
-    expect((await login('081234567890', 'rahasia123', '2.2.2.2')).status).toBe(200)
+    expect((await login('081234567890', 'gudang-beras-7', '1.1.1.1')).status).toBe(429)
+    expect((await login('081234567890', 'gudang-beras-7', '2.2.2.2')).status).toBe(200)
   })
 
   test('login berhasil menghapus hitungan gagal', async () => {
     await register()
     for (let i = 0; i < MAX_FAILURES - 1; i++) await login('081234567890', 'salah12345')
-    expect((await login('081234567890', 'rahasia123')).status).toBe(200)
+    expect((await login('081234567890', 'gudang-beras-7')).status).toBe(200)
     for (let i = 0; i < MAX_FAILURES - 1; i++) await login('081234567890', 'salah12345')
-    expect((await login('081234567890', 'rahasia123')).status).toBe(200)
+    expect((await login('081234567890', 'gudang-beras-7')).status).toBe(200)
   })
 
   test('kunci terbuka lagi setelah jendela waktu lewat', () => {

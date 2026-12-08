@@ -4,6 +4,8 @@ Panduan ini untuk dua pengguna: **pembeli** yang belanja lewat website, dan **pe
 
 Draf 07-12-2026. Akan diperbarui setelah uji coba bersama pemilik toko.
 
+Ringkasan panduan ini juga ada di website, halaman **Cara belanja** (`/panduan`): dari Beranda, footer, **Akun**, atau tombol **Panduan** di dasbor pemilik.
+
 ## Untuk pembeli
 
 ### 1. Membuat akun dan masuk
@@ -13,9 +15,17 @@ Lihat barang dan harga bisa tanpa akun. Akun baru diminta saat checkout, supaya 
 1. Buka **Masuk** (di HP: ikon **Akun** di bawah layar), lalu pilih **Daftar**.
 2. Isi nama, nomor HP, dan kata sandi minimal 8 karakter.
 3. Punya warung atau toko? Nyalakan **Saya punya warung / toko** lalu isi nama warung. Pengajuan akun warung terkirim otomatis.
-4. Tekan **Buat akun**.
+4. Mau menerima email status pesanan? Isi **Email** (boleh dikosongkan).
+5. Tekan **Buat akun**.
 
-Berikutnya, masuk dengan nomor HP dan kata sandi lewat **Masuk**.
+Berikutnya, masuk lewat **Masuk** dengan nomor HP (`08…`, `62…`, atau `+62…`) atau email, lalu kata sandi. Email baru bisa dipakai masuk setelah dikonfirmasi.
+
+**Mengonfirmasi email:**
+
+1. Buka email dari Tera Bulen (cek folder Spam kalau tidak ada), lalu tekan tautannya. Tautan berlaku 24 jam dan hanya sekali pakai.
+2. Selama belum dikonfirmasi, kamu tetap bisa belanja. Email status pesanan belum dikirim, dan Akun saya menampilkan emailmu diikuti **Belum dikonfirmasi** (setelah dikonfirmasi: **Terkonfirmasi**).
+3. Tautan hilang atau kedaluwarsa? Buka **Akun saya**, tekan **Kirim ulang**. Bisa sekali per 60 detik.
+4. Mengganti email di Akun saya membuat statusnya kembali belum dikonfirmasi. Kalau baru meminta tautan kurang dari 60 detik lalu, email baru tersimpan tetapi tautan belum terkirim. Tunggu sebentar, lalu tekan **Kirim ulang**.
 
 ### 2. Mencari dan memilih barang
 
@@ -104,6 +114,26 @@ Detail pesanan memuat nomor HP pembeli, alamat, dan jarak dari toko.
 1. Buka **Akun warung**. Pengajuan baru berstatus **Menunggu**.
 2. Periksa nama warung dan catatan pembeli, lalu tekan **Setujui** atau **Tolak**.
 
+### 7. Menyiapkan email notifikasi
+
+Website mengirim email ke pemilik (bukti bayar masuk, pengajuan akun warung) dan ke pembeli yang mengisi email. Penyiapan satu kali:
+
+1. Buat akun Gmail khusus toko, misalnya `[nama-toko].notifikasi@gmail.com`, dengan nama tampil "Tera Bulen". Jangan memakai email pribadi anggota tim.
+2. Aktifkan Verifikasi 2 Langkah, lalu buat App Password di myaccount.google.com → Keamanan → Sandi aplikasi.
+3. Isi env di Vercel:
+   - `SMTP_HOST=smtp.gmail.com`
+   - `SMTP_PORT=465`
+   - `SMTP_USER=` alamat Gmail tadi
+   - `SMTP_PASS=` App Password
+   - `MAIL_FROM=Tera Bulen <alamat Gmail tadi>`
+   - `OWNER_NOTIFY_EMAIL=` email yang dibaca pemilik di HP
+   - `WEB_ORIGIN=` domain produksi
+4. Setelah mengubah env di Vercel, lakukan **Redeploy** supaya nilai baru dipakai.
+5. `OWNER_NOTIFY_EMAIL` harus berformat alamat saja dan `SMTP_PORT` harus angka. Kalau situs error setelah mengubah env, cek nilai ini dulu.
+6. Sebelum deploy kode ini, migrasi `database/migrations/006_user_email.sql` harus sudah dijalankan di Supabase. Kalau belum, login dan daftar gagal.
+   Migrasi `database/migrations/007_email_verification.sql` juga harus dijalankan sebelum deploy. Kalau belum, semua login, daftar, dan halaman akun gagal.
+7. Batas Gmail sekitar 500 penerima per hari, cukup untuk skala toko ini.
+
 ## Kalau ada masalah
 
 | Masalah | Yang dilakukan |
@@ -112,4 +142,5 @@ Detail pesanan memuat nomor HP pembeli, alamat, dan jarak dari toko.
 | Pesanan **Kedaluwarsa** | Batas bayar 1 jam sudah lewat. Buat pesanan baru dari keranjang. |
 | Alamat lebih dari 5 km | Toko belum bisa mengantar. Pilih **Ambil di toko**. |
 | **Tanya toko** tidak membalas | Asisten sedang tidak tersedia. Cari barang langsung di **Katalog** atau hubungi toko lewat WhatsApp. |
+| Pesan "Nomor HP/email atau kata sandi salah." | Cek isian. Email hanya bisa dipakai masuk kalau sudah dikonfirmasi. Coba nomor HP. |
 | Nomor HP berganti | Nomor HP tidak bisa diubah sendiri. Hubungi toko. |

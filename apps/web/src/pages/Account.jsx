@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { ChevronRight, LayoutDashboard, LogOut, ReceiptText } from 'lucide-react'
+import { ChevronRight, CircleHelp, LayoutDashboard, LogOut, ReceiptText } from 'lucide-react'
 import { api } from '../lib/api.js'
 import { useAuth } from '../lib/auth.jsx'
 import { formatPhone } from '../lib/format.js'
@@ -36,6 +36,7 @@ export default function Account() {
             <p className="truncate text-title font-bold">{user.name}</p>
             <p className="text-meta lg:text-body-d">{formatPhone(user.phone)}</p>
             {user.shop_name && <p className="truncate text-meta lg:text-body-d">{user.shop_name}</p>}
+            <EmailStatus user={user} onAdd={() => setEditing(true)} />
           </div>
           {!editing && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -66,6 +67,9 @@ export default function Account() {
             Dasbor toko
           </Row>
         )}
+        <Row to="/panduan" icon={CircleHelp}>
+          Cara belanja
+        </Row>
         <button
           type="button"
           onClick={handleLogout}
@@ -75,6 +79,66 @@ export default function Account() {
           Keluar
         </button>
       </nav>
+    </div>
+  )
+}
+
+function EmailStatus({ user, onAdd }) {
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [seen, setSeen] = useState(user.email)
+  if (seen !== user.email) { // email diganti: status kirim sebelumnya tidak berlaku lagi
+    setSeen(user.email)
+    setSent(false)
+    setError(null)
+  }
+
+  async function resend() {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api('/me/email-verification', { method: 'POST' })
+      setSent(true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!user.email) {
+    return (
+      <button type="button" onClick={onAdd} className="text-meta font-semibold text-navy underline lg:text-body-d">
+        Tambah email
+      </button>
+    )
+  }
+  return (
+    <div className="text-meta lg:text-body-d">
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="truncate">{user.email}</span>
+        {user.email_verified ? (
+          <span className="rounded-full bg-ok-tint px-2 py-0.5 text-xs font-semibold text-ok">Terkonfirmasi</span>
+        ) : (
+          <>
+            <span>Belum dikonfirmasi</span>
+            {sent ? (
+              <span role="status">Tautan dikirim. Cek kotak masuk atau Spam.</span>
+            ) : (
+              <button type="button" onClick={resend} disabled={busy} className="font-semibold text-navy underline disabled:opacity-60">
+                Kirim ulang
+              </button>
+            )}
+          </>
+        )}
+      </p>
+      {error && (
+        <p role="alert" className="text-bad">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -91,7 +155,7 @@ function Row({ to, icon: Icon, children }) {
 
 // Nomor HP tidak bisa diubah di MVP; hanya nama dan nama warung.
 function ProfileForm({ user, onSaved, onCancel }) {
-  const [form, setForm] = useState({ name: user.name, shop_name: user.shop_name ?? '' })
+  const [form, setForm] = useState({ name: user.name, shop_name: user.shop_name ?? '', email: user.email ?? '' })
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
@@ -104,7 +168,7 @@ function ProfileForm({ user, onSaved, onCancel }) {
     setSaving(true)
     setError(null)
     try {
-      onSaved(await api('/me', { method: 'PATCH', body: { name: form.name.trim(), shop_name: form.shop_name.trim() || null } }))
+      onSaved(await api('/me', { method: 'PATCH', body: { name: form.name.trim(), shop_name: form.shop_name.trim() || null, email: form.email.trim() || null } }))
     } catch (err) {
       setError(err)
       setSaving(false)
@@ -115,6 +179,16 @@ function ProfileForm({ user, onSaved, onCancel }) {
     <form onSubmit={submit} noValidate className="mt-5 flex flex-col gap-4 border-t border-line pt-5">
       <Field label="Nama" value={form.name} onChange={set('name')} error={fieldError('name')} autoComplete="name" required />
       <Field label="Nama warung atau toko (opsional)" value={form.shop_name} onChange={set('shop_name')} error={fieldError('shop_name')} />
+      <Field
+        label="Email (opsional)"
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        value={form.email}
+        onChange={set('email')}
+        error={fieldError('email') && 'Format email belum benar.'}
+        hint="Untuk kabar status pesanan. Boleh dikosongkan."
+      />
       <p className="text-meta lg:text-body-d">Nomor HP tidak bisa diubah. Hubungi toko kalau nomor berganti.</p>
       {error && !error.field && (
         <p role="alert" className="text-bad">

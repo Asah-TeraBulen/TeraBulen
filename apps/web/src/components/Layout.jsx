@@ -340,6 +340,9 @@ function Footer({ store }) {
         <a href={`https://wa.me/${store.whatsapp}`} className="hover:text-navy">
           WhatsApp {formatPhone(store.whatsapp)}
         </a>
+        <Link to="/panduan" className="hover:text-navy">
+          Cara belanja
+        </Link>
       </p>
     </footer>
   );
