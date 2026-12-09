@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { useToast } from "../components/ui.jsx";
 import { useAuth } from "../lib/auth.jsx";
@@ -13,6 +13,7 @@ export default function Login() {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const { login } = useAuth();
   const store = useApi("/store").data;
@@ -24,7 +25,10 @@ export default function Login() {
     try {
       const user = await login(identifier.trim(), password);
       toast?.("Berhasil masuk!");
-      navigate(user.role === "owner" ? "/dashboard-pemilik" : "/");
+      // Hanya path internal; "//host" ditolak agar tidak jadi open redirect.
+      const from = location.state?.from;
+      const back = typeof from === "string" && from.startsWith("/") && !from.startsWith("//") ? from : "/";
+      navigate(user.role === "owner" ? "/dashboard-pemilik" : back, { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

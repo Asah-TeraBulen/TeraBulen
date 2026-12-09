@@ -89,8 +89,17 @@ export default function Cart() {
                 className="flex items-center justify-between gap-4 rounded-2xl bg-white p-4 shadow-xs sm:p-5"
               >
                 <div className="flex items-center gap-4">
-                  <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-[#FBE4E8]/60 text-meta">
-                    <Box size={24} />
+                  <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#FBE4E8]/60 text-meta">
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt=""
+                        loading="lazy"
+                        className="size-full bg-white object-contain p-1"
+                      />
+                    ) : (
+                      <Box size={24} />
+                    )}
                   </div>
                   <div>
                     <h2 className="text-sm font-bold text-navy sm:text-base">

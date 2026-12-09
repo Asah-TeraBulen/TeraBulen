@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { api, onSession, refreshSession, setToken } from './api.js'
 
 export const AuthContext = createContext(null)
@@ -37,3 +38,14 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext)
+
+// Jalankan aksi hanya bila sudah masuk; tamu diarahkan ke /masuk lalu kembali ke halaman ini.
+export function useRequireLogin() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  return (action) => {
+    if (user) return action()
+    navigate('/masuk', { state: { from: location.pathname + location.search } })
+  }
+}
