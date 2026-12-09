@@ -66,6 +66,29 @@ describe('batas percobaan login', () => {
     }
   })
 
+  test('lewat Vercel (x-proxy-secret cocok) IP diambil dari x-vercel-forwarded-for; rahasia salah tidak dipercaya', async () => {
+    await register()
+    env.PROXY_SECRET = 'r'.repeat(32)
+    const viaVercel = (secret, ip) =>
+      request(createApp()).post('/api/v1/auth/login').set('x-proxy-secret', secret).set('x-vercel-forwarded-for', ip)
+        .set('X-Forwarded-For', '9.9.9.9')
+    try {
+      for (let i = 0; i < LIMITS.pair.max; i++) {
+        await viaVercel(env.PROXY_SECRET, '1.1.1.1').send({ identifier: '081234567890', password: 'salah12345' })
+      }
+      const ok = { identifier: '081234567890', password: 'gudang-beras-7' }
+      expect((await viaVercel(env.PROXY_SECRET, '1.1.1.1').send(ok)).status).toBe(429)
+      expect((await viaVercel(env.PROXY_SECRET, '2.2.2.2').send(ok)).status).toBe(200)
+      // Rahasia salah: header IP Vercel diabaikan, kunci memakai req.ip (9.9.9.9) yang belum pernah gagal.
+      for (let i = 0; i < LIMITS.pair.max; i++) {
+        await viaVercel('x'.repeat(32), '1.1.1.1').send({ identifier: '081234567890', password: 'salah12345' })
+      }
+      expect((await login('081234567890', 'gudang-beras-7', '9.9.9.9')).status).toBe(429)
+    } finally {
+      delete env.PROXY_SECRET
+    }
+  }, 30_000)
+
   test('login berhasil menghapus hitungan gagal', async () => {
     await register()
     for (let i = 0; i < LIMITS.pair.max - 1; i++) await login('081234567890', 'salah12345')

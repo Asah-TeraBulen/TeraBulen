@@ -1,4 +1,19 @@
+import { timingSafeEqual } from 'node:crypto'
 import { query } from '../config/db.js'
+import { env } from '../config/env.js'
+
+// Rewrite Vercel meneruskan X-Forwarded-For kiriman pembeli apa adanya, jadi lewat Vercel req.ip bisa dipalsukan.
+// Vercel menempelkan x-proxy-secret (vercel.json, op set = header palsu ditimpa); hanya bila cocok, IP diambil dari
+// header IP milik Vercel. Selain itu (request langsung ke Render) req.ip dari TRUST_PROXY_HOPS sudah benar.
+export function clientIp(req) {
+  const secret = Buffer.from(req.get('x-proxy-secret') ?? '')
+  const expected = Buffer.from(env.PROXY_SECRET ?? '')
+  if (expected.length && secret.length === expected.length && timingSafeEqual(secret, expected)) {
+    const ip = (req.get('x-vercel-forwarded-for') ?? req.get('x-real-ip') ?? '').split(',')[0].trim()
+    if (ip) return ip
+  }
+  return req.ip
+}
 
 // Batas percobaan login gagal, disimpan di tabel login_attempts supaya semua instance server berbagi hitungan.
 // pair: per (IP, akun), supaya orang lain yang tahu nomor pemilik tidak bisa mengunci pemilik dari HP-nya sendiri.

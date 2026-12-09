@@ -11,10 +11,7 @@ import { catalogRoutes } from './routes/catalog.js'
 export function createApp() {
   const app = express()
   app.disable('x-powered-by')
-  // req.ip dipakai batas percobaan login, jadi hanya hop proxy yang benar-benar ada yang dipercaya.
-  // Produksi: pembeli → Vercel (menimpa X-Forwarded-For dengan IP pembeli) → proxy Render → API, jadi 2 hop.
-  // shortcut: request langsung ke *.onrender.com bisa memalsukan IP untuk batas per (IP, akun); batas per akun tetap berlaku.
-  // Tutup dengan header rahasia dari Vercel (transform request.headers) bila perlu.
+  // Hanya hop proxy yang benar-benar ada yang dipercaya (Render = 3). Lewat Vercel, IP pembeli dibaca clientIp().
   app.set('trust proxy', env.TRUST_PROXY_HOPS)
   app.use(securityHeaders)
   app.use(cors(env.WEB_ORIGIN))

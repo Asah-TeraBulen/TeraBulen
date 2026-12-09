@@ -24,6 +24,7 @@ Nilai-nilai berikut di `.env` (lokal) dan di Environment Render (deploy API) tid
 | `SUPABASE_SERVICE_ROLE_KEY` | Seluruh Storage (termasuk bukti bayar) dan database lewat API Supabase terbuka |
 | `JWT_SECRET` | Orang bisa membuat token login palsu untuk akun mana pun |
 | `AI_INTERNAL_KEY` | Layanan AI bisa dipanggil orang lain |
+| `PROXY_SECRET` | Orang bisa memalsukan IP untuk melewati batas percobaan login per IP (dipakai di Vercel dan Render) |
 | `SMTP_PASS` | Orang bisa mengirim email atas nama toko (penipuan ke pembeli) |
 | `OWNER_PASSWORD`, `DEMO_PASSWORD` | Akun pemilik atau akun contoh bisa dimasuki |
 
@@ -58,7 +59,11 @@ Hitungan login gagal disimpan di tabel `login_attempts` (migrasi 008), sehingga 
 
 Akun yang terkunci menerima `429 TOO_MANY_ATTEMPTS` dengan header `Retry-After`. Pemilik toko yang terkunci cukup menunggu sampai jendela waktunya habis.
 
-IP pembeli dibaca dari `X-Forwarded-For` sejauh `TRUST_PROXY_HOPS` hop. Di produksi nilainya 2, karena alurnya pembeli → Vercel → proxy Render → API (sudah diatur di `render.yaml`). Kalau Render dipanggil langsung lewat `*.onrender.com`, IP bisa dipalsukan sehingga batas per (IP, akun) terlewati. Batas per akun tetap berlaku.
+IP pembeli untuk batas per (IP, akun) ditentukan oleh `clientIp()` di `apps/api/src/lib/loginLimiter.js`. Hasil pengukuran di produksi tanggal 9-12-2026:
+- **Lewat Vercel:** rewrite Vercel meneruskan `X-Forwarded-For` kiriman pembeli apa adanya, sehingga header ini bisa dipalsukan. Karena itu Vercel menempelkan header `x-proxy-secret` (route di `apps/web/vercel.json`, nilainya dari env `PROXY_SECRET`). Operasi `set` menimpa header palsu dari pembeli. API hanya membaca IP dari `x-vercel-forwarded-for` kalau rahasianya cocok.
+- **Langsung ke `*.onrender.com`:** ada 3 proxy di depan API (Cloudflare dan 2 proxy internal Render), jadi `TRUST_PROXY_HOPS=3`. Isian palsu di sebelah kiri diabaikan.
+
+`PROXY_SECRET` harus sama persis di Vercel (Environment Variables proyek web) dan Render, minimal 32 karakter (`openssl rand -hex 32`). Kalau salah satu berubah, ubah keduanya, lalu redeploy Vercel. Kalau Render atau Vercel mengubah susunan proxy, ukur ulang: login salah lewat web dan langsung ke Render, normal dan dengan `X-Forwarded-For` palsu, lalu lihat IP di tabel `login_attempts`.
 
 ## Header HTTP
 

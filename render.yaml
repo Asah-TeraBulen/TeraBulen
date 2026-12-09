@@ -15,10 +15,11 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: TRUST_PROXY_HOPS
-        value: "2"
+        value: "3" # Cloudflare + 2 proxy internal Render, diukur 2026-12-09
       # Nilai rahasia diisi di dashboard Render, sama seperti .env (lihat .env.example).
       - { key: DATABASE_URL, sync: false }
       - { key: JWT_SECRET, sync: false }
+      - { key: PROXY_SECRET, sync: false } # nilai sama dengan env PROXY_SECRET di proyek Vercel
       - { key: WEB_ORIGIN, sync: false }
       - { key: SUPABASE_URL, sync: false }
       - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }

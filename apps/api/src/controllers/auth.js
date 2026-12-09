@@ -1,6 +1,6 @@
 import { query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
-import { clearFailures, keysFor, lockedFor, recordFailure } from '../lib/loginLimiter.js'
+import { clearFailures, clientIp, keysFor, lockedFor, recordFailure } from '../lib/loginLimiter.js'
 import { endSession, rotateSession, startSession } from '../services/sessions.js'
 import { passwordProblem } from '../lib/passwordPolicy.js'
 import { notifyOwnerApplication } from '../services/notify.js'
@@ -60,7 +60,7 @@ export async function login(req, res) {
   const { identifier, password } = req.body
   const byEmail = identifier.includes('@')
   const normalized = byEmail ? identifier.toLowerCase() : PHONE_PATTERN.test(identifier) ? normalizePhone(identifier) : identifier
-  const keys = keysFor(req.ip, normalized)
+  const keys = keysFor(clientIp(req), normalized)
   const wait = await lockedFor(keys)
   if (wait) {
     res.set('Retry-After', String(wait))
