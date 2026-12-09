@@ -16,7 +16,7 @@ Email baru dipakai untuk masuk dan menerima notifikasi setelah dikonfirmasi. Tau
 
 ## Rahasia
 
-Nilai-nilai berikut di `.env` (lokal) dan di Environment Variables Vercel (deploy) tidak boleh dibagikan, di-commit, atau ditampilkan di screenshot:
+Nilai-nilai berikut di `.env` (lokal) dan di Environment Render (deploy API) tidak boleh dibagikan, di-commit, atau ditampilkan di screenshot:
 
 | Variabel | Kalau bocor |
 |---|---|
@@ -24,11 +24,41 @@ Nilai-nilai berikut di `.env` (lokal) dan di Environment Variables Vercel (deplo
 | `SUPABASE_SERVICE_ROLE_KEY` | Seluruh Storage (termasuk bukti bayar) dan database lewat API Supabase terbuka |
 | `JWT_SECRET` | Orang bisa membuat token login palsu untuk akun mana pun |
 | `AI_INTERNAL_KEY` | Layanan AI bisa dipanggil orang lain |
+| `SMTP_PASS` | Orang bisa mengirim email atas nama toko (penipuan ke pembeli) |
 | `OWNER_PASSWORD`, `DEMO_PASSWORD` | Akun pemilik atau akun contoh bisa dimasuki |
 
 - `OWNER_PASSWORD` dan `DEMO_PASSWORD` hanya dibutuhkan saat menjalankan `npm run seed:owner` atau `npm run seed:demo-warung`. Hapus nilainya dari `.env` setelah seed selesai.
 - `JWT_SECRET` diisi string acak minimal 32 karakter, misalnya hasil `openssl rand -base64 48`. Mengganti `JWT_SECRET` membuat semua token akses lama tidak berlaku. Sesi tetap berjalan karena token refresh disimpan di database, jadi pengguna tidak perlu login ulang.
-- Kalau ada rahasia yang bocor, ganti nilainya di Supabase (reset kata sandi database atau rotasi kunci), lalu perbarui `.env` dan Vercel.
+- Kalau ada rahasia yang bocor, ganti nilainya di Supabase (reset kata sandi database atau rotasi kunci), lalu perbarui `.env` dan Render.
+
+## Role database
+
+Migrasi 009 membuat role `terabulen_api` dengan hak minimum: hanya bisa membaca dan menulis baris di tabel `public`, bukan superuser, tanpa BYPASSRLS, dan tidak bisa membuat atau menghapus tabel. Semua tabel memakai RLS dengan policy `api_all` khusus role ini. Hak `anon` dan `authenticated` (role REST bawaan Supabase) dicabut, karena aplikasi ini tidak memakai anon key.
+
+Migrasi berikutnya yang membuat tabel baru wajib menambahkan `enable row level security` dan policy `api_all` yang sama. Tes `apps/api/tests/db-role.test.js` gagal kalau ada tabel yang lupa diberi policy.
+
+**Langkah manual (sekali saja, dilakukan pemilik proyek Supabase):**
+
+1. Buat kata sandi acak minimal 32 karakter, misalnya hasil `openssl rand -base64 32 | tr -d '/+='`.
+2. Di SQL Editor Supabase, jalankan:
+   ```sql
+   create role terabulen_api_login login password '<kata sandi tadi>' in role terabulen_api;
+   ```
+3. Ganti `DATABASE_URL` di `.env` dan di Environment Render. User di URL diganti dari `postgres.vwxuqwyrvpwtwgpryfrp` menjadi `terabulen_api_login.vwxuqwyrvpwtwgpryfrp`, dengan kata sandi baru. Host pooler dan port tetap.
+4. Redeploy, lalu cek `GET /api/v1/health`, coba login, dan buka katalog.
+5. Setelah berjalan, ganti kata sandi user `postgres` di Supabase (Project Settings → Database), karena kata sandi lama sudah tersimpan di banyak tempat. Kata sandi `postgres` hanya dipakai untuk migrasi lewat SQL Editor.
+
+Kalau langkah 4 gagal, kembalikan `DATABASE_URL` ke user `postgres`. Aplikasi langsung berjalan seperti sebelumnya.
+
+## Batas percobaan login
+
+Hitungan login gagal disimpan di tabel `login_attempts` (migrasi 008), sehingga berlaku untuk semua instance server API. Ada dua batas:
+- **Per (IP, akun):** 5 kali gagal dalam 15 menit. Hitungan dihapus saat login berhasil.
+- **Per akun dari IP mana pun:** 30 kali gagal dalam 1 jam. Batas ini menahan penebakan yang disebar ke banyak IP. Karena batasnya jauh di atas batas per IP, akun hanya terkunci untuk semua orang kalau memang sedang diserang. Hitungan ini tidak dihapus oleh login yang berhasil.
+
+Akun yang terkunci menerima `429 TOO_MANY_ATTEMPTS` dengan header `Retry-After`. Pemilik toko yang terkunci cukup menunggu sampai jendela waktunya habis.
+
+IP pembeli dibaca dari `X-Forwarded-For` sejauh `TRUST_PROXY_HOPS` hop. Di produksi nilainya 2, karena alurnya pembeli → Vercel → proxy Render → API (sudah diatur di `render.yaml`). Kalau Render dipanggil langsung lewat `*.onrender.com`, IP bisa dipalsukan sehingga batas per (IP, akun) terlewati. Batas per akun tetap berlaku.
 
 ## Header HTTP
 

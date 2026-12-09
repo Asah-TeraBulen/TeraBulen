@@ -1,32 +1,42 @@
-// Batas percobaan login gagal per (IP, nomor HP). Kunci gabungan supaya orang lain yang tahu nomor
-// pemilik tidak bisa mengunci akun pemilik dari HP pemilik sendiri.
-// shortcut: disimpan di memori satu proses, hilang saat restart; pindah ke Redis/DB kalau API dijalankan lebih dari satu instance.
-export const MAX_FAILURES = 5
-export const WINDOW_MS = 15 * 60 * 1000
+import { query } from '../config/db.js'
 
-const failures = new Map() // key -> { count, resetAt }
+// Batas percobaan login gagal, disimpan di tabel login_attempts supaya semua instance server berbagi hitungan.
+// pair: per (IP, akun), supaya orang lain yang tahu nomor pemilik tidak bisa mengunci pemilik dari HP-nya sendiri.
+// account: per akun dari IP mana pun, menahan tebakan yang disebar ke banyak IP. Jauh di atas pair, jadi akun
+// hanya terkunci untuk semua orang kalau benar-benar sedang diserang.
+export const LIMITS = {
+  pair: { max: 5, windowMs: 15 * 60_000 },
+  account: { max: 30, windowMs: 60 * 60_000 },
+}
 
-function entry(key, now) {
-  const e = failures.get(key)
-  if (e && e.resetAt <= now) {
-    failures.delete(key)
-    return null
+// identifier = nomor 62xxx atau email huruf kecil.
+export const keysFor = (ip, identifier) => ({ pair: `pair:${ip}|${identifier}`, account: `account:${identifier}` })
+
+// Sisa detik terkunci (yang paling lama), atau 0 kalau masih boleh mencoba.
+export async function lockedFor(keys) {
+  const { rows } = await query(
+    `select coalesce(max(ceil(extract(epoch from reset_at - now()))), 0)::int as wait
+     from login_attempts
+     where ((key = $1 and count >= $2) or (key = $3 and count >= $4)) and reset_at > now()`,
+    [keys.pair, LIMITS.pair.max, keys.account, LIMITS.account.max],
+  )
+  return Math.max(rows[0].wait, 0)
+}
+
+export async function recordFailure(keys) {
+  for (const [name, key] of Object.entries(keys)) {
+    await query(
+      `insert into login_attempts (key, count, reset_at) values ($1, 1, now() + make_interval(secs => $2))
+       on conflict (key) do update set
+         count = case when login_attempts.reset_at <= now() then 1 else login_attempts.count + 1 end,
+         reset_at = case when login_attempts.reset_at <= now() then excluded.reset_at else login_attempts.reset_at end`,
+      [key, LIMITS[name].windowMs / 1000],
+    )
   }
-  return e ?? null
+  // Sesekali buang baris yang sudah lama kedaluwarsa supaya tabel tidak terus membesar.
+  if (Math.random() < 0.01) await query(`delete from login_attempts where reset_at < now() - interval '1 day'`)
 }
 
-// Sisa detik terkunci, atau 0 kalau masih boleh mencoba.
-export function lockedFor(key, now = Date.now()) {
-  const e = entry(key, now)
-  return e && e.count >= MAX_FAILURES ? Math.ceil((e.resetAt - now) / 1000) : 0
-}
-
-export function recordFailure(key, now = Date.now()) {
-  const e = entry(key, now) ?? { count: 0, resetAt: now + WINDOW_MS }
-  e.count += 1
-  failures.set(key, e)
-  if (failures.size > 10_000) for (const k of failures.keys()) entry(k, now) // buang yang sudah lewat
-}
-
-export const clearFailures = (key) => failures.delete(key)
-export const resetLoginLimiter = () => failures.clear()
+// Hanya hitungan pair yang dihapus. Hitungan account tetap sampai kedaluwarsa: tebakan dari banyak IP tidak
+// dihapus hanya karena pemilik akun berhasil masuk di sela-selanya.
+export const clearFailures = (keys) => query('delete from login_attempts where key = $1', [keys.pair])

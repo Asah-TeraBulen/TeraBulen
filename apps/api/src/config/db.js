@@ -5,8 +5,8 @@ import { env } from './env.js'
 pg.types.setTypeParser(pg.types.builtins.INT8, Number)
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number)
 
-// Di Vercel tiap salinan fungsi membuka pool sendiri; koneksi kecil supaya pooler Supabase tidak penuh.
-export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: process.env.VERCEL ? 3 : 10 })
+// Pooler Supabase (session mode) memberi 15 koneksi per user, dibagi antara server Render dan laptop dev.
+export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5 })
 
 export const query = (sql, params) => pool.query(sql, params)
 

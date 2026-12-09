@@ -231,7 +231,7 @@
             }
           },
           "429": {
-            "description": "Terlalu banyak percobaan gagal: 5 kali dalam 15 menit per IP + identitas (nomor HP atau email). Header Retry-After berisi sisa detik. Kode: TOO_MANY_ATTEMPTS",
+            "description": "Terlalu banyak percobaan gagal: 5 kali dalam 15 menit per IP + identitas (nomor HP atau email), atau 30 kali dalam 1 jam per identitas dari IP mana pun. Hitungan disimpan di database. Header Retry-After berisi sisa detik. Kode: TOO_MANY_ATTEMPTS",
             "content": {
               "application/json": {
                 "schema": {

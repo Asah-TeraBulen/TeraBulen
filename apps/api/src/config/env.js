@@ -6,6 +6,8 @@ const schema = z.object({
   JWT_SECRET: z.string().min(16),
   PORT: z.coerce.number().int().default(3000),
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+  // Jumlah proxy di depan API. Render di belakang rewrite Vercel = 2 (Vercel lalu proxy Render).
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).default(1),
   // Opsional saat start supaya tes dan dev tanpa Storage tetap jalan; dicek saat file diunggah.
   SUPABASE_URL: z
     .string()

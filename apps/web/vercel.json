@@ -1,9 +1,4 @@
 {
-  "installCommand": "npm ci && npm ci --prefix ../api --omit=dev",
-  "regions": ["sin1"],
-  "functions": {
-    "api/index.js": { "maxDuration": 30 }
-  },
   "headers": [
     {
       "source": "/(.*)",
@@ -18,7 +13,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/v1/:path*", "destination": "/api" },
+    { "source": "/api/v1/:path*", "destination": "https://terabulen-api.onrender.com/api/v1/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

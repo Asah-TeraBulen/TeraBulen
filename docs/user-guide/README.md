@@ -120,7 +120,7 @@ Website mengirim email ke pemilik (bukti bayar masuk, pengajuan akun warung) dan
 
 1. Buat akun Gmail khusus toko, misalnya `[nama-toko].notifikasi@gmail.com`, dengan nama tampil "Tera Bulen". Jangan memakai email pribadi anggota tim.
 2. Aktifkan Verifikasi 2 Langkah, lalu buat App Password di myaccount.google.com → Keamanan → Sandi aplikasi.
-3. Isi env di Vercel:
+3. Isi env di Render (layanan `terabulen-api` → Environment):
    - `SMTP_HOST=smtp.gmail.com`
    - `SMTP_PORT=465`
    - `SMTP_USER=` alamat Gmail tadi
@@ -128,7 +128,7 @@ Website mengirim email ke pemilik (bukti bayar masuk, pengajuan akun warung) dan
    - `MAIL_FROM=Tera Bulen <alamat Gmail tadi>`
    - `OWNER_NOTIFY_EMAIL=` email yang dibaca pemilik di HP
    - `WEB_ORIGIN=` domain produksi
-4. Setelah mengubah env di Vercel, lakukan **Redeploy** supaya nilai baru dipakai.
+4. Render menjalankan ulang API otomatis setelah env disimpan. Tunggu sampai statusnya **Live**.
 5. `OWNER_NOTIFY_EMAIL` harus berformat alamat saja dan `SMTP_PORT` harus angka. Kalau situs error setelah mengubah env, cek nilai ini dulu.
 6. Sebelum deploy kode ini, migrasi `database/migrations/006_user_email.sql` harus sudah dijalankan di Supabase. Kalau belum, login dan daftar gagal.
    Migrasi `database/migrations/007_email_verification.sql` juga harus dijalankan sebelum deploy. Kalau belum, semua login, daftar, dan halaman akun gagal.

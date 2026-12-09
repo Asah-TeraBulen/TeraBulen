@@ -2,7 +2,8 @@ import request from 'supertest'
 import { describe, expect, test } from 'vitest'
 import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
-import { lockedFor, MAX_FAILURES, recordFailure, WINDOW_MS } from '../src/lib/loginLimiter.js'
+import { env } from '../src/config/env.js'
+import { LIMITS } from '../src/lib/loginLimiter.js'
 import { makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
@@ -37,9 +38,9 @@ describe('/admin/* hanya untuk pemilik', () => {
 })
 
 describe('batas percobaan login', () => {
-  test(`${MAX_FAILURES} kali gagal → 429 dengan Retry-After, walau kata sandi berikutnya benar`, async () => {
+  test(`${LIMITS.pair.max} kali gagal → 429 dengan Retry-After, walau kata sandi berikutnya benar`, async () => {
     await register()
-    for (let i = 0; i < MAX_FAILURES; i++) expect((await login('081234567890', 'salah12345')).status).toBe(401)
+    for (let i = 0; i < LIMITS.pair.max; i++) expect((await login('081234567890', 'salah12345')).status).toBe(401)
     const r = await login('6281234567890', 'gudang-beras-7') // format nomor lain tetap terhitung sama
     expect(r.status).toBe(429)
     expect(r.body.error.code).toBe('TOO_MANY_ATTEMPTS')
@@ -48,23 +49,52 @@ describe('batas percobaan login', () => {
 
   test('IP lain dengan nomor yang sama tetap bisa masuk', async () => {
     await register()
-    for (let i = 0; i < MAX_FAILURES; i++) await login('081234567890', 'salah12345', '1.1.1.1')
+    for (let i = 0; i < LIMITS.pair.max; i++) await login('081234567890', 'salah12345', '1.1.1.1')
     expect((await login('081234567890', 'gudang-beras-7', '1.1.1.1')).status).toBe(429)
     expect((await login('081234567890', 'gudang-beras-7', '2.2.2.2')).status).toBe(200)
   })
 
+  test('di belakang 2 proxy (Vercel → Render), IP pembeli diambil dari hop kedua, bukan IP Vercel', async () => {
+    await register()
+    env.TRUST_PROXY_HOPS = 2
+    try {
+      for (let i = 0; i < LIMITS.pair.max; i++) await login('081234567890', 'salah12345', '1.1.1.1, 9.9.9.9')
+      expect((await login('081234567890', 'gudang-beras-7', '1.1.1.1, 8.8.8.8')).status).toBe(429)
+      expect((await login('081234567890', 'gudang-beras-7', '2.2.2.2, 9.9.9.9')).status).toBe(200)
+    } finally {
+      env.TRUST_PROXY_HOPS = 1
+    }
+  })
+
   test('login berhasil menghapus hitungan gagal', async () => {
     await register()
-    for (let i = 0; i < MAX_FAILURES - 1; i++) await login('081234567890', 'salah12345')
+    for (let i = 0; i < LIMITS.pair.max - 1; i++) await login('081234567890', 'salah12345')
     expect((await login('081234567890', 'gudang-beras-7')).status).toBe(200)
-    for (let i = 0; i < MAX_FAILURES - 1; i++) await login('081234567890', 'salah12345')
+    for (let i = 0; i < LIMITS.pair.max - 1; i++) await login('081234567890', 'salah12345')
     expect((await login('081234567890', 'gudang-beras-7')).status).toBe(200)
   })
 
-  test('kunci terbuka lagi setelah jendela waktu lewat', () => {
-    const t = 1_000_000
-    for (let i = 0; i < MAX_FAILURES; i++) recordFailure('k', t)
-    expect(lockedFor('k', t)).toBe(WINDOW_MS / 1000)
-    expect(lockedFor('k', t + WINDOW_MS)).toBe(0)
+  test('kunci terbuka lagi setelah jendela waktu lewat', async () => {
+    await register()
+    for (let i = 0; i < LIMITS.pair.max; i++) await login('081234567890', 'salah12345', '1.1.1.1')
+    expect((await login('081234567890', 'gudang-beras-7', '1.1.1.1')).status).toBe(429)
+    await query(`update login_attempts set reset_at = now() - interval '1 second'`)
+    expect((await login('081234567890', 'gudang-beras-7', '1.1.1.1')).status).toBe(200)
   })
+
+  test('hitungan disimpan di database, jadi berlaku juga di instance server lain', async () => {
+    await register()
+    for (let i = 0; i < LIMITS.pair.max; i++) await login('081234567890', 'salah12345', '1.1.1.1')
+    const other = request(createApp()).post('/api/v1/auth/login').set('X-Forwarded-For', '1.1.1.1')
+    expect((await other.send({ identifier: '081234567890', password: 'gudang-beras-7' })).status).toBe(429)
+  })
+
+  test(`${LIMITS.account.max} kali gagal dari banyak IP mengunci akun itu untuk semua IP`, async () => {
+    await register()
+    for (let i = 0; i < LIMITS.account.max; i++) await login('081234567890', 'salah12345', `10.0.${Math.floor(i / 4)}.${i}`)
+    const r = await login('081234567890', 'gudang-beras-7', '9.9.9.9')
+    expect(r.status).toBe(429)
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(LIMITS.pair.windowMs / 1000)
+    expect((await login('089999999999', 'apa-saja-123', '9.9.9.9')).status).toBe(401) // akun lain tidak ikut terkunci
+  }, 60_000) // ±0,4 dtk per login
 })

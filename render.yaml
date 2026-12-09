@@ -1,0 +1,34 @@
+# API Tera Bulen di Render. Web tetap di Vercel dan meneruskan /api/v1/* ke sini (apps/web/vercel.json),
+# jadi browser hanya melihat satu domain: cookie sesi, CSP, dan CORS tidak berubah.
+# Kalau nama layanan diganti, ganti juga alamat tujuan rewrite di apps/web/vercel.json.
+services:
+  - type: web
+    name: terabulen-api
+    runtime: node
+    region: singapore # dekat Supabase ap-southeast-1
+    plan: free # free tidur setelah 15 menit tanpa request; starter (berbayar) selalu menyala
+    rootDir: apps/api
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      # Nilai rahasia diisi di dashboard Render, sama seperti .env (lihat .env.example).
+      - { key: DATABASE_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }
+      - { key: WEB_ORIGIN, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }
+      - { key: STORAGE_BUCKET_PROOFS, sync: false }
+      - { key: STORAGE_BUCKET_PRODUCTS, sync: false }
+      - { key: AI_SERVICE_URL, sync: false }
+      - { key: AI_INTERNAL_KEY, sync: false }
+      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_PORT, sync: false }
+      - { key: SMTP_USER, sync: false }
+      - { key: SMTP_PASS, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: OWNER_NOTIFY_EMAIL, sync: false }
