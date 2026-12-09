@@ -53,7 +53,8 @@ export default function ProductDetail() {
   const unitText = product.unit_label || product.unit;
   const hours = hoursToday(store?.opening_hours);
 
-  function handleAddToCart() {
+  function handleAddToCart(n) {
+    setQty(n);
     addToCart(
       {
         id: product.id,
@@ -62,9 +63,9 @@ export default function ProductDetail() {
         price: product.price,
         image_url: product.image_url,
       },
-      qty,
+      n,
     );
-    toast?.(`${qty}x ${product.name} masuk keranjang`);
+    toast?.(`${n}x ${product.name} masuk keranjang`);
   }
 
   return (
@@ -181,6 +182,7 @@ export default function ProductDetail() {
               <ConfirmAddDialog
                 product={{ name: product.name, image_url: product.image_url, unit: unitText, price: product.price }}
                 qty={qty}
+                stock={product.stock}
                 open={confirming}
                 onConfirm={handleAddToCart}
                 onClose={() => setConfirming(false)}

@@ -1,25 +1,29 @@
-import { useEffect, useId, useRef } from "react";
-import { Package } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Minus, Package, Plus } from "lucide-react";
 import { formatRupiah } from "../lib/format.js";
 import { Button } from "./ui.jsx";
 
 // Konfirmasi sebelum barang masuk keranjang. Bottom sheet di HP, dialog tengah di desktop.
 // Esc dan klik latar menutup lewat close(), jadi onClose selalu terpanggil dari event "close".
-export default function ConfirmAddDialog({ product, qty, open, onConfirm, onClose }) {
+// qty = jumlah awal tiap kali dibuka; jumlah yang dipilih dikirim lewat onConfirm(n).
+export default function ConfirmAddDialog({ product, qty, stock = Infinity, open, onConfirm, onClose }) {
   const ref = useRef();
   const titleId = useId();
+  const [n, setN] = useState(qty);
 
   useEffect(() => {
     const dialog = ref.current;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  }, [open]);
+    if (open && !dialog.open) {
+      setN(qty);
+      dialog.showModal();
+    } else if (!open && dialog.open) dialog.close();
+  }, [open, qty]);
 
   function confirm() {
     // Dialog sudah tertutup = klik kedua dari klik ganda; jangan tambah lagi.
     if (!ref.current.open) return;
     ref.current.close();
-    onConfirm();
+    onConfirm(n);
   }
 
   return (
@@ -45,10 +49,35 @@ export default function ConfirmAddDialog({ product, qty, open, onConfirm, onClos
           <div className="min-w-0 flex-1">
             <p className="line-clamp-2 font-medium">{product.name}</p>
             <p className="text-meta text-meta">
-              {qty} × {product.unit}
+              {n} × {product.unit}
             </p>
           </div>
-          <p className="shrink-0 font-bold tabular-nums">{formatRupiah(product.price * qty)}</p>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="flex h-11 items-center rounded-full border border-line bg-white px-2">
+            <button
+              type="button"
+              disabled={n <= 1}
+              onClick={() => setN(n - 1)}
+              aria-label="Kurangi jumlah"
+              className="flex size-8 items-center justify-center rounded-full text-navy hover:bg-rose-tint disabled:opacity-40"
+            >
+              <Minus size={15} aria-hidden />
+            </button>
+            <span aria-live="polite" className="w-10 text-center text-sm font-bold tabular-nums">
+              {n}
+            </span>
+            <button
+              type="button"
+              disabled={n >= stock}
+              onClick={() => setN(n + 1)}
+              aria-label="Tambah jumlah"
+              className="flex size-8 items-center justify-center rounded-full text-navy hover:bg-rose-tint disabled:opacity-40"
+            >
+              <Plus size={15} aria-hidden />
+            </button>
+          </div>
+          <p className="font-bold tabular-nums">{formatRupiah(product.price * n)}</p>
         </div>
         <div className="mt-5 flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={() => ref.current.close()}>

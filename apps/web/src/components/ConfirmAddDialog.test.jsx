@@ -62,8 +62,39 @@ test('Batal dan Esc menutup tanpa menambah', () => {
   expect(getCart()).toEqual([])
 })
 
-test('dialog menampilkan jumlah dan total sesuai qty', () => {
-  render(<ConfirmAddDialog product={minyak} qty={3} open onConfirm={vi.fn()} onClose={vi.fn()} />)
+test('jumlah bisa diatur di dialog, dibatasi stok, dan jumlah itu yang dikonfirmasi', () => {
+  const onConfirm = vi.fn()
+  render(<ConfirmAddDialog product={minyak} qty={3} stock={5} open onConfirm={onConfirm} onClose={vi.fn()} />)
   expect(screen.getByText('3 × botol')).toBeTruthy()
   expect(screen.getByText(formatRupiah(54000))).toBeTruthy()
+
+  const plus = screen.getByRole('button', { name: 'Tambah jumlah' })
+  fireEvent.click(plus)
+  fireEvent.click(plus)
+  fireEvent.click(plus) // sudah di batas stok 5
+  expect(screen.getByText('5 × botol')).toBeTruthy()
+  expect(plus.disabled).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah ke keranjang' }))
+  expect(onConfirm).toHaveBeenCalledWith(5)
+})
+
+test('jumlah tidak bisa kurang dari 1', () => {
+  render(<ConfirmAddDialog product={minyak} qty={1} open onConfirm={vi.fn()} onClose={vi.fn()} />)
+  expect(screen.getByRole('button', { name: 'Kurangi jumlah' }).disabled).toBe(true)
+})
+
+test('dari kartu produk: tambah jumlah jadi 2 lalu konfirmasi', () => {
+  const dialog = showCard()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah jumlah', hidden: true }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah ke keranjang', hidden: true }))
+  expect(getCart()).toMatchObject([{ id: 7, qty: 2 }])
+})
+
+test('dibuka ulang, jumlah kembali ke awal', () => {
+  const dialog = showCard()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Tambah jumlah', hidden: true }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Batal', hidden: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah Minyak Goreng 1 L ke keranjang' }))
+  expect(within(dialog).getByText('1 × botol')).toBeTruthy()
 })

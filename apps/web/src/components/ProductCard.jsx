@@ -21,15 +21,15 @@ export default function ProductCard({ product, eager = false, badge }) {
     setConfirming(true);
   }
 
-  function add() {
+  function add(n) {
     addToCart({
       id: product.id,
       name: product.name,
       unit: unitText,
       price: product.price,
       image_url: product.image_url,
-    });
-    toast(`${product.name} masuk keranjang`);
+    }, n);
+    toast(`${n}x ${product.name} masuk keranjang`);
   }
 
   return (
@@ -82,6 +82,7 @@ export default function ProductCard({ product, eager = false, badge }) {
       <ConfirmAddDialog
         product={{ name: product.name, image_url: product.image_url, unit: unitText, price: product.price }}
         qty={1}
+        stock={product.stock ?? undefined}
         open={confirming}
         onConfirm={add}
         onClose={() => setConfirming(false)}
