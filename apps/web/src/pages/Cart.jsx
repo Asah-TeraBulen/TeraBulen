@@ -11,6 +11,7 @@ import {
   updateCartQty,
 } from "../lib/cart.js";
 import EmptyState from "../components/EmptyState.jsx";
+import { isOwner, useAuth } from "../lib/auth.jsx";
 import { useToast } from "../components/ui.jsx";
 
 export default function Cart() {
@@ -18,8 +19,11 @@ export default function Cart() {
   const [deliveryMethod, setDeliveryMethod] = useState("antar"); // 'antar' | 'ambil'
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
+  const owner = isOwner(user);
 
   useEffect(() => {
+    if (owner) return;
     const local = getCart();
     setItems(local);
     if (!local.length) return;
@@ -43,7 +47,7 @@ export default function Cart() {
         }
       })
       .catch(() => {});
-  }, [toast]);
+  }, [toast, owner]);
 
   function handleQty(id, delta) {
     setItems(updateCartQty(id, delta));
@@ -58,6 +62,21 @@ export default function Cart() {
   const shippingCost = shippingFor(subtotal, deliveryMethod);
   const grandTotal = subtotal + shippingCost;
   const remainingForFree = Math.max(0, FREE_SHIPPING_MIN - subtotal);
+
+  if (owner) {
+    return (
+      <div className="page py-12">
+        <EmptyState
+          title="Keranjang hanya untuk pembeli."
+          hint="Akun pemilik bisa melihat toko, tapi tidak bisa berbelanja."
+        >
+          <Link to="/dashboard-pemilik" className="btn-primary rounded-full px-6">
+            Buka dasbor
+          </Link>
+        </EmptyState>
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { ChevronRight, CircleHelp, LayoutDashboard, LogOut, ReceiptText } from 'lucide-react'
 import { api } from '../lib/api.js'
-import { useAuth } from '../lib/auth.jsx'
+import { isOwner, useAuth } from '../lib/auth.jsx'
 import { formatPhone } from '../lib/format.js'
 import { Button, Field } from '../components/ui.jsx'
 import WholesaleCard from '../components/WholesaleCard.jsx'
@@ -56,12 +56,14 @@ export default function Account() {
         )}
       </section>
 
-      <WholesaleCard user={user} onChange={updateUser} />
+      {!isOwner(user) && <WholesaleCard user={user} onChange={updateUser} />}
 
       <nav aria-label="Menu akun" className="card flex flex-col p-2">
-        <Row to="/pesanan" icon={ReceiptText}>
-          Pesanan saya
-        </Row>
+        {!isOwner(user) && (
+          <Row to="/pesanan" icon={ReceiptText}>
+            Pesanan saya
+          </Row>
+        )}
         {user.role === 'owner' && (
           <Row to="/dashboard-pemilik" icon={LayoutDashboard}>
             Dasbor toko
@@ -159,6 +161,7 @@ function ProfileForm({ user, onSaved, onCancel }) {
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const owner = isOwner(user)
   const fieldError = (key) => (error?.field === key ? error.message : undefined)
 
   async function submit(e) {
@@ -178,16 +181,18 @@ function ProfileForm({ user, onSaved, onCancel }) {
   return (
     <form onSubmit={submit} noValidate className="mt-5 flex flex-col gap-4 border-t border-line pt-5">
       <Field label="Nama" value={form.name} onChange={set('name')} error={fieldError('name')} autoComplete="name" required />
-      <Field label="Nama warung atau toko (opsional)" value={form.shop_name} onChange={set('shop_name')} error={fieldError('shop_name')} />
+      {!owner && (
+        <Field label="Nama warung atau toko (opsional)" value={form.shop_name} onChange={set('shop_name')} error={fieldError('shop_name')} />
+      )}
       <Field
-        label="Email (opsional)"
+        label={owner ? 'Email' : 'Email (opsional)'}
         type="email"
         inputMode="email"
         autoComplete="email"
         value={form.email}
         onChange={set('email')}
         error={fieldError('email') && 'Format email belum benar.'}
-        hint="Untuk kabar status pesanan. Boleh dikosongkan."
+        hint={owner ? 'Bisa dipakai untuk masuk setelah dikonfirmasi lewat tautan di email.' : 'Untuk kabar status pesanan. Boleh dikosongkan.'}
       />
       <p className="text-meta lg:text-body-d">Nomor HP tidak bisa diubah. Hubungi toko kalau nomor berganti.</p>
       {error && !error.field && (

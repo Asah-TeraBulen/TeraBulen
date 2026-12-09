@@ -3,7 +3,7 @@ import { Link, useOutletContext, useParams } from "react-router";
 import { ArrowLeft, Minus, Package, Plus, ShoppingBag } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
 import { addToCart } from "../lib/cart.js";
-import { useRequireLogin } from "../lib/auth.jsx";
+import { useRequireBuyer } from "../lib/auth.jsx";
 import ConfirmAddDialog from "../components/ConfirmAddDialog.jsx";
 import { formatRupiah, hoursToday } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
@@ -15,7 +15,7 @@ export default function ProductDetail() {
   const toast = useToast();
   const [qty, setQty] = useState(1);
   const [confirming, setConfirming] = useState(false);
-  const requireLogin = useRequireLogin();
+  const requireBuyer = useRequireBuyer();
   const { data: product, loading, error, reload } = useApi(`/products/${id}`);
 
   if (loading && !product) {
@@ -173,7 +173,7 @@ export default function ProductDetail() {
               <button
                 type="button"
                 disabled={out}
-                onClick={() => requireLogin(() => setConfirming(true))}
+                onClick={() => requireBuyer(() => setConfirming(true))}
                 className="btn-primary h-11 flex-1 justify-center px-6 text-sm font-bold"
               >
                 <ShoppingBag size={17} />

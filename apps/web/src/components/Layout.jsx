@@ -22,7 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
-import { useAuth } from "../lib/auth.jsx";
+import { isOwner, OWNER_SHOP_BLOCKED, useAuth } from "../lib/auth.jsx";
+import { useToast } from "./ui.jsx";
 import { formatPhone, hoursToday } from "../lib/format.js";
 import ChatbotWidget from "./ChatbotWidget.jsx";
 
@@ -49,6 +50,16 @@ export default function Layout() {
   );
 }
 
+// Ikon keranjang tetap tampil untuk pemilik (melihat toko seperti pembeli), tapi tidak bisa dibuka.
+function useBlockOwnerCart(user) {
+  const toast = useToast();
+  return (e) => {
+    if (!isOwner(user)) return;
+    e.preventDefault();
+    toast?.(OWNER_SHOP_BLOCKED);
+  };
+}
+
 function useCartCount() {
   const [count, setCount] = useState(0);
   useEffect(() => {
@@ -63,6 +74,7 @@ function useCartCount() {
 function Header({ user, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const cartCount = useCartCount();
+  const blockOwnerCart = useBlockOwnerCart(user);
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "A";
 
   return (
@@ -93,6 +105,7 @@ function Header({ user, onLogout }) {
         {user && (
           <Link
             to="/checkout"
+            onClick={blockOwnerCart}
             className="hidden items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-medium text-navy hover:bg-slate-50 xl:inline-flex"
           >
             <MapPin size={15} className="text-meta" aria-hidden />
@@ -104,6 +117,7 @@ function Header({ user, onLogout }) {
 
         <Link
           to="/keranjang"
+          onClick={blockOwnerCart}
           className="relative flex size-10 items-center justify-center rounded-full border border-line bg-white text-navy hover:bg-slate-50"
           aria-label="Keranjang"
         >
@@ -286,6 +300,7 @@ function Footer({ store }) {
 // C-03: Beranda, Katalog, Keranjang, Akun. Pesanan saya dan Keluar ada di Akun saya.
 function BottomNav({ user }) {
   const cartCount = useCartCount();
+  const blockOwnerCart = useBlockOwnerCart(user);
   return (
     <nav
       aria-label="Navigasi bawah"
@@ -293,17 +308,18 @@ function BottomNav({ user }) {
     >
       <BottomLink to="/" end icon={House} label="Beranda" />
       <BottomLink to="/katalog" icon={LayoutGrid} label="Katalog" />
-      <BottomLink to="/keranjang" icon={ShoppingCart} label="Keranjang" badge={cartCount} />
+      <BottomLink to="/keranjang" icon={ShoppingCart} label="Keranjang" badge={cartCount} onClick={blockOwnerCart} />
       <BottomLink to={user ? "/akun" : "/masuk"} icon={User} label="Akun" />
     </nav>
   );
 }
 
-function BottomLink({ to, end, icon: Icon, label, badge = 0 }) {
+function BottomLink({ to, end, icon: Icon, label, badge = 0, onClick }) {
   return (
     <NavLink
       to={to}
       end={end}
+      onClick={onClick}
       className={({ isActive }) =>
         `flex h-14 flex-col items-center justify-center gap-0.5 text-meta-d ${isActive ? "font-bold text-navy" : "text-meta"}`
       }

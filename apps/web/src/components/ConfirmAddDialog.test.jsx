@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { AuthContext, OWNER_SHOP_BLOCKED } from '../lib/auth.jsx'
 import { getCart } from '../lib/cart.js'
 import { formatRupiah } from '../lib/format.js'
 import { ToastProvider } from './ui.jsx'
@@ -24,14 +25,23 @@ afterEach(cleanup)
 
 const minyak = { id: 7, name: 'Minyak Goreng 1 L', price: 18000, unit: 'botol', stock: 10, stock_status: 'available' }
 
-function showCard() {
+function renderCard(user = { id: 1, role: 'customer' }) {
   render(
-    <ToastProvider>
-      <MemoryRouter>
-        <ProductCard product={minyak} />
-      </MemoryRouter>
-    </ToastProvider>,
+    <AuthContext.Provider value={{ user }}>
+      <ToastProvider>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<ProductCard product={minyak} />} />
+            <Route path="/masuk" element={<h1>Halaman masuk</h1>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
+    </AuthContext.Provider>,
   )
+}
+
+function showCard() {
+  renderCard()
   fireEvent.click(screen.getByRole('button', { name: 'Tambah Minyak Goreng 1 L ke keranjang' }))
   return screen.getByRole('dialog', { name: 'Tambah ke keranjang?', hidden: true })
 }
@@ -97,4 +107,19 @@ test('dibuka ulang, jumlah kembali ke awal', () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Batal', hidden: true }))
   fireEvent.click(screen.getByRole('button', { name: 'Tambah Minyak Goreng 1 L ke keranjang' }))
   expect(within(dialog).getByText('1 × botol')).toBeTruthy()
+})
+
+test('tamu diarahkan ke halaman masuk dan keranjang tetap kosong', () => {
+  renderCard(null)
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah Minyak Goreng 1 L ke keranjang' }))
+  expect(screen.getByRole('heading', { name: 'Halaman masuk' })).toBeTruthy()
+  expect(getCart()).toEqual([])
+})
+
+test('pemilik: tombol + tetap ada, klik ditolak tanpa dialog dan keranjang kosong', () => {
+  renderCard({ id: 9, role: 'owner' })
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah Minyak Goreng 1 L ke keranjang' }))
+  expect(screen.getByText(OWNER_SHOP_BLOCKED)).toBeTruthy()
+  expect(document.querySelector('dialog[open]')).toBeNull()
+  expect(localStorage.getItem('terabulen_cart')).toBeNull()
 })

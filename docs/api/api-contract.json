@@ -1160,6 +1160,26 @@
               }
             }
           },
+          "401": {
+            "description": "Token tidak ada atau kedaluwarsa. Kode: UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Akun pemilik tidak bisa membuat pesanan. Kode: FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Stok tidak cukup atau produk hilang; details berisi CartAdjustment[]. Keranjang perlu divalidasi ulang. Kode: INSUFFICIENT_STOCK, PRICE_CHANGED",
             "content": {
@@ -1172,16 +1192,6 @@
           },
           "422": {
             "description": "Validasi gagal, termasuk di luar radius antar. Kode: VALIDATION_ERROR, OUT_OF_DELIVERY_RANGE",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token tidak ada atau kedaluwarsa. Kode: UNAUTHORIZED",
             "content": {
               "application/json": {
                 "schema": {

@@ -11,7 +11,7 @@ import { clearCart, getCart, shippingFor } from "../lib/cart.js";
 import { api } from "../lib/api.js";
 import { hoursToday } from "../lib/format.js";
 import { useToast } from "../components/ui.jsx";
-import { useAuth } from "../lib/auth.jsx";
+import { isOwner, useAuth } from "../lib/auth.jsx";
 
 export default function Checkout() {
   const location = useLocation();
@@ -35,12 +35,13 @@ export default function Checkout() {
 
   useEffect(() => {
     const cartItems = getCart();
-    if (cartItems.length === 0) {
-      navigate("/keranjang");
+    // Pemilik tidak bisa berbelanja; /keranjang menampilkan penolakannya.
+    if (isOwner(savedUser) || cartItems.length === 0) {
+      navigate("/keranjang", { replace: true });
       return;
     }
     setItems(cartItems);
-  }, [navigate]);
+  }, [navigate, savedUser]);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const shippingCost = shippingFor(subtotal, deliveryMethod);

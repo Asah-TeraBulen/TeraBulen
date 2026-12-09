@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Package, Plus } from "lucide-react";
 import { addToCart } from "../lib/cart.js";
-import { useRequireLogin } from "../lib/auth.jsx";
+import { useRequireBuyer } from "../lib/auth.jsx";
 import { formatRupiah } from "../lib/format.js";
 import { Badge, StockBadge, useToast } from "./ui.jsx";
 import ConfirmAddDialog from "./ConfirmAddDialog.jsx";
@@ -15,12 +15,12 @@ export default function ProductCard({ product, eager = false, badge }) {
   const unitText = product.unit_label || product.unit;
 
   const [confirming, setConfirming] = useState(false);
-  const requireLogin = useRequireLogin();
+  const requireBuyer = useRequireBuyer();
 
   function ask(e) {
     e.preventDefault();
     e.stopPropagation();
-    requireLogin(() => setConfirming(true));
+    requireBuyer(() => setConfirming(true));
   }
 
   function add(n) {

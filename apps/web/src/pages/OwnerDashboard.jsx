@@ -5,6 +5,7 @@ import {
   CircleHelp,
   LayoutGrid,
   LogOut,
+  User,
   Package,
   ReceiptText,
   Store,
@@ -167,6 +168,13 @@ export default function OwnerDashboard() {
 
         <div className="mt-auto space-y-1 border-t border-line pt-4">
           <Link
+            to="/akun"
+            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-meta hover:bg-slate-50 hover:text-navy"
+          >
+            <User size={18} aria-hidden />
+            Akun saya
+          </Link>
+          <Link
             to="/"
             className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-meta hover:bg-slate-50 hover:text-navy"
           >
@@ -234,6 +242,13 @@ export default function OwnerDashboard() {
                     </span>
                   </button>
 
+                  <Link
+                    to="/akun"
+                    className="rounded-xl border border-line bg-white p-2.5 text-meta lg:hidden"
+                    aria-label="Akun saya"
+                  >
+                    <User size={16} aria-hidden />
+                  </Link>
                   <Link
                     to="/panduan#pemilik"
                     className="rounded-xl border border-line bg-white p-2.5 text-meta lg:hidden"

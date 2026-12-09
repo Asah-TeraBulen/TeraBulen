@@ -165,3 +165,25 @@ test('Kirim ulang 429 menampilkan pesan dari API', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Kirim ulang' }))
   await screen.findByText('Tunggu sebentar sebelum mengirim ulang.')
 })
+
+const owner = { ...siti, role: 'owner', email: null }
+
+test('pemilik: tanpa kartu akun warung dan Pesanan saya, ada Dasbor toko', () => {
+  show(owner)
+  expect(screen.queryByRole('heading', { name: /Punya warung\?|Akun warung/ })).toBeNull()
+  expect(screen.queryByRole('link', { name: /Pesanan saya/ })).toBeNull()
+  expect(screen.getByRole('link', { name: /Dasbor toko/ })).toBeTruthy()
+})
+
+test('pemilik menambah email untuk masuk: PATCH /me tanpa field nama warung', async () => {
+  const saved = { ...owner, email: 'pemilik@contoh.id', email_verified: false }
+  api.mockResolvedValueOnce(saved)
+  show(owner)
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah email' }))
+  expect(screen.queryByLabelText(/Nama warung/)).toBeNull()
+  expect(screen.getByText('Bisa dipakai untuk masuk setelah dikonfirmasi lewat tautan di email.')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pemilik@contoh.id' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Simpan' }))
+  await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith(saved))
+  expect(api).toHaveBeenCalledWith('/me', { method: 'PATCH', body: { name: 'Siti Aminah', shop_name: null, email: 'pemilik@contoh.id' } })
+})

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { api } from '../lib/api.js'
-import { AuthContext } from '../lib/auth.jsx'
+import { AuthContext, OWNER_SHOP_BLOCKED } from '../lib/auth.jsx'
 import { saveCart } from '../lib/cart.js'
 import { ToastProvider } from './ui.jsx'
 import Layout from './Layout.jsx'
@@ -69,4 +69,24 @@ test('navbar tidak punya menu Kategori', () => {
   const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
   expect(within(nav).queryByRole('button', { name: /Kategori/ })).toBeNull()
   expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Beranda', 'Katalog'])
+})
+
+test('pemilik: ikon keranjang tetap ada tapi ditolak dan tidak pindah halaman', () => {
+  const nav = show({ ...siti, role: 'owner' })
+  expect(hrefs(nav)).toEqual([
+    ['Beranda', '/'],
+    ['Katalog', '/katalog'],
+    ['Keranjang', '/keranjang'],
+    ['Akun', '/akun'],
+  ])
+  fireEvent.click(nav.getByRole('link', { name: 'Keranjang' }))
+  expect(screen.getByText(OWNER_SHOP_BLOCKED)).toBeTruthy()
+  expect(screen.getByText('Isi beranda')).toBeTruthy()
+})
+
+test('pemilik: tautan "Antar ke" di header juga ditolak', () => {
+  show({ ...siti, role: 'owner' })
+  fireEvent.click(screen.getByRole('link', { name: /Antar ke/ }))
+  expect(screen.getByText(OWNER_SHOP_BLOCKED)).toBeTruthy()
+  expect(screen.getByText('Isi beranda')).toBeTruthy()
 })

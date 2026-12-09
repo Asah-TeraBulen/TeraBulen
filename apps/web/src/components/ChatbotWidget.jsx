@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { MessageCircle, Plus, Send, Sparkles, X } from "lucide-react";
 import { api } from "../lib/api.js";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth, useRequireBuyer } from "../lib/auth.jsx";
 import { addToCart } from "../lib/cart.js";
 import { formatRupiah } from "../lib/format.js";
 import { useToast } from "./ui.jsx";
@@ -23,6 +23,7 @@ const WELCOME = {
 export default function ChatbotWidget() {
   const toast = useToast();
   const { user } = useAuth();
+  const requireBuyer = useRequireBuyer();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -38,6 +39,10 @@ export default function ChatbotWidget() {
   }, [open, user]);
 
   function handleAdd(product, qty = 1) {
+    requireBuyer(() => add(product, qty));
+  }
+
+  function add(product, qty) {
     addToCart(
       {
         id: product.id,
