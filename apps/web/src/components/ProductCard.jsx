@@ -4,6 +4,7 @@ import { Package, Plus } from "lucide-react";
 import { addToCart } from "../lib/cart.js";
 import { formatRupiah } from "../lib/format.js";
 import { Badge, StockBadge, useToast } from "./ui.jsx";
+import ConfirmAddDialog from "./ConfirmAddDialog.jsx";
 
 // C-04: foto latar putih di dalam kartu, tombol + rose di pojok foto, harga di atas nama.
 export default function ProductCard({ product, eager = false, badge }) {
@@ -12,9 +13,15 @@ export default function ProductCard({ product, eager = false, badge }) {
   const displayBadge = badge || (product.isBestseller ? "Terlaris" : null);
   const unitText = product.unit_label || product.unit;
 
-  function add(e) {
+  const [confirming, setConfirming] = useState(false);
+
+  function ask(e) {
     e.preventDefault();
     e.stopPropagation();
+    setConfirming(true);
+  }
+
+  function add() {
     addToCart({
       id: product.id,
       name: product.name,
@@ -41,7 +48,7 @@ export default function ProductCard({ product, eager = false, badge }) {
         )}
         <button
           type="button"
-          onClick={add}
+          onClick={ask}
           disabled={out}
           aria-label={`Tambah ${product.name} ke keranjang`}
           className="absolute right-2 bottom-2 z-10 flex size-11 items-center justify-center rounded-full bg-rose text-white shadow-soft transition-[background-color,scale] hover:bg-rose-pressed active:scale-95 disabled:opacity-40 lg:size-9"
@@ -71,6 +78,14 @@ export default function ProductCard({ product, eager = false, badge }) {
           />
         </div>
       </Link>
+
+      <ConfirmAddDialog
+        product={{ name: product.name, image_url: product.image_url, unit: unitText, price: product.price }}
+        qty={1}
+        open={confirming}
+        onConfirm={add}
+        onClose={() => setConfirming(false)}
+      />
     </article>
   );
 }

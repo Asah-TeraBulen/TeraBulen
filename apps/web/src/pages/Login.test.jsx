@@ -24,10 +24,10 @@ function show() {
 }
 
 test('lupa kata sandi menautkan WhatsApp toko dari GET /store', async () => {
-  api.mockResolvedValue({ whatsapp: '6282118854212' })
+  api.mockResolvedValue({ whatsapp: '6281234567890' })
   show()
-  const link = await screen.findByRole('link', { name: /0821-1885-4212/ })
-  expect(link.getAttribute('href')).toBe('https://wa.me/6282118854212')
+  const link = await screen.findByRole('link', { name: /0812-3456-7890/ })
+  expect(link.getAttribute('href')).toBe('https://wa.me/6281234567890')
   expect(api).toHaveBeenCalledWith('/store', expect.anything())
   expect(screen.queryByText(/62812-3456-7890/)).toBeNull()
 })
@@ -37,4 +37,10 @@ test('data toko belum ada → tanpa nomor karangan', () => {
   show()
   expect(screen.queryByRole('link', { name: /WhatsApp|08\d\d-/ })).toBeNull()
   expect(screen.queryByText(/62812-3456-7890/)).toBeNull()
+})
+
+test('kolom identitas memakai placeholder "Nomor atau email"', () => {
+  api.mockReturnValue(new Promise(() => {}))
+  show()
+  expect(screen.getByPlaceholderText('Nomor atau email')).toBeTruthy()
 })

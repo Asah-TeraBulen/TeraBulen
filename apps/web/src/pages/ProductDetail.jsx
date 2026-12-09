@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from "react-router";
 import { ArrowLeft, Minus, Package, Plus, ShoppingBag } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
 import { addToCart } from "../lib/cart.js";
+import ConfirmAddDialog from "../components/ConfirmAddDialog.jsx";
 import { formatRupiah, hoursToday } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
 import { Badge, StockBadge, useToast } from "../components/ui.jsx";
@@ -12,6 +13,7 @@ export default function ProductDetail() {
   const { store } = useOutletContext() ?? {};
   const toast = useToast();
   const [qty, setQty] = useState(1);
+  const [confirming, setConfirming] = useState(false);
   const { data: product, loading, error, reload } = useApi(`/products/${id}`);
 
   if (loading && !product) {
@@ -168,7 +170,7 @@ export default function ProductDetail() {
               <button
                 type="button"
                 disabled={out}
-                onClick={handleAddToCart}
+                onClick={() => setConfirming(true)}
                 className="btn-primary h-11 flex-1 justify-center px-6 text-sm font-bold"
               >
                 <ShoppingBag size={17} />
@@ -176,6 +178,13 @@ export default function ProductDetail() {
                   ? "Stok habis"
                   : `Tambah ke keranjang · ${formatRupiah(product.price * qty)}`}
               </button>
+              <ConfirmAddDialog
+                product={{ name: product.name, image_url: product.image_url, unit: unitText, price: product.price }}
+                qty={qty}
+                open={confirming}
+                onConfirm={handleAddToCart}
+                onClose={() => setConfirming(false)}
+              />
             </div>
           </div>
         </div>

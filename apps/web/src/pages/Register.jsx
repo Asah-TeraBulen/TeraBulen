@@ -86,7 +86,7 @@ export default function Register() {
             </label>
             <input
               type="text"
-              placeholder="Nama kamu"
+              placeholder="Nama Lengkap"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -133,7 +133,7 @@ export default function Register() {
             </label>
             <input
               type="tel"
-              placeholder="08xx xxxx xxxx"
+              placeholder="081234567890"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               required
@@ -156,13 +156,13 @@ export default function Register() {
               type="email"
               inputMode="email"
               autoComplete="email"
-              placeholder="nama@contoh.com"
+              placeholder="email@gmail.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="h-11 w-full rounded-field border border-line bg-white px-3.5 text-sm placeholder:text-meta focus:outline-2 focus:outline-navy"
             />
             <p className="mt-1.5 text-xs text-meta">
-              Untuk kabar status pesanan dan masuk. Kami kirim tautan konfirmasi ke email ini. Boleh dikosongkan.
+              Tautan konfirmasi akan dikirimkan ke email ini.
             </p>
           </div>
 
@@ -180,7 +180,7 @@ export default function Register() {
               className="h-11 w-full rounded-field border border-line bg-white px-3.5 text-sm placeholder:text-meta focus:outline-2 focus:outline-navy"
             />
             <p className="mt-1.5 text-xs text-meta">
-              Jangan pakai nomor HP, nama, atau kata sandi umum seperti 12345678.
+              Jangan gunakan kata sandi umum seperti 12345678.
             </p>
           </div>
 

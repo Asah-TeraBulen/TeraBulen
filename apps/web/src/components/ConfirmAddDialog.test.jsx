@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { getCart } from '../lib/cart.js'
+import { formatRupiah } from '../lib/format.js'
+import { ToastProvider } from './ui.jsx'
+import ProductCard from './ProductCard.jsx'
+import ConfirmAddDialog from './ConfirmAddDialog.jsx'
+
+// jsdom belum punya showModal/close.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    if (!this.open) return
+    this.open = false
+    this.dispatchEvent(new Event('close'))
+  }
+})
+beforeEach(() => localStorage.clear())
+afterEach(cleanup)
+
+const minyak = { id: 7, name: 'Minyak Goreng 1 L', price: 18000, unit: 'botol', stock: 10, stock_status: 'available' }
+
+function showCard() {
+  render(
+    <ToastProvider>
+      <MemoryRouter>
+        <ProductCard product={minyak} />
+      </MemoryRouter>
+    </ToastProvider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah Minyak Goreng 1 L ke keranjang' }))
+  return screen.getByRole('dialog', { name: 'Tambah ke keranjang?', hidden: true })
+}
+
+test('tombol + membuka konfirmasi dan belum menambah ke keranjang', () => {
+  const dialog = showCard()
+  expect(dialog.open).toBe(true)
+  expect(getCart()).toEqual([])
+})
+
+test('konfirmasi menambah 1 barang, klik ganda tetap 1', () => {
+  const dialog = showCard()
+  const confirm = within(dialog).getByRole('button', { name: 'Tambah ke keranjang', hidden: true })
+  fireEvent.click(confirm)
+  fireEvent.click(confirm)
+  expect(getCart()).toMatchObject([{ id: 7, qty: 1 }])
+  expect(dialog.open).toBe(false)
+})
+
+test('Batal dan Esc menutup tanpa menambah', () => {
+  const dialog = showCard()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Batal', hidden: true }))
+  expect(dialog.open).toBe(false)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah Minyak Goreng 1 L ke keranjang' }))
+  expect(dialog.open).toBe(true)
+  dialog.close() // Esc: browser menutup dialog lewat close()
+  expect(getCart()).toEqual([])
+})
+
+test('dialog menampilkan jumlah dan total sesuai qty', () => {
+  render(<ConfirmAddDialog product={minyak} qty={3} open onConfirm={vi.fn()} onClose={vi.fn()} />)
+  expect(screen.getByText('3 × botol')).toBeTruthy()
+  expect(screen.getByText(formatRupiah(54000))).toBeTruthy()
+})

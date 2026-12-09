@@ -14,7 +14,7 @@ describe('format', () => {
     expect(formatRupiah(1250000)).toBe('Rp 1.250.000')
   })
   test('nomor WhatsApp', () => {
-    expect(formatPhone('6282118854212')).toBe('0821-1885-4212')
+    expect(formatPhone('6281234567890')).toBe('0812-3456-7890')
   })
   test('jam buka hari ini', () => {
     expect(hoursToday(hours, at('2026-11-23T10:00'))).toBe('07.00–18.00') // Senin

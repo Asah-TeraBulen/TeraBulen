@@ -138,7 +138,7 @@ Website mengirim email ke pemilik (bukti bayar masuk, pengajuan akun warung) dan
 
 | Masalah | Yang dilakukan |
 |---|---|
-| Lupa kata sandi | Hubungi toko lewat WhatsApp 0821-1885-4212. Fitur atur ulang kata sandi belum ada. |
+| Lupa kata sandi | Hubungi toko lewat WhatsApp 0812-3456-7890. Fitur atur ulang kata sandi belum ada. |
 | Pesanan **Kedaluwarsa** | Batas bayar 1 jam sudah lewat. Buat pesanan baru dari keranjang. |
 | Alamat lebih dari 5 km | Toko belum bisa mengantar. Pilih **Ambil di toko**. |
 | **Tanya toko** tidak membalas | Asisten sedang tidak tersedia. Cari barang langsung di **Katalog** atau hubungi toko lewat WhatsApp. |

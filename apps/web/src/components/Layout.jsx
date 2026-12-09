@@ -66,15 +66,15 @@ function Header({ user, onLogout }) {
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "A";
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white">
-      <div className="page flex flex-wrap items-center gap-x-3 gap-y-3 py-3 lg:flex-nowrap lg:gap-5">
-        <Link to="/" className="mr-auto shrink-0 lg:mr-0">
+    <header className="sticky top-3 z-20 mt-3 px-4">
+      <div className="page flex items-center gap-3 rounded-full border border-line bg-white py-2 shadow-soft lg:gap-5 lg:py-3">
+        <Link to="/" className="shrink-0">
           <img
             src="/logo.png"
             alt="Tera Bulen"
             width="640"
             height="244"
-            className="h-10 w-auto lg:h-11"
+            className="h-8 w-auto sm:h-10 lg:h-11"
           />
         </Link>
 
@@ -86,7 +86,6 @@ function Header({ user, onLogout }) {
             Beranda
           </TopLink>
           <TopLink to="/katalog">Katalog</TopLink>
-          <CategoryMenu />
         </nav>
 
         <SearchBox />
@@ -189,70 +188,6 @@ function Header({ user, onLogout }) {
   );
 }
 
-// C-01: dropdown Kategori di navbar desktop, isinya dari /categories.
-function CategoryMenu() {
-  const categories = useApi("/categories").data ?? [];
-  const [open, setOpen] = useState(false);
-  const ref = useRef();
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e) => {
-      if (
-        e.key === "Escape" ||
-        (e.type === "pointerdown" && !ref.current?.contains(e.target))
-      )
-        setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen(!open)}
-        className={`flex items-center gap-1 text-sm transition-colors hover:text-navy ${open ? "font-bold text-navy" : "font-medium text-meta"}`}
-      >
-        Kategori
-        <ChevronDown
-          size={15}
-          className={`transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
-      </button>
-      {open && (
-        <ul className="absolute top-full left-0 z-30 mt-3 w-64 rounded-card bg-white p-2 shadow-soft">
-          {categories.length === 0 && (
-            <li className="px-3 py-2 text-meta">Kategori belum bisa dimuat.</li>
-          )}
-          {categories.map((c) => (
-            <li key={c.id}>
-              <Link
-                to={`/katalog?kategori=${c.id}`}
-                onClick={() => setOpen(false)}
-                className="flex items-center justify-between gap-2 rounded-field px-3 py-2 text-navy hover:bg-rose-tint"
-              >
-                {c.name}
-                <span className="text-meta-d text-meta tabular-nums">
-                  {c.product_count}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 function TopLink(props) {
   return (
     <NavLink
@@ -291,7 +226,7 @@ function SearchBox() {
   return (
     <form
       role="search"
-      className="relative order-last w-full lg:order-none lg:mx-auto lg:max-w-md"
+      className="relative min-w-0 flex-1 lg:mx-auto lg:max-w-md"
       onSubmit={(e) => {
         e.preventDefault();
         clearTimeout(timer.current);
@@ -309,7 +244,7 @@ function SearchBox() {
         onChange={onChange}
         placeholder="Cari barang, misal: minyak goreng"
         aria-label="Cari barang"
-        className="h-10 w-full rounded-full border border-line bg-white pr-10 pl-10 text-sm placeholder:text-meta focus:outline-2 focus:outline-navy [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full text-ellipsis rounded-full border border-line bg-white pr-10 pl-10 text-sm placeholder:text-meta focus:outline-2 focus:outline-navy [&::-webkit-search-cancel-button]:hidden"
       />
       {text && (
         <button

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowLeft, MapPin } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useToast } from "../components/ui.jsx";
 import { useAuth } from "../lib/auth.jsx";
 import { formatPhone } from "../lib/format.js";
@@ -70,7 +70,7 @@ export default function Login() {
             <input
               type="text"
               autoComplete="username"
-              placeholder="08xx xxxx xxxx atau nama@contoh.com"
+              placeholder="Nomor atau email"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               required
@@ -134,7 +134,6 @@ export default function Login() {
       </div>
 
       <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-meta">
-        <MapPin size={14} className="shrink-0" aria-hidden />
         Ruko Raoseun House Kav. VII, Jl. Manisi, Kel. Cipadung, Kota Bandung
       </p>
     </div>

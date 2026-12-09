@@ -63,3 +63,10 @@ test('menu avatar desktop punya Akun saya', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Menu akun' }))
   expect(screen.getByRole('link', { name: 'Akun saya' }).getAttribute('href')).toBe('/akun')
 })
+
+test('navbar tidak punya menu Kategori', () => {
+  show(null)
+  const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
+  expect(within(nav).queryByRole('button', { name: /Kategori/ })).toBeNull()
+  expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Beranda', 'Katalog'])
+})

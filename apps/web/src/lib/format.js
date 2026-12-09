@@ -2,7 +2,7 @@ const rupiah = new Intl.NumberFormat('id-ID')
 
 export const formatRupiah = (n) => `Rp ${rupiah.format(n)}`
 
-// "62821188542120" → "0821-1885-4212"
+// "6281234567890" → "0812-3456-7890"
 export function formatPhone(wa) {
   const local = '0' + String(wa).replace(/^\+?62/, '')
   return local.replace(/^(\d{4})(\d{4})(\d+)$/, '$1-$2-$3')
