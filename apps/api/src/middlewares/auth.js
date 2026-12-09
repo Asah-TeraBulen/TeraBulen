@@ -35,3 +35,9 @@ export function requireOwner(req, res, next) {
   if (req.user.role !== 'owner') throw new AppError(403, 'FORBIDDEN', 'Halaman ini hanya untuk pemilik toko.')
   next()
 }
+
+// Dipasang setelah requireAuth. Pemilik hanya melihat toko; stok diubah dari dasbor.
+export function rejectOwner(req, res, next) {
+  if (req.user.role === 'owner') throw new AppError(403, 'FORBIDDEN', 'Akun pemilik tidak bisa membuat pesanan.')
+  next()
+}

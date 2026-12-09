@@ -19,6 +19,16 @@ beforeEach(() =>
 )
 
 describe('POST /orders', () => {
+  test('pemilik ditolak 403 FORBIDDEN dan tidak ada pesanan dibuat', async () => {
+    const owner = await makeUser({ role: 'owner' })
+    const p = await makeProduct({ stock: 10 })
+    const r = await create(owner, pickup([{ product_id: p.id, qty: 1 }]))
+    expect(r.status).toBe(403)
+    expect(r.body.error.code).toBe('FORBIDDEN')
+    const { rows } = await query('select count(*)::int as n from orders')
+    expect(rows[0].n).toBe(0)
+  })
+
   test('antar: harga dari database, ongkir 10.000 di bawah 50.000, kode TB-xxxx, batas bayar 1 jam, stok belum dipotong', async () => {
     const user = await makeUser()
     const a = await makeProduct({ retail_price: 5000, stock: 10, name: 'Gula' })

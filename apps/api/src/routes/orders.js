@@ -3,7 +3,7 @@ import { z } from 'zod'
 import * as orders from '../controllers/orders.js'
 import { imageUpload } from '../lib/storage.js'
 import { idParams, validate } from '../lib/validate.js'
-import { requireAuth } from '../middlewares/auth.js'
+import { rejectOwner, requireAuth } from '../middlewares/auth.js'
 import { PHONE_PATTERN } from '../services/users.js'
 import { cartItems } from './cart.js'
 
@@ -35,7 +35,7 @@ const listQuery = z.object({
 
 export const orderRoutes = express.Router()
 orderRoutes.use('/orders', requireAuth)
-orderRoutes.post('/orders', validate(orderBody), orders.createOrder)
+orderRoutes.post('/orders', rejectOwner, validate(orderBody), orders.createOrder)
 orderRoutes.get('/orders', validate(listQuery, 'query'), orders.listMyOrders)
 orderRoutes.get('/orders/last', orders.lastOrder)
 orderRoutes.get('/orders/:id', idParams, orders.getMyOrder)
