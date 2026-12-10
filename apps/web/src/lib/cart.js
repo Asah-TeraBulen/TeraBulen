@@ -25,6 +25,9 @@ export function saveCart(items) {
   window.dispatchEvent(new Event("cart-updated"));
 }
 
+// Stok dari server; item lama tanpa stok tidak dibatasi di klien (server tetap memotong ke stok).
+const capQty = (qty, stock) => (Number.isInteger(stock) ? Math.min(qty, stock) : qty);
+
 export function addToCart(product, qty = 1) {
   const cart = getCart();
   const id = Number(product.id);
@@ -32,11 +35,12 @@ export function addToCart(product, qty = 1) {
   const index = cart.findIndex((item) => Number(item.id) === id);
 
   if (index > -1) {
-    cart[index].qty += qty;
+    cart[index].stock = product.stock ?? cart[index].stock;
+    cart[index].qty = capQty(cart[index].qty + qty, cart[index].stock);
     cart[index].price = product.price ?? cart[index].price;
     if (product.image_url !== undefined) cart[index].image_url = product.image_url;
   } else {
-    cart.push({ ...product, id, qty });
+    cart.push({ ...product, id, qty: capQty(qty, product.stock) });
   }
 
   saveCart(cart);
@@ -45,7 +49,7 @@ export function addToCart(product, qty = 1) {
 
 export function updateCartQty(id, delta) {
   const cart = getCart()
-    .map((item) => (item.id === id ? { ...item, qty: item.qty + delta } : item))
+    .map((item) => (item.id === id ? { ...item, qty: capQty(item.qty + delta, item.stock) } : item))
     .filter((item) => item.qty > 0);
 
   saveCart(cart);

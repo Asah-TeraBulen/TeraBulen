@@ -38,6 +38,7 @@ export default function Cart() {
           unit: line.product.unit_label || line.product.unit,
           price: line.product.price,
           image_url: line.product.image_url,
+          stock: line.product.stock,
           qty: line.qty,
         }));
         saveCart(synced);
@@ -143,8 +144,9 @@ export default function Cart() {
                       <button
                         type="button"
                         onClick={() => handleQty(item.id, 1)}
+                        disabled={item.qty >= item.stock}
                         aria-label="Tambah jumlah"
-                        className="flex size-6 items-center justify-center rounded-full bg-[#C82D65] text-white hover:brightness-95"
+                        className="flex size-6 items-center justify-center rounded-full bg-[#C82D65] text-white hover:brightness-95 disabled:opacity-40"
                       >
                         <Plus size={14} />
                       </button>

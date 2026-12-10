@@ -50,6 +50,7 @@ export default function ChatbotWidget() {
         unit: product.unit_label || product.unit,
         price: product.price,
         image_url: product.image_url,
+        stock: product.stock,
       },
       qty,
     );
