@@ -1,3 +1,4 @@
+
 import os
 import re
 import math
@@ -5,6 +6,7 @@ from pathlib import Path
 from collections import Counter
 
 import pandas as pd
+import psycopg2
 from dotenv import load_dotenv
 from groq import Groq
 
@@ -13,25 +15,21 @@ from groq import Groq
 # ==================================================
 
 BASE_DIR = Path(__file__).resolve().parent
-ROOT_DIR = BASE_DIR.parent.parent
 
 load_dotenv(BASE_DIR / ".env")
-
-DATA_PATH = (
-    ROOT_DIR
-    / "data"
-    / "synthetic"
-    / "katalog_produk_terabulen.csv"
-)
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
+DATABASE_URL = os.getenv("DATABASE_URL")
+
 if not GROQ_API_KEY:
     raise ValueError("GROQ_API_KEY tidak ditemukan di file .env")
 
-client = Groq(api_key=GROQ_API_KEY)
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL tidak ditemukan di file .env")
 
+client = Groq(api_key=GROQ_API_KEY)
 
 # ==================================================
 # 2. SYSTEM PROMPT
@@ -112,18 +110,46 @@ Berikan jawaban yang ramah, akurat, dan sesuai informasi resmi
 Grosir Tera Bulen.
 """
 
-
 # ==================================================
-# 3. PERSIAPAN KATALOG PRODUK
+# 3. PERSIAPAN KATALOG PRODUK DARI SUPABASE
 # ==================================================
 
 def load_catalog():
-    if not DATA_PATH.exists():
-        raise FileNotFoundError(
-            f"File katalog tidak ditemukan: {DATA_PATH}"
+    query = """
+        SELECT
+            p.code AS kode_item,
+            p.name AS nama_item,
+            c.name AS kategori,
+            p.unit AS satuan,
+            p.retail_price AS harga_eceran,
+            p.wholesale_price AS harga_warung,
+            p.stock AS stok_tersedia
+        FROM products p
+        LEFT JOIN categories c
+            ON p.category_id = c.id
+        WHERE p.is_active = TRUE
+        ORDER BY p.name ASC;
+    """
+
+    connection = None
+
+    try:
+        connection = psycopg2.connect(
+            DATABASE_URL,
+            sslmode="require",
+            connect_timeout=10
         )
 
-    df = pd.read_csv(DATA_PATH)
+        df = pd.read_sql_query(query, connection)
+
+    except Exception as error:
+        raise RuntimeError(
+            f"Gagal mengambil katalog dari database: {error}"
+        ) from error
+
+    finally:
+        if connection is not None:
+            connection.close()
 
     kolom_wajib = [
         "kode_item",
@@ -138,7 +164,7 @@ def load_catalog():
     for kolom in kolom_wajib:
         if kolom not in df.columns:
             raise ValueError(
-                f"Kolom '{kolom}' tidak ditemukan dalam katalog."
+                f"Kolom '{kolom}' tidak ditemukan dalam database."
             )
 
     df = df[kolom_wajib].copy()
@@ -149,7 +175,7 @@ def load_catalog():
         "kategori",
         "satuan"
     ]:
-        df[kolom] = df[kolom].astype(str).str.strip()
+        df[kolom] = df[kolom].fillna("").astype(str).str.strip()
 
     for kolom in [
         "harga_eceran",
@@ -162,10 +188,11 @@ def load_catalog():
 
     return df
 
+
 df_rag = load_catalog()
 
-print("Jumlah produk:", len(df_rag))
-print("Sumber katalog:", DATA_PATH)
+print("Jumlah produk aktif:", len(df_rag))
+print("Sumber katalog: Supabase PostgreSQL")
 print(df_rag[["kode_item", "nama_item"]])
 
 # ==================================================
@@ -249,6 +276,16 @@ DESKRIPSI_PRODUK = {
     "EKONOMI 2000": "Produk pembersih untuk kebutuhan rumah tangga."
 }
 
+# PEMERIKSAAN DESKRIPSI PRODUK DARI DATABASE
+
+produk_belum_ada = [
+    nama
+    for nama in df_rag["nama_item"]
+    if nama not in DESKRIPSI_PRODUK
+]
+
+print("Jumlah produk aktif:", len(df_rag))
+print("Produk tanpa deskripsi:", produk_belum_ada)
 
 # 4.5 Memasukkan deskripsi produk ke DataFrame
 df_rag["deskripsi_produk"] = (

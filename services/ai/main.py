@@ -3,7 +3,7 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from rag import rag_chat
+from services.ai.rag import rag_chat
 
 app = FastAPI(
     title="Chatbot Grosir Tera Bulen",
@@ -47,8 +47,9 @@ def health_check():
     return {"status": "healthy"}
 
 
+
 # Endpoint chatbot
-@app.post("/chat")
+@app.post("/api/v1/chat")
 def chat(request: ChatRequest):
     if not request.message.strip():
         return {
@@ -56,20 +57,27 @@ def chat(request: ChatRequest):
             "message": "Pertanyaan tidak boleh kosong."
         }
 
-    # Mengubah riwayat menjadi list dictionary
     history = [
         item.model_dump()
         for item in request.chat_history
     ]
 
-    # Mengirim pertanyaan dan riwayat ke RAG
-    jawaban = rag_chat(
-        request.message,
-        chat_history=history
-    )
+    try:
+        jawaban = rag_chat(
+            request.message,
+            chat_history=history
+        )
 
-    return {
-        "status": "success",
-        "message": request.message,
-        "reply": jawaban
-    }
+        return {
+            "status": "success",
+            "message": request.message,
+            "reply": jawaban
+        }
+
+    except Exception as error:
+        print(f"Error chatbot: {error}")
+
+        return {
+            "status": "error",
+            "message": "Maaf, chatbot sedang mengalami gangguan. Silakan coba kembali."
+        }
