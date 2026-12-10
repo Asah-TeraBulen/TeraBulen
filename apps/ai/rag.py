@@ -1,16 +1,12 @@
 import os
 import re
-import json
-import logging
+import math
 from pathlib import Path
+from collections import Counter
 
 import pandas as pd
-import chromadb
-
 from dotenv import load_dotenv
 from groq import Groq
-from sentence_transformers import SentenceTransformer
-
 
 # ==================================================
 # 1. KONFIGURASI
@@ -28,18 +24,8 @@ DATA_PATH = (
     / "katalog_produk_terabulen.csv"
 )
 
-CHROMA_PATH = BASE_DIR / "chroma_db"
-
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-
-EMBEDDING_MODEL_NAME = (
-    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-)
-
-logging.getLogger(
-    "chromadb.telemetry.product.posthog"
-).setLevel(logging.CRITICAL)
 
 if not GROQ_API_KEY:
     raise ValueError("GROQ_API_KEY tidak ditemukan di file .env")
@@ -292,66 +278,84 @@ df_rag["dokumen_semantik"] = (
     ". Satuan: " + df_rag["satuan"]
 )
 
+
 # ==================================================
-# 5. EMBEDDING DAN CHROMADB
+# 5. TF-IDF SEARCH (TANPA EMBEDDING DAN CHROMADB)
 # ==================================================
 
-embedding_model = SentenceTransformer(
-    EMBEDDING_MODEL_NAME
-)
+def hitung_skor_tfidf(query, dokumen):
+    """
+    Menghitung kemiripan teks menggunakan TF-IDF
+    dan cosine similarity tanpa library tambahan.
+    """
 
-chroma_client = chromadb.PersistentClient(
-    path=str(CHROMA_PATH)
-)
-
-collection = chroma_client.get_or_create_collection(
-    name="katalog_produk_terabulen",
-    metadata={"hnsw:space": "cosine"}
-)
-
-
-def simpan_katalog_ke_chroma():
-    documents = (
-        df_rag["dokumen_semantik"].astype(str).tolist()
-    )
-
-    embeddings = embedding_model.encode(
-        documents,
-        convert_to_numpy=True,
-        show_progress_bar=False
-    ).tolist()
-
-    ids = df_rag["kode_item"].astype(str).tolist()
-
-    metadatas = []
-
-    for _, row in df_rag.iterrows():
-        metadatas.append({
-            "kode_item": str(row["kode_item"]),
-            "nama_item": str(row["nama_item"]),
-            "kategori": str(row["kategori"]),
-            "satuan": str(row["satuan"]),
-            "harga_eceran": float(row["harga_eceran"]),
-            "harga_warung": float(row["harga_warung"]),
-            "stok_tersedia": float(row["stok_tersedia"])
-        })
-
-    if collection.count() > 0:
-        collection.delete(
-            ids=collection.get()["ids"]
+    def tokenisasi(teks):
+        return re.findall(
+            r"[a-z0-9]+",
+            normalisasi_teks(teks)
         )
 
-    # Masukkan kembali seluruh data katalog terbaru
-    collection.add(
-        ids=ids,
-        documents=documents,
-        embeddings=embeddings,
-        metadatas=metadatas
-    )
+    jumlah_dokumen = len(dokumen)
 
-simpan_katalog_ke_chroma()
+    if jumlah_dokumen == 0:
+        return []
 
+    token_dokumen = [
+        tokenisasi(teks) for teks in dokumen
+    ]
 
+    document_frequency = Counter()
+
+    for tokens in token_dokumen:
+        document_frequency.update(set(tokens))
+
+    def buat_vektor(tokens):
+        frekuensi = Counter(tokens)
+        vektor = {}
+
+        for kata, jumlah in frekuensi.items():
+            idf = math.log(
+                (jumlah_dokumen + 1)
+                / (document_frequency.get(kata, 0) + 1)
+            ) + 1
+
+            vektor[kata] = jumlah * idf
+
+        return vektor
+
+    vektor_query = buat_vektor(tokenisasi(query))
+
+    if not vektor_query:
+        return [0.0] * jumlah_dokumen
+
+    skor_semua = []
+
+    for tokens in token_dokumen:
+        vektor_dokumen = buat_vektor(tokens)
+
+        dot_product = sum(
+            nilai * vektor_dokumen.get(kata, 0)
+            for kata, nilai in vektor_query.items()
+        )
+
+        norma_query = math.sqrt(
+            sum(nilai ** 2 for nilai in vektor_query.values())
+        )
+
+        norma_dokumen = math.sqrt(
+            sum(nilai ** 2 for nilai in vektor_dokumen.values())
+        )
+
+        if norma_query == 0 or norma_dokumen == 0:
+            skor = 0.0
+        else:
+            skor = dot_product / (
+                norma_query * norma_dokumen
+            )
+
+        skor_semua.append(skor)
+
+    return skor_semua
 
 # ==================================================
 # 6. HYBRID SEARCH
@@ -383,7 +387,7 @@ PEMETAAN_SUBKATEGORI = {
 def hybrid_search(query, n_results=5, semantic_threshold=0.60):
     query_normal = normalisasi_teks(query)
 
-    if not query_normal or collection.count() == 0:
+    if not query_normal or df_rag.empty:
         return pd.DataFrame()
 
     kata_alternatif = [
@@ -480,36 +484,33 @@ def hybrid_search(query, n_results=5, semantic_threshold=0.60):
             query = " ".join(subkategori_ditemukan)
             query_normal = normalisasi_teks(query)
 
-    # Pencarian semantik menggunakan embedding
-    query_embedding = embedding_model.encode(
-        [query],
-        convert_to_numpy=True
-    ).tolist()
 
-    hasil_semantik = collection.query(
-        query_embeddings=query_embedding,
-        n_results=collection.count(),
-        include=["distances"]
+    # Pencarian kemiripan teks menggunakan TF-IDF
+    daftar_dokumen = (
+        df_rag["dokumen_semantik"].astype(str).tolist()
     )
 
-    daftar_id = hasil_semantik["ids"][0]
-    daftar_jarak = hasil_semantik["distances"][0]
+    daftar_skor = hitung_skor_tfidf(
+        query,
+        daftar_dokumen
+    )
 
     skor_semantik = {
-        kode: 1 - jarak
-        for kode, jarak in zip(daftar_id, daftar_jarak)
+        kode: skor
+        for kode, skor in zip(
+            df_rag["kode_item"].tolist(),
+            daftar_skor
+        )
     }
 
-    hasil = df_rag[
-        df_rag["kode_item"].isin(skor_semantik)
-    ].copy()
-
-    if hasil.empty:
-        return pd.DataFrame()
+    hasil = df_rag.copy()
 
     hasil["skor_semantik"] = hasil["kode_item"].map(
         skor_semantik
     )
+
+    if hasil.empty:
+        return pd.DataFrame()
 
     # Menghitung kecocokan kata kunci
     kata_umum = {
