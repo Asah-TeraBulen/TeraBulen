@@ -332,12 +332,12 @@ export default function OwnerProductsTab({ onChanged }) {
                     <span>{imageFile ? imageFile.name : "Ganti foto"}</span>
                     <input
                       type="file"
-                      accept="image/png, image/jpeg"
+                      accept="image/png, image/jpeg, image/webp"
                       onChange={(e) => setImageFile(e.target.files?.[0] || null)}
                       className="sr-only"
                     />
                   </label>
-                  <p className="mt-1 text-[11px] text-meta">JPG atau PNG, maks. 2 MB</p>
+                  <p className="mt-1 text-[11px] text-meta">JPG, PNG, atau WebP, maks. 2 MB</p>
                 </div>
               </div>
 

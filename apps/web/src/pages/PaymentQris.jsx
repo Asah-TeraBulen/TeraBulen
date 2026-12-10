@@ -178,11 +178,11 @@ export default function PaymentQris() {
                     {proofFile ? proofFile.name : "Pilih foto bukti bayar"}
                   </span>
                   <span className="mt-1 text-[11px] text-meta">
-                    JPG atau PNG, maks. 4 MB
+                    JPG, PNG, atau WebP, maks. 4 MB
                   </span>
                   <input
                     type="file"
-                    accept="image/png, image/jpeg"
+                    accept="image/png, image/jpeg, image/webp"
                     onChange={(e) => {
                       const file = e.target.files?.[0] || null;
                       // Dicek di sini: Vercel menolak body > 4,5 MB sebelum sampai ke API, tanpa pesan yang jelas.

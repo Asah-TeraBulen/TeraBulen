@@ -106,7 +106,7 @@ Detail pesanan memuat nomor HP pembeli, alamat, dan jarak dari toko.
 
 1. Buka **Produk**. Cari dengan nama atau kode produk, atau nyalakan **Stok menipis saja**.
 2. Tekan **Tambah produk** untuk barang baru, atau pilih produk lalu **Ubah produk**.
-3. Isi atau ubah nama, kode, kategori, satuan, harga eceran, harga warung, stok, dan batas stok menipis. Foto: **Ganti foto** (JPG atau PNG, maks. 2 MB).
+3. Isi atau ubah nama, kode, kategori, satuan, harga eceran, harga warung, stok, dan batas stok menipis. Foto: **Ganti foto** (JPG, PNG, atau WebP, maks. 2 MB).
 4. Tekan **Simpan perubahan**.
 
 ### 6. Menyetujui akun warung

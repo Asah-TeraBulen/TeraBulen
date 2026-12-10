@@ -118,5 +118,10 @@ export async function uploadProductImage(req, res) {
     await deleteObject(env.STORAGE_BUCKET_PRODUCTS, path).catch(() => {})
     throw err
   }
+  // Foto lama dihapus dari bucket agar tidak menumpuk; gagal hapus tidak menggagalkan unggahan.
+  const bucketPrefix = publicUrl(env.STORAGE_BUCKET_PRODUCTS, '')
+  if (existing.image_url?.startsWith(bucketPrefix)) {
+    await deleteObject(env.STORAGE_BUCKET_PRODUCTS, existing.image_url.slice(bucketPrefix.length)).catch(() => {})
+  }
   res.json(await findAdminProduct(id))
 }

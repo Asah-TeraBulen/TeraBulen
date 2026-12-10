@@ -42,11 +42,13 @@ export async function signedUrl(bucket, objectPath, expiresIn = 3600) {
 const SIGNATURES = [
   { type: 'image/jpeg', ext: 'jpg', magic: [0xff, 0xd8, 0xff] },
   { type: 'image/png', ext: 'png', magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  // "RIFF" <ukuran 4 byte> "WEBP"; null = byte bebas.
+  { type: 'image/webp', ext: 'webp', magic: [0x52, 0x49, 0x46, 0x46, null, null, null, null, 0x57, 0x45, 0x42, 0x50] },
 ]
 
 // Jenis file dibaca dari isi file, bukan dari nama atau Content-Type kiriman klien.
 export function imageType(buffer) {
-  return SIGNATURES.find((s) => s.magic.every((b, i) => buffer[i] === b)) ?? null
+  return SIGNATURES.find((s) => s.magic.every((b, i) => b === null || buffer[i] === b)) ?? null
 }
 
 // multipart/form-data dibaca dengan Response.formData() bawaan Node, tanpa library tambahan.
@@ -77,7 +79,7 @@ export function imageUpload(field, maxBytes) {
     if (file.size > maxBytes) throw tooLarge()
     const bytes = Buffer.from(await file.arrayBuffer())
     const type = imageType(bytes)
-    if (!type) throw new AppError(415, 'UNSUPPORTED_FILE', 'Foto harus berformat JPG atau PNG.', field)
+    if (!type) throw new AppError(415, 'UNSUPPORTED_FILE', 'Foto harus berformat JPG, PNG, atau WebP.', field)
     req.file = { bytes, type: type.type, ext: type.ext }
     next()
   }

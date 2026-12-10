@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
+import { deleteObject } from '../src/lib/storage.js'
 import { makeCategory, makeProduct, makeUser, tokenFor } from './helpers.js'
 
 vi.mock('../src/lib/storage.js', async (importOriginal) => ({
@@ -13,6 +14,7 @@ vi.mock('../src/lib/storage.js', async (importOriginal) => ({
 const api = () => request(createApp())
 const as = (user) => ({ Authorization: `Bearer ${tokenFor(user)}` })
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+const WEBP = Buffer.from([...Buffer.from('RIFF'), 4, 0, 0, 0, ...Buffer.from('WEBPVP8 ')])
 
 let owner, category
 beforeEach(async () => {
@@ -72,5 +74,20 @@ describe('CRUD /admin/products', () => {
       .send({ code: 'NEW1', name: 'X', category_id: category.id, unit: 'PCS', retail_price: 2000, wholesale_price: 2500, stock: 1 })
     expect(badPrice.status).toBe(422)
     expect(badPrice.body.error.field).toBe('wholesale_price')
+  })
+
+  test('ganti foto: WebP diterima, foto lama di bucket dihapus, path lokal lama tidak', async () => {
+    const old = 'https://storage.test/public/products/products/9/lama.png'
+    const p = await makeProduct({ category_id: category.id, image_url: old })
+    deleteObject.mockClear()
+    const res = await api().post(`/api/v1/admin/products/${p.id}/image`).set(as(owner)).attach('image', WEBP, 'foto.webp')
+    expect(res.status).toBe(200)
+    expect(res.body.image_url).toMatch(/\.webp$/)
+    expect(deleteObject).toHaveBeenCalledWith('products', 'products/9/lama.png')
+
+    const local = await makeProduct({ category_id: category.id, image_url: '/products/X.webp' })
+    deleteObject.mockClear()
+    expect((await api().post(`/api/v1/admin/products/${local.id}/image`).set(as(owner)).attach('image', PNG, 'a.png')).status).toBe(200)
+    expect(deleteObject).not.toHaveBeenCalled()
   })
 })
