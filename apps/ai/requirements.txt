@@ -1,8 +1,5 @@
 fastapi
-uvicorn[standard]
+uvicorn
 groq
-chromadb
-sentence-transformers
 pandas
 python-dotenv
-pydantic
