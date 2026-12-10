@@ -8,11 +8,20 @@ try:
 except ImportError:
     from rag import rag_chat
 
+#Router chatbot terstruktur (intent, pencarian produk, parser pesanan)
+try:
+    from .bot_terstruktur.api import router as bot_router
+except ImportError:
+    from bot_terstruktur.api import router as bot_router
+
 app = FastAPI(
     title="Chatbot Grosir Tera Bulen",
     description="API layanan chatbot pelanggan Grosir Tera Bulen",
     version="1.0.0"
 )
+
+#Pasang endpoint /api/v1/chat/terstruktur
+app.include_router(bot_router)
 
 
 # Struktur satu pesan dalam riwayat percakapan
