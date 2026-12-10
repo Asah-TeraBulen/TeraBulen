@@ -73,7 +73,7 @@ export async function listMyOrders(req, res) {
   const { group, page, limit } = req.query
   await expireOverdue()
   // group=done: selesai atau kedaluwarsa; group lain: pesanan yang masih berjalan.
-  const where = `o.user_id = $1 and (o.status in ('completed', 'expired')) = ($2 = 'done')`
+  const where = `o.user_id = $1 and (o.status in ('completed', 'expired', 'cancelled')) = ($2 = 'done')`
   // total dari query terpisah: count(*) over () bernilai 0 di halaman setelah halaman terakhir.
   const [items, count] = await Promise.all([
     query(
@@ -152,5 +152,21 @@ export async function uploadPaymentProof(req, res) {
     throw err
   }
   await notifyOwnerProof(id)
+  res.json(await getOrder(id, req.user.id))
+}
+
+// Hanya sebelum bukti bayar dikirim/diterima: stok belum dipotong, jadi cukup ubah status.
+export async function cancelMyOrder(req, res) {
+  const { id } = req.params
+  await tx(async (db) => {
+    await expireOverdue(db)
+    const { rows } = await db.query('select status from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
+    if (!rows[0]) throw new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
+    if (!PROOF_ACCEPTED.includes(rows[0].status)) throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak bisa dibatalkan lagi.')
+    await db.query(`update orders set status = 'cancelled' where id = $1`, [id])
+    await db.query(`insert into order_events (order_id, status) values ($1, 'cancelled')`, [id])
+    // Pemilik tidak perlu menindaklanjuti pesanan yang dibatalkan.
+    await db.query('update notifications set read_at = now() where order_id = $1 and read_at is null', [id])
+  })
   res.json(await getOrder(id, req.user.id))
 }

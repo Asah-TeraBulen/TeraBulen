@@ -15,6 +15,7 @@ const STATUS_LABELS = {
   ready_for_pickup: "Siap diambil",
   completed: "Selesai",
   expired: "Kedaluwarsa",
+  cancelled: "Dibatalkan",
 };
 
 function formatTime(iso) {
@@ -82,6 +83,7 @@ export default function OwnerOrdersTab({
     { id: "processing", label: "Diproses" },
     { id: "completed", label: "Selesai" },
     { id: "rejected", label: "Ditolak" },
+    { id: "cancelled", label: "Dibatalkan" },
   ];
 
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
@@ -93,7 +95,7 @@ export default function OwnerOrdersTab({
         ? "bg-warn"
         : status === "completed"
           ? "bg-ok"
-          : status === "payment_rejected" || status === "expired"
+          : status === "payment_rejected" || status === "expired" || status === "cancelled"
             ? "bg-bad"
             : "bg-navy";
 

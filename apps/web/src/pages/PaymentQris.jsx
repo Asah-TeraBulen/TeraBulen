@@ -17,8 +17,11 @@ export default function PaymentQris() {
   const { user } = useAuth();
   const { store } = useOutletContext() ?? {};
   const [proofFile, setProofFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const { data: order, loading, error: loadError, reload } = useApi(`/orders/${id}`);
 
@@ -80,6 +83,22 @@ export default function PaymentQris() {
     }
   }
 
+  async function handleCancel() {
+    setError(null);
+    setCancelling(true);
+    try {
+      await api(`/orders/${order.id}/cancel`, { method: "POST" });
+      toast?.("Pesanan dibatalkan.");
+      navigate(`/pesanan/${order.id}`);
+    } catch (err) {
+      setError(err.message);
+      setConfirmCancel(false);
+      reload?.();
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <div className="min-h-dvh bg-gradient-to-b from-[#FBE4E8]/40 via-white to-white py-6 lg:py-10">
       <div className="page">
@@ -108,9 +127,9 @@ export default function PaymentQris() {
                 Salin nominal
               </button>
 
-              {order.status === "expired" ? (
+              {order.status === "expired" || order.status === "cancelled" ? (
                 <div className="mt-5 rounded-xl bg-bad-tint px-4 py-3 text-left text-xs font-medium text-bad">
-                  Batas bayar sudah lewat. Silakan buat pesanan baru.
+                  {order.status === "cancelled" ? "Pesanan ini sudah dibatalkan." : "Batas bayar sudah lewat."} Silakan buat pesanan baru.
                 </div>
               ) : order.rejection ? (
                 <div className="mt-5 rounded-xl bg-bad-tint px-4 py-3 text-left text-xs font-medium text-bad">
@@ -173,12 +192,20 @@ export default function PaymentQris() {
             ) : (
               <>
                 <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-rose-200 bg-[#FBE4E8]/40 px-4 py-10 text-center transition hover:bg-[#FBE4E8]/60">
-                  <Upload size={24} className="mb-2 text-navy" />
+                  {previewUrl ? (
+                    <img
+                      src={previewUrl}
+                      alt="Pratinjau bukti bayar"
+                      className="mb-3 max-h-72 w-auto rounded-[20px] object-contain"
+                    />
+                  ) : (
+                    <Upload size={24} className="mb-2 text-navy" />
+                  )}
                   <span className="text-xs font-bold text-navy">
                     {proofFile ? proofFile.name : "Pilih foto bukti bayar"}
                   </span>
                   <span className="mt-1 text-[11px] text-meta">
-                    JPG, PNG, atau WebP, maks. 4 MB
+                    {proofFile ? "Ketuk untuk ganti foto" : "JPG, PNG, atau WebP, maks. 4 MB"}
                   </span>
                   <input
                     type="file"
@@ -189,6 +216,8 @@ export default function PaymentQris() {
                       const tooBig = file && file.size > MAX_PROOF_BYTES;
                       setError(tooBig ? "Ukuran foto lebih dari 4 MB." : null);
                       setProofFile(tooBig ? null : file);
+                      if (previewUrl) URL.revokeObjectURL(previewUrl);
+                      setPreviewUrl(file && !tooBig ? URL.createObjectURL(file) : null);
                     }}
                     className="sr-only"
                   />
@@ -211,6 +240,41 @@ export default function PaymentQris() {
                 >
                   {submitting ? "Mengirim…" : "Kirim bukti bayar"}
                 </button>
+
+                {confirmCancel ? (
+                  <div className="mt-4 rounded-2xl border border-line p-4">
+                    <p className="text-xs font-medium text-navy">
+                      Batalkan pesanan {order.code}? Pesanan yang dibatalkan tidak bisa dibayar lagi.
+                    </p>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancel(false)}
+                        disabled={cancelling}
+                        className="btn-secondary h-10 justify-center rounded-full text-xs font-semibold"
+                      >
+                        Tidak
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCancel}
+                        disabled={cancelling}
+                        className="btn-danger h-10 justify-center rounded-full text-xs font-semibold disabled:opacity-50"
+                      >
+                        {cancelling ? "Membatalkan…" : "Ya, batalkan"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmCancel(true)}
+                    disabled={submitting}
+                    className="mt-3 h-10 w-full rounded-full text-xs font-semibold text-bad hover:bg-bad-tint disabled:opacity-50"
+                  >
+                    Batalkan pesanan
+                  </button>
+                )}
               </>
             )}
           </form>

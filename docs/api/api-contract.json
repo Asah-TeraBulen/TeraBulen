@@ -1362,7 +1362,7 @@
               ],
               "default": "active"
             },
-            "description": "active: semua kecuali completed/expired; done: completed + expired"
+            "description": "active: semua kecuali completed/expired/cancelled; done: completed + expired + cancelled"
           },
           {
             "name": "page",
@@ -1615,6 +1615,73 @@
                 "required": [
                   "image"
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Pesanan"
+        ],
+        "summary": "Batalkan pesanan sebelum bayar",
+        "operationId": "cancelOrder",
+        "description": "Pembeli membatalkan pesanannya sendiri selama status awaiting_payment atau payment_rejected. Stok belum dipotong, jadi tidak ada yang dikembalikan. Notifikasi pemilik untuk pesanan ini ditandai dibaca.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status menjadi cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Pesanan sudah tidak bisa dibatalkan (bukti terkirim, diproses, kedaluwarsa, dll.). Kode: INVALID_STATUS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tidak ditemukan. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada atau kedaluwarsa. Kode: UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }
@@ -2088,6 +2155,9 @@
                             },
                             "rejected": {
                               "type": "integer"
+                            },
+                            "cancelled": {
+                              "type": "integer"
                             }
                           }
                         }
@@ -2139,11 +2209,12 @@
                 "awaiting_verification",
                 "processing",
                 "completed",
-                "rejected"
+                "rejected",
+                "cancelled"
               ],
               "default": "all"
             },
-            "description": "processing mencakup processing, out_for_delivery, ready_for_pickup; rejected = payment_rejected"
+            "description": "processing mencakup processing, out_for_delivery, ready_for_pickup; rejected = payment_rejected; cancelled = dibatalkan pembeli"
           },
           {
             "name": "q",
@@ -3919,7 +3990,10 @@
             "type": "string"
           },
           "hero_image_url": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "URL publik gambar hero beranda di Supabase Storage. null bila belum ada; web menampilkan hero tanpa gambar."
           },
           "delivery_radius_km": {
@@ -4140,9 +4214,10 @@
           "out_for_delivery",
           "ready_for_pickup",
           "completed",
-          "expired"
+          "expired",
+          "cancelled"
         ],
-        "description": "awaiting_payment → (unggah bukti) awaiting_verification → payment_rejected | processing. payment_rejected → (unggah ulang) awaiting_verification. processing → out_for_delivery (antar) | ready_for_pickup (ambil) → completed. awaiting_payment → expired otomatis setelah pay_before (1 jam). Stok dipotong hanya saat transisi ke processing (pemilik menerima pembayaran)."
+        "description": "awaiting_payment → (unggah bukti) awaiting_verification → payment_rejected | processing. payment_rejected → (unggah ulang) awaiting_verification. processing → out_for_delivery (antar) | ready_for_pickup (ambil) → completed. awaiting_payment → expired otomatis setelah pay_before (1 jam). Stok dipotong hanya saat transisi ke processing (pemilik menerima pembayaran). awaiting_payment | payment_rejected → cancelled bila pembeli membatalkan (POST /orders/{id}/cancel)."
       },
       "Fulfillment": {
         "type": "string",

@@ -39,4 +39,5 @@ orderRoutes.post('/orders', rejectOwner, validate(orderBody), orders.createOrder
 orderRoutes.get('/orders', validate(listQuery, 'query'), orders.listMyOrders)
 orderRoutes.get('/orders/last', orders.lastOrder)
 orderRoutes.get('/orders/:id', idParams, orders.getMyOrder)
+orderRoutes.post('/orders/:id/cancel', idParams, orders.cancelMyOrder)
 orderRoutes.post('/orders/:id/payment-proof', idParams, imageUpload('image', 4 * 1024 * 1024), orders.uploadPaymentProof)

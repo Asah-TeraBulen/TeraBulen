@@ -19,6 +19,7 @@ const STATUS_FILTERS = {
   processing: `o.status in ('processing', 'out_for_delivery', 'ready_for_pickup')`,
   completed: `o.status = 'completed'`,
   rejected: `o.status = 'payment_rejected'`,
+  cancelled: `o.status = 'cancelled'`,
 }
 
 export async function listOrders(req, res) {
@@ -40,7 +41,8 @@ export async function listOrders(req, res) {
               count(*) filter (where status = 'awaiting_verification')::int as awaiting_verification,
               count(*) filter (where status in ('processing', 'out_for_delivery', 'ready_for_pickup'))::int as processing,
               count(*) filter (where status = 'completed')::int as completed,
-              count(*) filter (where status = 'payment_rejected')::int as rejected
+              count(*) filter (where status = 'payment_rejected')::int as rejected,
+              count(*) filter (where status = 'cancelled')::int as cancelled
        from orders`,
     ),
   ])

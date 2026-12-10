@@ -27,7 +27,7 @@ export const ADMIN_ORDER_COLUMNS = `o.*, u.name as customer_name, u.shop_name,
 const DELIVERY_STEPS = ['created', 'proof_uploaded', 'verified', 'prepared', 'out_for_delivery', 'completed']
 const PICKUP_STEPS = ['created', 'proof_uploaded', 'verified', 'prepared', 'ready_for_pickup', 'completed']
 
-// Langkah yang sedang berjalan per status; expired tidak punya langkah berjalan.
+// Langkah yang sedang berjalan per status; expired dan cancelled tidak punya langkah berjalan.
 const CURRENT_STEP = {
   awaiting_payment: 1,
   payment_rejected: 1,
@@ -37,6 +37,7 @@ const CURRENT_STEP = {
   ready_for_pickup: 4,
   completed: 6,
   expired: null,
+  cancelled: null,
 }
 
 // Langkah ke-i selesai pada saat status yang melewatinya tercatat di order_events.

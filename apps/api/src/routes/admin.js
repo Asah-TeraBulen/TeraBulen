@@ -16,7 +16,7 @@ const wholesaleQuery = z.object({
 })
 
 const ordersQuery = z.object({
-  status: z.enum(['all', 'awaiting_verification', 'processing', 'completed', 'rejected']).default('all'),
+  status: z.enum(['all', 'awaiting_verification', 'processing', 'completed', 'rejected', 'cancelled']).default('all'),
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),

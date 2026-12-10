@@ -96,3 +96,25 @@ describe('POST /orders/{id}/payment-proof', () => {
     expect(admin.body.next_action).toBe('verify')
   })
 })
+
+describe('POST /orders/{id}/cancel', () => {
+  const cancel = (u, id) => api().post(`/api/v1/orders/${id}/cancel`).set(as(u))
+
+  test('menunggu bayar → cancelled, masuk grup done, notifikasi pemilik terbaca', async () => {
+    const r = await cancel(user, orderId)
+    expect(r.status).toBe(200)
+    expect(r.body.status).toBe('cancelled')
+    expect(r.body.timeline.map((s) => s.state)).toEqual(['done', 'upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming'])
+    expect((await api().get('/api/v1/orders?group=done').set(as(user))).body.total).toBe(1)
+    expect((await query('select count(*)::int n from notifications where read_at is null')).rows[0].n).toBe(0)
+    expect((await upload(user, orderId)).body.error.code).toBe('INVALID_STATUS')
+  })
+
+  test('sudah kirim bukti → 409; pesanan orang lain → 404', async () => {
+    expect((await cancel(await makeUser(), orderId)).status).toBe(404)
+    await upload(user, orderId)
+    const r = await cancel(user, orderId)
+    expect(r.status).toBe(409)
+    expect(r.body.error.code).toBe('INVALID_STATUS')
+  })
+})

@@ -108,7 +108,7 @@ describe('GET /admin/orders & POST /admin/orders/{id}/status', () => {
     expect(r.body).toMatchObject({
       page: 1,
       total: 1,
-      counts: { all: 1, awaiting_verification: 1, processing: 0, completed: 0, rejected: 0 },
+      counts: { all: 1, awaiting_verification: 1, processing: 0, completed: 0, rejected: 0, cancelled: 0 },
     })
     expect(r.body.items[0]).toMatchObject({ id: orderId, customer_name: 'Siti', items_preview: 'Gula, Mie' })
   })
@@ -124,4 +124,13 @@ describe('GET /admin/orders & POST /admin/orders/{id}/status', () => {
     expect(done.status).toBe(200)
     expect(done.body).toMatchObject({ status: 'completed', next_action: null })
   })
+})
+
+test('filter cancelled: hanya pesanan yang dibatalkan pembeli, counts.cancelled ikut', async () => {
+  await query(`update orders set status = 'cancelled' where id = $1`, [orderId])
+  const r = await api().get('/api/v1/admin/orders?status=cancelled').set(as(owner))
+  expect(r.status).toBe(200)
+  expect(r.body.items.map((o) => o.id)).toEqual([orderId])
+  expect(r.body.counts.cancelled).toBe(1)
+  expect((await api().get('/api/v1/admin/orders?status=rejected').set(as(owner))).body.total).toBe(0)
 })

@@ -15,6 +15,7 @@ const STATUS_BADGE = {
   ready_for_pickup: { cls: "bg-sky-100 text-sky-800", label: "Siap diambil" },
   completed: { cls: "bg-ok-tint text-ok", label: "Selesai" },
   expired: { cls: "bg-slate-100 text-meta", label: "Kedaluwarsa" },
+  cancelled: { cls: "bg-slate-100 text-meta", label: "Dibatalkan" },
 };
 
 const REJECT_TEXT = {

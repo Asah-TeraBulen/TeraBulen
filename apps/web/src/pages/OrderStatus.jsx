@@ -24,6 +24,7 @@ const STATUS_BANNER = {
   ready_for_pickup: { label: "Siap diambil", msg: "Pesanan siap diambil di toko." },
   completed: { label: "Selesai", msg: "Pesanan telah selesai diterima." },
   expired: { label: "Kedaluwarsa", msg: "Batas waktu pembayaran 1 jam sudah lewat." },
+  cancelled: { label: "Dibatalkan", msg: "Pesanan ini sudah kamu batalkan." },
 };
 
 function formatDateTime(iso) {
