@@ -1,10 +1,3 @@
-"""
-Router chatbot terstruktur (intent, pencarian produk, parser pesanan) - Grosir Tera Bulen.
-
-Dipasang ke aplikasi FastAPI di services/ai/main.py lewat app.include_router(router).
-Endpoint ini menghasilkan JSON terstruktur (pesanan[], produk[]) untuk keranjang Full-Stack.
-Pertanyaan bebas (info toko, keluhan, riwayat percakapan) tetap lewat /api/v1/chat (RAG).
-"""
 from typing import List, Literal
 
 from fastapi import APIRouter, HTTPException
@@ -15,7 +8,7 @@ from .chatbot import muat_chatbot
 router = APIRouter(prefix="/api/v1/chat/terstruktur", tags=["chatbot-terstruktur"])
 
 
-# ----------------------------------------------------------------- skema ----
+#  skema 
 class ChatRequest(BaseModel):
     pesan: str = Field(..., min_length=1, max_length=500, description="Pesan dari pembeli")
     tipe_pembeli: Literal["eceran", "warung"] = Field("eceran", description="Jenis akun pembeli; menentukan harga yang berlaku")
@@ -51,7 +44,7 @@ class ChatResponse(BaseModel):
     sumber: Literal["aturan", "llm-rangkai", "llm-ekstraksi"] = "aturan"   # dari mana jawaban dibuat
 
 
-# -------------------------------------------------- pemuatan bot (malas) ----
+#  pemuatan bot 
 _bot = None
 
 
@@ -63,7 +56,7 @@ def _ambil_bot():
     return _bot
 
 
-# -------------------------------------------------------------- endpoint ----
+# endpoint
 @router.post("", response_model=ChatResponse)
 def chat_terstruktur(req: ChatRequest):
     """Proses satu pesan pembeli. Chatbot hanya MEMAHAMI pesan; backend yang memvalidasi stok dan menyimpan pesanan."""

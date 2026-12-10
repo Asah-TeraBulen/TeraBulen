@@ -1,4 +1,3 @@
-"""Chatbot Grosir Tera Bulen: menyambungkan preprocessing -> intent -> pencarian produk -> order parser."""
 import re, json
 from pathlib import Path
 from difflib import SequenceMatcher

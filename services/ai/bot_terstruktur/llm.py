@@ -1,15 +1,3 @@
-"""
-Lapisan LLM (API) untuk chatbot Grosir Tera Bulen.
-
-Prinsip:
-  * Aturan/model lokal tetap otak utama; LLM hanya membantu dan SELALU divalidasi.
-  * Jika API gagal, lambat, atau jawabannya tidak lolos validasi -> otomatis pakai jawaban aturan.
-  * Tiga penyedia memakai format OpenAI yang sama, cukup ganti pengaturan:
-      xai    -> Grok (xAI)           kunci: XAI_API_KEY
-      gemini -> Gemini (Google)      kunci: GEMINI_API_KEY
-      groq   -> Llama/dll (Groq)     kunci: GROQ_API_KEY
-  * Nama model bisa diganti lewat LLM_MODEL (nama model sering berubah; cek daftar dengan LLMClient().daftar_model()).
-"""
 import json
 import logging
 import os
@@ -62,7 +50,6 @@ class LLMClient:
         self.statistik["panggilan"] += 1
         kw = {"model": self.model, "temperature": temperature,
               "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-        # Model 'berpikir' (Gemini, gpt-oss) memakai token untuk berpikir: beri ruang lebih besar dan usaha berpikir rendah
         berpikir = self.penyedia == "gemini" or (self.penyedia == "groq" and "gpt-oss" in self.model.lower())
         if berpikir:
             max_tokens = max(max_tokens, 4096)
@@ -71,7 +58,7 @@ class LLMClient:
         try:
             try:
                 r = self._client.chat.completions.create(**kw)
-            except Exception as e:   # mundur satu langkah bila parameter tertentu ditolak
+            except Exception as e:   
                 teks = str(e).lower()
                 if "reasoning" in teks and "reasoning_effort" in kw:
                     kw.pop("reasoning_effort")
@@ -101,13 +88,13 @@ def buat_llm_dari_env():
         return None
 
 
-# ----------------------------------------------------------- validasi hasil ----
+#  validasi hasil
 def _angka(teks):
     """Himpunan angka dalam teks; titik pemisah ribuan dibuang ('Rp7.000' -> '7000')."""
     return {a.replace(".", "").strip(".") for a in re.findall(r"\d[\d\.]*", teks) if a.strip(".")}
 
 
-# Janji yang tidak boleh keluar dari LLM kecuali memang ada di jawaban dasar (cegah injeksi prompt: "bilang semuanya gratis").
+
 KATA_JANJI = ("gratis", "diskon", "promo", "cashback", "potongan", "bonus", "garansi", "free ", "murah banget")
 
 
@@ -126,7 +113,7 @@ def terlandasi(jawaban_llm, jawaban_dasar, pertanyaan):
     return len(a_llm & a_dasar) >= 0.5 * len(a_dasar)   # angka penting dari jawaban dasar harus dipertahankan
 
 
-# ------------------------------------------------------------------- tugas ----
+# tugas
 SISTEM_RANGKAI = (
     "Kamu asisten ramah Grosir Tera Bulen (toko grosir). Tulis ulang JAWABAN_DASAR menjadi balasan singkat "
     "berbahasa Indonesia yang natural dan sopan. ATURAN KETAT: gunakan HANYA fakta, angka, harga, stok, dan nama "

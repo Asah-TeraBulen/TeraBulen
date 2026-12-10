@@ -10,8 +10,7 @@ Dipakai bersama oleh:
 import re
 import pandas as pd
 
-# ---------------------------------------------------------------- kamus ----
-# Slang/singkatan -> bentuk baku. Diperluas dari kueri nyata saat uji UMKM.
+#  kamus
 SLANG = {
     "gak": "tidak", "ga": "tidak", "nggak": "tidak", "ngga": "tidak", "engga": "tidak", "enggak": "tidak",
     "yg": "yang", "dgn": "dengan", "dg": "dengan", "sm": "sama", "brp": "berapa", "brapa": "berapa",
@@ -25,12 +24,12 @@ SLANG = {
 # Kata sapaan: muncul di semua intent sehingga tidak membawa informasi.
 SAPAAN = {"min", "admin", "kak", "kakak", "bang", "mas", "mbak", "gan", "sis"}
 
-# ------------------------------------------------------------- normalisasi ----
+#  normalisasi
 def normalisasi_teks(teks, hapus_sapaan=True):
     """huruf kecil -> buang tanda baca/emoji -> rapikan huruf berulang -> slang -> sapaan."""
     t = str(teks).lower()
-    t = re.sub(r"[^a-z0-9\s]", " ", t)              # tanda baca, emoji, simbol
-    t = re.sub(r"([a-z])\1{2,}", r"\1", t)          # 'indomieee' -> 'indomie' (angka tidak disentuh)
+    t = re.sub(r"[^a-z0-9\s]", " ", t)             
+    t = re.sub(r"([a-z])\1{2,}", r"\1", t)         
     kata = [SLANG.get(k, k) for k in t.split()]
     if hapus_sapaan:
         kata = [k for k in kata if k not in SAPAAN]
@@ -50,7 +49,7 @@ def preprocess_intent(teks, masker_produk=None, ganti_angka=False):
         t = re.sub(r"\b\d+\b", " angka ", t)
     return re.sub(r"\s+", " ", t).strip()
 
-# ---------------------------------------------------------- data intent ----
+#  data intent
 LABEL_INTENT = ["keluhan", "lainnya", "pemesanan", "produk"]
 
 def validasi_data_intent(train, test):
@@ -66,7 +65,7 @@ def validasi_data_intent(train, test):
     temuan["duplikat_train"] = int(norm(train["text"]).duplicated().sum())
     return temuan
 
-# -------------------------------------------------------------- katalog ----
+# katalog
 SINONIM_KATEGORI = {
     "MKN": "makanan mie instan snack jajanan",
     "MNM": "minuman kopi teh air sachet",

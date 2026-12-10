@@ -1,4 +1,3 @@
-"""Model pencarian produk (dari 02_model_pencarian_produk.ipynb, kini memakai preprocessing.py)."""
 import re
 from difflib import SequenceMatcher
 import numpy as np
