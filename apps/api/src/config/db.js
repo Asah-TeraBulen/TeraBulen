@@ -8,19 +8,31 @@ pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number)
 // Pooler Supabase (session mode) memberi 15 koneksi per user, dibagi antara server Render dan laptop dev.
 export const pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 5 })
 
+// Tanpa penangan ini, koneksi idle yang diputus pooler Supabase memancarkan 'error' tanpa pendengar dan mematikan proses.
+pool.on('error', (err) => console.error('Koneksi database idle terputus:', err.message))
+
 export const query = (sql, params) => pool.query(sql, params)
 
 export async function tx(fn) {
   const client = await pool.connect()
+  // Koneksi yang mati saat dipinjam juga memancarkan 'error', kadang setelah transaksi selesai. Pendengar dibiarkan pada
+  // koneksi rusak (dibuang pool) dan dilepas dari koneksi sehat supaya tidak menumpuk.
+  const onError = (err) => console.error('Koneksi database terputus saat transaksi:', err.message)
+  client.on('error', onError)
+  let broken
   try {
     await client.query('begin')
     const result = await fn(client)
     await client.query('commit')
     return result
   } catch (err) {
-    await client.query('rollback')
+    // Rollback gagal = koneksinya mati: error asli tetap yang dilempar, dan koneksinya dibuang dari pool.
+    await client.query('rollback').catch((rollbackErr) => {
+      broken = rollbackErr
+    })
     throw err
   } finally {
-    client.release()
+    if (!broken) client.off('error', onError)
+    client.release(broken)
   }
 }

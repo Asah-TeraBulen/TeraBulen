@@ -1,6 +1,6 @@
 import { query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
-import { clearFailures, clientIp, keysFor, lockedFor, recordFailure } from '../lib/loginLimiter.js'
+import { clientIp, keysFor, LIMITS, refund, reserve } from '../lib/rateLimit.js'
 import { endSession, rotateSession, startSession } from '../services/sessions.js'
 import { passwordProblem } from '../lib/passwordPolicy.js'
 import { notifyOwnerApplication } from '../services/notify.js'
@@ -30,6 +30,12 @@ const DUMMY_HASH = await hashPassword('tidak-dipakai')
 
 export async function register(req, res) {
   const { name, email, shop_name, shop_address, phone, password } = req.body
+  // Sebelum hash scrypt dan email ke pemilik: daftar massal dari satu jaringan ditahan di sini.
+  const wait = await reserve([{ key: `register:${clientIp(req)}`, limit: LIMITS.register }])
+  if (wait) {
+    res.set('Retry-After', String(wait))
+    throw new AppError(429, 'TOO_MANY_REQUESTS', `Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`)
+  }
   const problem = passwordProblem(password, { phone: normalizePhone(phone), name })
   if (problem) throw new AppError(422, 'WEAK_PASSWORD', problem, 'password')
   const passwordHash = await hashPassword(password)
@@ -61,7 +67,7 @@ export async function login(req, res) {
   const byEmail = identifier.includes('@')
   const normalized = byEmail ? identifier.toLowerCase() : PHONE_PATTERN.test(identifier) ? normalizePhone(identifier) : identifier
   const keys = keysFor(clientIp(req), normalized)
-  const wait = await lockedFor(keys)
+  const wait = await reserve([{ key: keys.pair, limit: LIMITS.pair }, { key: keys.account, limit: LIMITS.account }])
   if (wait) {
     res.set('Retry-After', String(wait))
     throw new AppError(429, 'TOO_MANY_ATTEMPTS', `Terlalu banyak percobaan masuk. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`)
@@ -74,10 +80,9 @@ export async function login(req, res) {
   )
   const ok = await verifyPassword(password, rows[0]?.password_hash ?? DUMMY_HASH)
   if (!rows[0] || !ok) {
-    await recordFailure(keys)
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Nomor HP/email atau kata sandi salah.')
   }
-  await clearFailures(keys)
+  await refund(keys)
   if (needsRehash(rows[0].password_hash)) {
     // Gagal mengganti hash tidak boleh menggagalkan login; dicoba lagi di login berikutnya.
     await hashPassword(password)

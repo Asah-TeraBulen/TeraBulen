@@ -1,6 +1,7 @@
 import { query, tx } from '../config/db.js'
 import { env } from '../config/env.js'
 import { AppError } from '../lib/errors.js'
+import { LIMITS, reserve } from '../lib/rateLimit.js'
 import { toStoreTime } from '../lib/time.js'
 import { PRODUCT_COLUMNS, toProduct } from '../services/products.js'
 
@@ -144,6 +145,12 @@ async function callAiService(text, user) {
 
 export async function sendMessage(req, res) {
   const { text } = req.body
+  // Sebelum memanggil layanan AI: tiap pesan memanggil LLM berbayar.
+  const wait = await reserve([{ key: `chat:${req.user.id}`, limit: LIMITS.chat }])
+  if (wait) {
+    res.set('Retry-After', String(wait))
+    throw new AppError(429, 'TOO_MANY_REQUESTS', `Asisten toko sedang menerima terlalu banyak pesan dari akun ini. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`)
+  }
   const ai = await callAiService(text, req.user)
   const hydrated = await hydratePayload(ai.payload, req.user)
 

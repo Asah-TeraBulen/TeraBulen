@@ -119,6 +119,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Terlalu banyak pendaftaran: 10 kali dalam 1 jam per IP (longgar karena banyak pembeli HP berbagi IP lewat operator). Hitungan disimpan di database dan dicek sebelum kata sandi di-hash. Header Retry-After berisi sisa detik. Kode: TOO_MANY_REQUESTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "description": "Akun baru selalu price_tier = retail sampai pengajuan warung disetujui pemilik.",
@@ -1651,6 +1661,16 @@
           },
           "401": {
             "description": "Token tidak ada atau kedaluwarsa. Kode: UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Terlalu banyak pesan: 30 kali dalam 10 menit per akun. Dicek sebelum layanan AI dipanggil; pesan yang ditolak tidak disimpan. Header Retry-After berisi sisa detik. Kode: TOO_MANY_REQUESTS",
             "content": {
               "application/json": {
                 "schema": {

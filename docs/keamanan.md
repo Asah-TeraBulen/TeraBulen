@@ -57,13 +57,23 @@ Hitungan login gagal disimpan di tabel `login_attempts` (migrasi 008), sehingga 
 - **Per (IP, akun):** 5 kali gagal dalam 15 menit. Hitungan dihapus saat login berhasil.
 - **Per akun dari IP mana pun:** 30 kali gagal dalam 1 jam. Batas ini menahan penebakan yang disebar ke banyak IP. Karena batasnya jauh di atas batas per IP, akun hanya terkunci untuk semua orang kalau memang sedang diserang. Hitungan ini tidak dihapus oleh login yang berhasil.
 
+Setiap percobaan dihitung *sebelum* kata sandi diperiksa (`reserve()`), sehingga banyak login yang dikirim serentak tidak bisa lolos bersama melewati batas. Login yang berhasil mengembalikan jatahnya, jadi yang terhitung tetap hanya percobaan gagal. Percobaan yang ditolak 429 juga tidak memakai jatah, sehingga penyerang yang terus mencoba dari satu IP tidak ikut mengunci akun untuk IP lain.
+
 Akun yang terkunci menerima `429 TOO_MANY_ATTEMPTS` dengan header `Retry-After`. Pemilik toko yang terkunci cukup menunggu sampai jendela waktunya habis.
 
-IP pembeli untuk batas per (IP, akun) ditentukan oleh `clientIp()` di `apps/api/src/lib/loginLimiter.js`. Hasil pengukuran di produksi tanggal 9-12-2026:
+IP pembeli untuk batas per (IP, akun) ditentukan oleh `clientIp()` di `apps/api/src/lib/rateLimit.js`. Hasil pengukuran di produksi tanggal 9-12-2026:
 - **Lewat Vercel:** rewrite Vercel meneruskan `X-Forwarded-For` kiriman pembeli apa adanya, sehingga header ini bisa dipalsukan. Karena itu Vercel menempelkan header `x-proxy-secret` (route di `apps/web/vercel.json`, nilainya dari env `PROXY_SECRET`). Operasi `set` menimpa header palsu dari pembeli. API hanya membaca IP dari `x-vercel-forwarded-for` kalau rahasianya cocok.
 - **Langsung ke `*.onrender.com`:** ada 3 proxy di depan API (Cloudflare dan 2 proxy internal Render), jadi `TRUST_PROXY_HOPS=3`. Isian palsu di sebelah kiri diabaikan.
 
 `PROXY_SECRET` harus sama persis di Vercel (Environment Variables proyek web) dan Render, minimal 32 karakter (`openssl rand -hex 32`). Kalau salah satu berubah, ubah keduanya, lalu redeploy Vercel. Kalau Render atau Vercel mengubah susunan proxy, ukur ulang: login salah lewat web dan langsung ke Render, normal dan dengan `X-Forwarded-For` palsu, lalu lihat IP di tabel `login_attempts`.
+
+## Batas daftar akun dan chat
+
+Tabel dan fungsi `reserve()` yang sama juga membatasi dua endpoint yang mahal kalau disalahgunakan:
+- **Daftar akun** (`POST /auth/register`): 10 kali per jam per IP. Batas ini dicek sebelum kata sandi di-hash, karena tiap hash scrypt memakan CPU dan memori, dan tiap pendaftaran dengan nama warung mengirim email ke pemilik. Batasnya sengaja longgar karena banyak pembeli memakai HP dengan IP yang dibagi operator (CGNAT).
+- **Pesan chat** (`POST /chat/messages`): 30 pesan per 10 menit per akun. Batas ini dicek sebelum layanan AI dipanggil, karena tiap pesan memakai kuota LLM berbayar. Pesan yang ditolak tidak disimpan.
+
+Keduanya dibalas `429 TOO_MANY_REQUESTS` dengan header `Retry-After`. Balasan `409 PHONE_TAKEN` saat daftar sengaja dipertahankan karena pesan "nomor sudah terdaftar" berguna bagi pembeli. Kebocoran nomor terdaftar diredam oleh batas daftar per IP.
 
 ## Header HTTP
 

@@ -1,7 +1,9 @@
 import request from 'supertest'
 import { describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
+import { query } from '../src/config/db.js'
 import { env } from '../src/config/env.js'
+import { LIMITS } from '../src/lib/rateLimit.js'
 import { makeProduct, makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
@@ -42,6 +44,28 @@ describe('/chat/*', () => {
       const hist = await api().get('/api/v1/chat/history').set(as(user))
       expect(hist.status).toBe(200)
       expect(hist.body.map((m) => m.role)).toEqual(['user', 'bot'])
+    } finally {
+      delete env.AI_SERVICE_URL
+      vi.unstubAllGlobals()
+    }
+  })
+
+  test(`lebih dari ${LIMITS.chat.max} pesan per 10 menit → 429 tanpa memanggil AI dan tanpa menyimpan pesan`, async () => {
+    const user = await makeUser()
+    env.AI_SERVICE_URL = 'http://ai.test'
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ intent: 'greeting', text: 'Halo' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      for (let i = 0; i < LIMITS.chat.max; i++) {
+        expect((await api().post('/api/v1/chat/messages').set(as(user)).send({ text: 'Halo' })).status).toBe(200)
+      }
+      const r = await api().post('/api/v1/chat/messages').set(as(user)).send({ text: 'Halo' })
+      expect(r.status).toBe(429)
+      expect(r.body.error.code).toBe('TOO_MANY_REQUESTS')
+      expect(Number(r.headers['retry-after'])).toBeGreaterThan(0)
+      expect(fetchMock).toHaveBeenCalledTimes(LIMITS.chat.max)
+      const { rows } = await query(`select count(*)::int as n from chat_messages where role = 'user'`)
+      expect(rows[0].n).toBe(LIMITS.chat.max)
     } finally {
       delete env.AI_SERVICE_URL
       vi.unstubAllGlobals()

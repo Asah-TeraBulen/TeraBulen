@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
 import { env } from '../src/config/env.js'
-import { LIMITS } from '../src/lib/loginLimiter.js'
+import { LIMITS } from '../src/lib/rateLimit.js'
 import { makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
@@ -89,6 +89,51 @@ describe('batas percobaan login', () => {
     }
   }, 30_000)
 
+  test('login salah serentak tidak bisa melewati batas pair', async () => {
+    await register()
+    const results = await Promise.all(Array.from({ length: 10 }, () => login('081234567890', 'salah12345', '3.3.3.3')))
+    const statuses = results.map((r) => r.status)
+    expect(statuses.filter((s) => s === 401).length).toBe(LIMITS.pair.max)
+    expect(statuses.filter((s) => s === 429).length).toBe(10 - LIMITS.pair.max)
+  })
+
+  test('login berhasil tidak menambah hitungan account', async () => {
+    await register()
+    expect((await login('081234567890', 'gudang-beras-7')).status).toBe(200)
+    const { rows } = await query(`select count from login_attempts where key = 'account:6281234567890'`)
+    expect(rows[0]?.count ?? 0).toBe(0)
+  })
+
+  test('percobaan saat terkunci tidak memperpanjang Retry-After', async () => {
+    await register()
+    for (let i = 0; i < LIMITS.pair.max; i++) await login('081234567890', 'salah12345')
+    const first = Number((await login('081234567890', 'salah12345')).headers['retry-after'])
+    const second = Number((await login('081234567890', 'salah12345')).headers['retry-after'])
+    expect(second).toBeLessThanOrEqual(first)
+  })
+
+  test('percobaan yang ditolak 429 dari satu IP tidak ikut mengunci akun untuk IP lain', async () => {
+    await register()
+    for (let i = 0; i < LIMITS.pair.max + LIMITS.account.max; i++) await login('081234567890', 'salah12345', '1.1.1.1')
+    expect((await login('081234567890', 'gudang-beras-7', '2.2.2.2')).status).toBe(200)
+  }, 30_000)
+
+  test('banjir login serentak dari beberapa IP: tidak ada 500 dan hitungan tidak bocor melewati batas', async () => {
+    await register()
+    for (let round = 0; round < 5; round++) {
+      const results = await Promise.all(
+        Array.from({ length: 60 }, (_, i) => login('081234567890', 'salah12345', i % 2 ? '6.6.6.6' : '7.7.7.7')),
+      )
+      expect(results.filter((r) => r.status >= 500)).toEqual([])
+    }
+    const { rows } = await query(`select key, count from login_attempts where key not like 'register:%' order by key`)
+    expect(rows).toEqual([
+      { key: 'account:6281234567890', count: 2 * LIMITS.pair.max },
+      { key: 'pair:6.6.6.6|6281234567890', count: LIMITS.pair.max },
+      { key: 'pair:7.7.7.7|6281234567890', count: LIMITS.pair.max },
+    ])
+  }, 60_000)
+
   test('login berhasil menghapus hitungan gagal', async () => {
     await register()
     for (let i = 0; i < LIMITS.pair.max - 1; i++) await login('081234567890', 'salah12345')
@@ -120,4 +165,21 @@ describe('batas percobaan login', () => {
     expect(Number(r.headers['retry-after'])).toBeGreaterThan(LIMITS.pair.windowMs / 1000)
     expect((await login('089999999999', 'apa-saja-123', '9.9.9.9')).status).toBe(401) // akun lain tidak ikut terkunci
   }, 60_000) // ±0,4 dtk per login
+})
+
+describe('batas daftar akun', () => {
+  const signup = (i, ip) =>
+    api()
+      .post('/api/v1/auth/register')
+      .set('X-Forwarded-For', ip)
+      .send({ name: 'Siti', phone: `08123400${String(i).padStart(4, '0')}`, password: 'gudang-beras-7' })
+
+  test(`${LIMITS.register.max} pendaftaran per IP per jam, berikutnya 429; IP lain tetap bisa`, async () => {
+    for (let i = 0; i < LIMITS.register.max; i++) expect((await signup(i, '4.4.4.4')).status).toBe(201)
+    const r = await signup(99, '4.4.4.4')
+    expect(r.status).toBe(429)
+    expect(r.body.error.code).toBe('TOO_MANY_REQUESTS')
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(0)
+    expect((await signup(98, '5.5.5.5')).status).toBe(201)
+  }, 30_000)
 })

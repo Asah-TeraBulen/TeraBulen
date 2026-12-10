@@ -1,9 +1,9 @@
 import express from 'express'
 import request from 'supertest'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { createApp } from '../src/app.js'
 import { errorHandler } from '../src/lib/errors.js'
-import { query } from '../src/config/db.js'
+import { pool, query, tx } from '../src/config/db.js'
 import { makeProduct, makeUser, tokenFor } from './helpers.js'
 
 test('health', async () => {
@@ -81,4 +81,16 @@ test('respons auth dan /me tidak boleh di-cache', async () => {
   expect((await request(createApp()).post('/api/v1/auth/login').send({})).headers['cache-control']).toBe('no-store')
   expect((await request(createApp()).get('/api/v1/me')).headers['cache-control']).toBe('no-store')
   expect((await request(createApp()).get('/api/v1/health')).headers['cache-control']).toBeUndefined()
+})
+
+describe('koneksi DB', () => {
+  test('error dari koneksi idle tidak mematikan proses', () => {
+    expect(() => pool.emit('error', new Error('koneksi putus'))).not.toThrow()
+  })
+
+  test('koneksi mati di tengah transaksi: error asli dilempar, query berikutnya tetap jalan', async () => {
+    const err = await tx((db) => db.query('select pg_terminate_backend(pg_backend_pid())')).catch((e) => e)
+    expect(err.code).toBe('57P01') // admin_shutdown dari koneksi yang dimatikan, bukan error rollback
+    expect((await query('select 1 as ok')).rows[0].ok).toBe(1)
+  })
 })

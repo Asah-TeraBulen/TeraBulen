@@ -8,7 +8,7 @@ const schema = z.object({
   WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
   // Jumlah proxy di depan API. Render = 3 (Cloudflare + 2 proxy internal), diukur 2026-12-09.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(1).default(1),
-  // Rahasia bersama dengan Vercel (header x-proxy-secret), lihat clientIp() di lib/loginLimiter.js.
+  // Rahasia bersama dengan Vercel (header x-proxy-secret), lihat clientIp() di lib/rateLimit.js.
   PROXY_SECRET: z.string().min(32).optional(),
   // Opsional saat start supaya tes dan dev tanpa Storage tetap jalan; dicek saat file diunggah.
   SUPABASE_URL: z
