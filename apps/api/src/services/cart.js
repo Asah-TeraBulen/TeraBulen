@@ -9,7 +9,7 @@ export async function storeLocation(db = { query }) {
 }
 
 // Harga dan stok dari database untuk isi keranjang klien. Dipakai /cart/validate dan /orders.
-// Stok tidak dipesan; qty hanya dipotong ke stok saat ini dan perubahannya dilaporkan di adjusted.
+// Stok tidak dipesan di sini (pesanan menahannya lewat reserveStock); qty hanya dipotong ke stok saat ini dan perubahannya dilaporkan di adjusted.
 export async function priceCart(inputItems, user, db = { query }) {
   // Baris ganda untuk produk yang sama digabung qty-nya.
   const wanted = new Map()

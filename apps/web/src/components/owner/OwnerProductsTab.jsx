@@ -54,6 +54,7 @@ export default function OwnerProductsTab({ onChanged }) {
         retail_price: product.retail_price,
         wholesale_price: product.wholesale_price,
         stock: product.stock,
+        loadedStock: product.stock,
         low_stock_threshold: product.low_stock_threshold,
         image_url: product.image_url,
         isNew: false,
@@ -88,6 +89,8 @@ export default function OwnerProductsTab({ onChanged }) {
         stock: Number(editingProduct.stock),
         low_stock_threshold: Number(editingProduct.low_stock_threshold),
       };
+      // Checkout mengubah stok selama form terbuka; stok lama yang tidak diubah pemilik tidak boleh menimpanya.
+      if (!editingProduct.isNew && body.stock === editingProduct.loadedStock) delete body.stock;
       const saved = editingProduct.isNew
         ? await api("/admin/products", { method: "POST", body })
         : await api(`/admin/products/${editingProduct.id}`, { method: "PATCH", body });

@@ -31,12 +31,14 @@ export default function Checkout() {
   const [delivery, setDelivery] = useState(null);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState(null);
+  const [tooManyUnpaid, setTooManyUnpaid] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const cartItems = getCart();
     // Pemilik tidak bisa berbelanja; /keranjang menampilkan penolakannya.
-    if (isOwner(savedUser) || cartItems.length === 0) {
+    // Barang habis (stok 0) harus dihapus dulu di keranjang.
+    if (isOwner(savedUser) || cartItems.length === 0 || cartItems.some((i) => i.stock === 0)) {
       navigate("/keranjang", { replace: true });
       return;
     }
@@ -107,7 +109,14 @@ export default function Checkout() {
       toast?.(`Pesanan ${order.code} dibuat. Bayar dengan QRIS dalam 1 jam.`);
       navigate(`/pembayaran/${order.id}`);
     } catch (err) {
+      if (err.code === "INSUFFICIENT_STOCK") {
+        // Keranjang memvalidasi ulang dan menandai barang yang habis.
+        toast?.(err.message);
+        navigate("/keranjang");
+        return;
+      }
       setError(err.message);
+      setTooManyUnpaid(err.code === "TOO_MANY_UNPAID_ORDERS");
     } finally {
       setSubmitting(false);
     }
@@ -337,6 +346,14 @@ export default function Checkout() {
               {error && (
                 <p role="alert" className="mb-3 text-sm font-medium text-bad">
                   {error}
+                  {tooManyUnpaid && (
+                    <>
+                      {" "}
+                      <Link to="/pesanan" className="font-bold underline">
+                        Buka Pesanan saya
+                      </Link>
+                    </>
+                  )}
                 </p>
               )}
               <button

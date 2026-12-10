@@ -30,7 +30,7 @@ describe('/admin/dashboard & /admin/notifications', () => {
       unread_count: 1,
     })
     expect(dash.body.pending_verification).toHaveLength(1)
-    expect(dash.body.low_stock[0]).toMatchObject({ id: low.id, stock: 2 })
+    expect(dash.body.low_stock[0]).toMatchObject({ id: low.id, stock: 1 }) // 1 ditahan pesanan Budi
 
     const count = await api().get('/api/v1/admin/notifications/count').set(as(owner))
     expect(count.body).toMatchObject({ unread_count: 1, pending_verification: 1, pending_wholesale: 0 })

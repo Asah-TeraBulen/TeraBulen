@@ -32,18 +32,29 @@ export default function Cart() {
       body: { items: local.map((i) => ({ product_id: Number(i.id), qty: i.qty, price: i.price })) },
     })
       .then((res) => {
-        const synced = res.items.map((line) => ({
-          id: line.product.id,
-          name: line.product.name,
-          unit: line.product.unit_label || line.product.unit,
-          price: line.product.price,
-          image_url: line.product.image_url,
-          stock: line.product.stock,
-          qty: line.qty,
-        }));
+        const fresh = new Map(res.items.map((line) => [line.product.id, line]));
+        // Barang yang habis dipesan pembeli lain tetap disimpan dengan stok 0 supaya pembeli melihatnya dan menghapusnya sendiri.
+        const soldOut = new Set(res.adjusted.filter((a) => a.reason === "out_of_stock").map((a) => a.product_id));
+        const synced = local.flatMap((item) => {
+          const line = fresh.get(Number(item.id));
+          if (line) {
+            return [{
+              id: line.product.id,
+              name: line.product.name,
+              unit: line.product.unit_label || line.product.unit,
+              price: line.product.price,
+              image_url: line.product.image_url,
+              stock: line.product.stock,
+              qty: line.qty,
+            }];
+          }
+          return soldOut.has(Number(item.id)) ? [{ ...item, stock: 0 }] : [];
+        });
         saveCart(synced);
         setItems(synced);
-        if (res.adjusted.length > 0) {
+        if (soldOut.size > 0) {
+          toast?.("Ada barang yang habis. Hapus dulu sebelum checkout.");
+        } else if (res.adjusted.length > 0) {
           toast?.("Beberapa harga atau stok barang diperbarui.");
         }
       })
@@ -58,8 +69,10 @@ export default function Cart() {
     setItems(removeFromCart(id));
   }
 
-  const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const available = items.filter((item) => item.stock !== 0);
+  const hasSoldOut = available.length < items.length;
+  const totalCount = available.reduce((sum, item) => sum + item.qty, 0);
+  const subtotal = available.reduce((sum, item) => sum + item.price * item.qty, 0);
   const shippingCost = shippingFor(subtotal, deliveryMethod);
   const grandTotal = subtotal + shippingCost;
   const remainingForFree = Math.max(0, FREE_SHIPPING_MIN - subtotal);
@@ -118,7 +131,7 @@ export default function Cart() {
                         className="size-full bg-white object-contain p-1"
                       />
                     ) : (
-                      <Box size={24} />
+                        <Box size={24} />
                     )}
                   </div>
                   <div>
@@ -129,6 +142,11 @@ export default function Cart() {
                       {item.unit} · Rp {item.price.toLocaleString("id-ID")}
                     </p>
 
+                    {item.stock === 0 ? (
+                      <span className="mt-3 inline-block rounded-full bg-bad-tint px-2.5 py-0.5 text-xs font-bold text-bad">
+                        Habis
+                      </span>
+                    ) : (
                     <div className="mt-3 inline-flex items-center gap-3 rounded-full border border-line px-2 py-1">
                       <button
                         type="button"
@@ -151,6 +169,7 @@ export default function Cart() {
                         <Plus size={14} />
                       </button>
                     </div>
+                    )}
                   </div>
                 </div>
 
@@ -258,12 +277,16 @@ export default function Cart() {
             </div>
 
             <div className="mt-5 space-y-2.5">
+              {hasSoldOut && (
+                <p className="text-xs text-bad">Hapus barang yang habis untuk lanjut checkout.</p>
+              )}
               <button
                 type="button"
+                disabled={hasSoldOut}
                 onClick={() =>
                   navigate("/checkout", { state: { deliveryMethod } })
                 }
-                className="btn-primary h-11 w-full justify-center rounded-full text-sm font-semibold"
+                className="btn-primary h-11 w-full justify-center rounded-full text-sm font-semibold disabled:opacity-40"
               >
                 Lanjut ke checkout
               </button>

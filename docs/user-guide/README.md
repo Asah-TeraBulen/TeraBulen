@@ -39,8 +39,9 @@ Berikutnya, masuk lewat **Masuk** dengan nomor HP (`08…`, `62…`, atau `+62�
 2. Pilih cara terima:
    - **Antar**: hanya untuk alamat maksimal 5 km dari toko. Ongkir **gratis** untuk belanja mulai Rp 50.000; di bawah itu Rp 10.000.
    - **Ambil di toko**: tanpa ongkir.
-3. Tekan **Lanjut ke checkout**. Kalau harga atau stok berubah sejak barang dimasukkan, keranjang menyesuaikan dan memberi tahu.
-4. Isi nama penerima dan alamat (untuk antar, boleh tekan **Pakai lokasi saya**), lalu tekan **Buat pesanan**.
+3. Tekan **Lanjut ke checkout**. Kalau harga atau stok berubah sejak barang dimasukkan, keranjang menyesuaikan dan memberi tahu. Barang yang habis dipesan pembeli lain diberi tanda **Habis**; hapus barang itu untuk lanjut checkout.
+4. Isi nama penerima dan alamat (untuk antar, boleh tekan **Pakai lokasi saya**), lalu tekan **Buat pesanan**. Barangnya langsung disimpan untukmu selama batas bayar 1 jam.
+5. Satu akun maksimal punya 3 pesanan yang belum dibayar. Bayar atau batalkan salah satunya untuk membuat pesanan baru.
 
 ### 4. Membayar dengan QRIS
 
@@ -90,8 +91,8 @@ Dasbor punya empat menu: **Dasbor**, **Pesanan**, **Produk**, dan **Akun warung*
 
 1. Buka **Pesanan**, pilih pesanan berstatus **Perlu diverifikasi**.
 2. Cocokkan foto bukti bayar dengan **Total** pesanan dan uang yang masuk ke rekening QRIS.
-3. Kalau sesuai, tekan **Terima pembayaran**. Stok barang baru dipotong saat ini.
-4. Kalau tidak sesuai, tekan **Tolak**, pilih alasan (**Nominal tidak sesuai**, **Bukti tidak terbaca**, **Pembayaran belum masuk ke rekening**, **Stok barang tidak mencukupi**, atau **Lainnya**), tulis pesan bila perlu, lalu tekan **Tolak pembayaran**. Pembeli bisa mengunggah ulang bukti.
+3. Kalau sesuai, tekan **Terima pembayaran**. Stok barang sudah berkurang sejak pembeli checkout.
+4. Kalau tidak sesuai, tekan **Tolak**, pilih alasan (**Nominal tidak sesuai**, **Bukti tidak terbaca**, **Pembayaran belum masuk ke rekening**, **Stok barang tidak mencukupi**, atau **Lainnya**), tulis pesan bila perlu, lalu tekan **Tolak pembayaran**. Stok barang di pesanan yang ditolak kembali seperti semula. Pembeli bisa mengunggah ulang bukti.
 
 ### 4. Memproses pesanan
 
@@ -108,6 +109,8 @@ Detail pesanan memuat nomor HP pembeli, alamat, dan jarak dari toko.
 2. Tekan **Tambah produk** untuk barang baru, atau pilih produk lalu **Ubah produk**.
 3. Isi atau ubah nama, kode, kategori, satuan, harga eceran, harga warung, stok, dan batas stok menipis. Foto: **Ganti foto** (JPG, PNG, atau WebP, maks. 2 MB).
 4. Tekan **Simpan perubahan**.
+
+Stok di website = stok yang masih bisa dibeli. Barang dari pesanan yang belum dibayar (maks. 1 jam), menunggu verifikasi, atau sedang diproses sudah tidak dihitung.
 
 ### 6. Menyetujui akun warung
 

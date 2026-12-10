@@ -21,15 +21,17 @@ const upload = (user, id, file = PNG, name = 'bukti.png') =>
   api().post(`/api/v1/orders/${id}/payment-proof`).set(as(user)).attach('image', file, name)
 
 let user
+let product
 let orderId
+const stockOf = async (id) => (await query('select stock from products where id = $1', [id])).rows[0].stock
 beforeEach(async () => {
   uploads.length = 0
   user = await makeUser()
-  const p = await makeProduct()
+  product = await makeProduct({ stock: 1 })
   const r = await api()
     .post('/api/v1/orders')
     .set(as(user))
-    .send({ items: [{ product_id: p.id, qty: 1 }], fulfillment: 'pickup', recipient_name: 'Siti', recipient_phone: '081234567890' })
+    .send({ items: [{ product_id: product.id, qty: 1 }], fulfillment: 'pickup', recipient_name: 'Siti', recipient_phone: '081234567890' })
   orderId = r.body.id
 })
 
@@ -44,10 +46,17 @@ describe('POST /orders/{id}/payment-proof', () => {
     expect(r.body.timeline[1].at).not.toBeNull()
   })
 
+  test('unggah bukti tidak mengubah stok (sudah ditahan saat checkout)', async () => {
+    expect(await stockOf(product.id)).toBe(0)
+    await upload(user, orderId)
+    expect(await stockOf(product.id)).toBe(0)
+  })
+
   test('unggah ulang setelah ditolak memakai bukti terbaru; saat menunggu verifikasi → 409 INVALID_STATUS', async () => {
     await upload(user, orderId)
     expect((await upload(user, orderId, JPG, 'lagi.jpg')).body.error.code).toBe('INVALID_STATUS')
     await query(`update orders set status = 'payment_rejected'`)
+    await query('update products set stock = stock + 1') // meniru releaseStock saat pemilik menolak
     const again = await upload(user, orderId, JPG, 'lagi.jpg')
     expect(again.body.status).toBe('awaiting_verification')
     expect(again.body.payment_proof.image_url).toContain('.jpg')
@@ -108,6 +117,11 @@ describe('POST /orders/{id}/cancel', () => {
     expect((await api().get('/api/v1/orders?group=done').set(as(user))).body.total).toBe(1)
     expect((await query('select count(*)::int n from notifications where read_at is null')).rows[0].n).toBe(0)
     expect((await upload(user, orderId)).body.error.code).toBe('INVALID_STATUS')
+  })
+
+  test('pembeli membatalkan pesanan menunggu bayar → stok kembali', async () => {
+    await cancel(user, orderId)
+    expect(await stockOf(product.id)).toBe(1)
   })
 
   test('sudah kirim bukti → 409; pesanan orang lain → 404', async () => {

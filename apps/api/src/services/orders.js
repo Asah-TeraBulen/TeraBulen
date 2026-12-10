@@ -1,21 +1,62 @@
-import { query } from '../config/db.js'
+import { query, tx } from '../config/db.js'
 import { env } from '../config/env.js'
+import { AppError } from '../lib/errors.js'
 import { signedUrl } from '../lib/storage.js'
 import { toStoreTime } from '../lib/time.js'
 import { UNIT_LABELS } from './products.js'
 
-// shortcut: pesanan lewat batas bayar diubah ke expired saat data pesanan dibaca, bukan oleh tugas terjadwal;
-// cukup untuk prototipe karena status hanya terlihat lewat API. Ganti dengan cron bila perlu notifikasi saat kedaluwarsa.
-export async function expireOverdue(db = { query }) {
-  await db.query(
-    `with e as (
-       update orders set status = 'expired' where status = 'awaiting_payment' and pay_before <= now() returning id, pay_before
-     ),
-     ev as (insert into order_events (order_id, status, created_at) select id, 'expired', pay_before from e),
-     -- Pesanan kedaluwarsa tidak perlu ditindaklanjuti pemilik, jadi notifikasinya tidak dihitung belum dibaca.
-     n as (update notifications set read_at = now() where order_id in (select id from e) and read_at is null)
-     select 1`,
+// Status yang sedang menahan stok pesanan: ditahan saat checkout, dilepas saat expired, cancelled, atau payment_rejected.
+export const RESERVED_STATUSES = ['awaiting_payment', 'awaiting_verification', 'processing', 'out_for_delivery', 'ready_for_pickup', 'completed']
+
+const STOCK_CHANGED = 'Stok beberapa barang berubah. Periksa keranjang lagi.'
+
+// Pemanggil sudah mengunci baris pesanan. Produk dikunci berurutan id supaya transaksi bersamaan tidak deadlock;
+// "no key update" karena insert order_items memegang kunci FK (key share) di produk yang sama.
+export async function reserveStock(db, orderId, message = STOCK_CHANGED) {
+  const { rows } = await db.query(
+    `select p.id as product_id, i.name, i.qty, p.stock as current_stock
+     from order_items i join products p on p.id = i.product_id
+     where i.order_id = $1 order by p.id for no key update of p`,
+    [orderId],
   )
+  const short = rows.filter((r) => r.current_stock < r.qty)
+  if (short.length) throw new AppError(409, 'INSUFFICIENT_STOCK', message, undefined, short)
+  await db.query(
+    `update products p set stock = p.stock - i.qty, updated_at = now() from order_items i where i.order_id = $1 and i.product_id = p.id`,
+    [orderId],
+  )
+}
+
+export async function releaseStock(db, orderIds) {
+  await db.query(
+    'select id from products where id in (select product_id from order_items where order_id = any($1)) order by id for no key update',
+    [orderIds],
+  )
+  await db.query(
+    `update products p set stock = p.stock + r.qty, updated_at = now()
+     from (select product_id, sum(qty)::int as qty from order_items where order_id = any($1) group by product_id) r
+     where r.product_id = p.id`,
+    [orderIds],
+  )
+}
+
+// Dipanggil saat data dibaca dan tiap menit dari server.js, supaya stok pesanan tak dibayar cepat kembali.
+// Update yang sama dari dua transaksi hanya mengembalikan baris di salah satunya, jadi stok tidak dilepas dua kali.
+export async function expireOverdue() {
+  await tx(async (db) => {
+    const { rows } = await db.query(
+      `update orders set status = 'expired' where status = 'awaiting_payment' and pay_before <= now() returning id, pay_before`,
+    )
+    if (!rows.length) return
+    const ids = rows.map((r) => r.id)
+    await db.query(
+      `insert into order_events (order_id, status, created_at) select id, 'expired', pay_before from orders where id = any($1)`,
+      [ids],
+    )
+    // Pesanan kedaluwarsa tidak perlu ditindaklanjuti pemilik, jadi notifikasinya tidak dihitung belum dibaca.
+    await db.query('update notifications set read_at = now() where order_id = any($1) and read_at is null', [ids])
+    await releaseStock(db, ids)
+  })
 }
 
 // Kolom baris daftar pesanan pemilik (toAdminOrderRow); dipakai dengan `from orders o join users u on u.id = o.user_id`.
@@ -171,7 +212,12 @@ export async function getAdminOrder(id, db = { query }) {
   return {
     ...order,
     customer,
-    items: order.items.map((i) => ({ ...i, current_stock: stock[i.product_id], stock_sufficient: stock[i.product_id] >= i.qty })),
+    // Stok pesanan yang sedang ditahan selalu aman; peringatan hanya untuk pesanan yang stoknya sudah dilepas.
+    items: order.items.map((i) => ({
+      ...i,
+      current_stock: stock[i.product_id],
+      stock_sufficient: RESERVED_STATUSES.includes(order.status) || stock[i.product_id] >= i.qty,
+    })),
     next_action: NEXT_ACTION[order.status]?.(order) ?? null,
   }
 }

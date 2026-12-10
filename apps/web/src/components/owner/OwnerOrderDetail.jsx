@@ -190,7 +190,7 @@ export default function OwnerOrderDetail({ orderId, onBack, onUpdated }) {
                     <tr key={item.product_id}>
                       <td className="py-3 font-medium text-navy">
                         {item.name}
-                        {!item.stock_sufficient && order.status === "awaiting_verification" && (
+                        {!item.stock_sufficient && (
                           <span className="ml-2 rounded-full bg-bad-tint px-2 py-0.5 text-[10px] font-bold text-bad">
                             Stok sisa {item.current_stock}
                           </span>

@@ -88,14 +88,6 @@ describe('email pesanan', () => {
     expect(mail.text).toContain('Kurang Rp 5.000')
   })
 
-  test('stok kurang, tidak ada email', async () => {
-    await upload()
-    sendMail.mockClear()
-    await query('update products set stock = 1 where id = $1', [product.id])
-    expect((await verify()).status).toBe(409)
-    expect(buyerCalls()).toEqual([])
-  })
-
   test('tanpa email, tidak mengirim', async () => {
     await query('update users set email = null where id = $1', [buyer.id])
     await upload()

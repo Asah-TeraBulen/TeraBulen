@@ -1,9 +1,12 @@
 import { DELIVERY_RADIUS_KM, FREE_SHIPPING_MIN, shippingFeeFor } from '../config/rules.js'
 import { distanceKm } from '../lib/geo.js'
 import { priceCart, storeLocation } from '../services/cart.js'
+import { expireOverdue } from '../services/orders.js'
 import { tierOf } from '../services/products.js'
 
 export async function validateCart(req, res) {
+  // Stok pesanan yang lewat batas bayar dikembalikan dulu supaya keranjang tidak menampilkan Habis palsu.
+  await expireOverdue()
   const { items, adjusted, subtotal } = await priceCart(req.body.items, req.user)
   res.json({
     price_tier: tierOf(req.user),
