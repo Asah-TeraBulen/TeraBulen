@@ -19,6 +19,15 @@ beforeEach(() =>
 )
 
 describe('POST /orders', () => {
+  test('antar saat toko belum diisi → 404 NOT_FOUND, pesanan tidak dibuat', async () => {
+    await query('delete from store')
+    const p = await makeProduct()
+    const r = await create(await makeUser(), delivery([{ product_id: p.id, qty: 1 }]))
+    expect(r.status).toBe(404)
+    expect(r.body.error).toMatchObject({ code: 'NOT_FOUND', message: 'Data toko belum diisi.' })
+    expect((await query('select count(*)::int as n from orders')).rows[0].n).toBe(0)
+  })
+
   test('pemilik ditolak 403 FORBIDDEN dan tidak ada pesanan dibuat', async () => {
     const owner = await makeUser({ role: 'owner' })
     const p = await makeProduct({ stock: 10 })

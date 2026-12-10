@@ -1,7 +1,7 @@
-import { query, tx } from '../config/db.js'
+import { likePattern, query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
 import { notifyCustomerOrder } from '../services/notify.js'
-import { expireOverdue, getAdminOrder, toAdminOrderRow } from '../services/orders.js'
+import { ADMIN_ORDER_COLUMNS, expireOverdue, getAdminOrder, toAdminOrderRow } from '../services/orders.js'
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
 
@@ -24,14 +24,11 @@ const STATUS_FILTERS = {
 export async function listOrders(req, res) {
   const { status, q, page, limit } = req.query
   await expireOverdue()
-  const search = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null
+  const search = likePattern(q)
   const where = `${STATUS_FILTERS[status]} and ($1::text is null or o.code ilike $1 or u.name ilike $1 or u.shop_name ilike $1)`
   const [items, totalRow, counts] = await Promise.all([
     query(
-      `select o.*, u.name as customer_name, u.shop_name,
-         (select count(*)::int from order_items i where i.order_id = o.id) as item_count,
-         (select coalesce(array_agg(i.name order by i.name), '{}') from order_items i where i.order_id = o.id) as item_names,
-         (select coalesce(jsonb_agg(e order by e.created_at, e.id), '[]') from order_events e where e.order_id = o.id) as events
+      `select ${ADMIN_ORDER_COLUMNS}
        from orders o join users u on u.id = o.user_id
        where ${where}
        order by o.created_at desc, o.id desc limit $2 offset $3`,

@@ -8,7 +8,7 @@
     "test": "vitest run",
     "seed:owner": "node --env-file-if-exists=../../.env scripts/seed-owner.js",
     "seed:demo-warung": "node --env-file-if-exists=../../.env scripts/seed-demo-warung.js",
-    "seed:product-images": "node --env-file-if-exists=../../.env scripts/upload-product-images.js"
+    "seed:images": "node --env-file-if-exists=../../.env scripts/upload-seed-images.js"
   },
   "engines": {
     "node": ">=22"

@@ -1,4 +1,4 @@
-import { query, tx } from '../config/db.js'
+import { likePattern, query, tx } from '../config/db.js'
 import { AppError } from '../lib/errors.js'
 import { toStoreTime } from '../lib/time.js'
 import { notifyCustomerApplication, notifyOwnerApplication } from '../services/notify.js'
@@ -67,7 +67,7 @@ const getAdminApplication = async (id, db = { query }) => {
 
 export async function adminList(req, res) {
   const { status, q, page, limit } = req.query
-  const params = [status, q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null]
+  const params = [status, likePattern(q)]
   const [items, counts] = await Promise.all([
     query(
       `select ${ADMIN_COLUMNS}, count(*) over ()::int as total

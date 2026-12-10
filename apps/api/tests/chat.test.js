@@ -1,10 +1,10 @@
 import request from 'supertest'
 import { describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
-import { query } from '../src/config/db.js'
+import { pool, query } from '../src/config/db.js'
 import { env } from '../src/config/env.js'
 import { LIMITS } from '../src/lib/rateLimit.js'
-import { makeUser, tokenFor } from './helpers.js'
+import { makeProduct, makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
 const as = (user) => ({ Authorization: `Bearer ${tokenFor(user)}` })
@@ -84,6 +84,29 @@ describe('/chat/*', () => {
     } finally {
       delete env.AI_SERVICE_URL
       vi.unstubAllGlobals()
+    }
+  })
+
+  test('riwayat dengan banyak balasan bot memakai satu query produk dan tetap menerima payload lama', async () => {
+    const user = await makeUser()
+    const a = await makeProduct({ name: 'Gula', retail_price: 15000 })
+    const b = await makeProduct({ name: 'Teh', retail_price: 5000 })
+    const payloads = [
+      { products: [a.id] },
+      { products: [{ id: b.id }] },
+      { products: [a.id], parsed_order: [{ query: 'teh 2', product_id: b.id, requested_qty: 2 }] },
+    ]
+    for (const payload of payloads) {
+      await query(`insert into chat_messages (user_id, role, intent, text, payload) values ($1, 'bot', 'product_info', 'x', $2)`, [user.id, JSON.stringify(payload)])
+    }
+    const spy = vi.spyOn(pool, 'query')
+    try {
+      const r = await api().get('/api/v1/chat/history').set(as(user))
+      expect(r.body.map((m) => m.products.map((p) => p.name))).toEqual([['Gula'], ['Teh'], ['Gula']])
+      expect(r.body[2].parsed_order[0]).toMatchObject({ product: { id: b.id }, qty: 2, subtotal: 10000 })
+      expect(spy.mock.calls.filter(([sql]) => String(sql).includes('from products')).length).toBe(1)
+    } finally {
+      spy.mockRestore()
     }
   })
 })

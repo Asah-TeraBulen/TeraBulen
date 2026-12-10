@@ -282,22 +282,28 @@ export default function OwnerOrderDetail({ orderId, onBack, onUpdated }) {
 
           {order.payment_proof ? (
             <>
-              <img
-                src={order.payment_proof.image_url}
-                alt={`Bukti bayar ${order.code}`}
-                className="aspect-[4/5] w-full rounded-2xl bg-cream object-contain"
-              />
+              {order.payment_proof.image_url ? (
+                <img
+                  src={order.payment_proof.image_url}
+                  alt={`Bukti bayar ${order.code}`}
+                  className="aspect-[4/5] w-full rounded-2xl bg-cream object-contain"
+                />
+              ) : (
+                <p className="rounded-2xl bg-cream p-5 text-sm text-meta">Foto bukti belum bisa dimuat. Muat ulang halaman.</p>
+              )}
               <p className="mt-3 text-xs text-meta">
                 Dikirim {formatDateTime(order.payment_proof.uploaded_at)}
               </p>
-              <button
-                type="button"
-                onClick={() => setZoomProof(true)}
-                className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-navy hover:underline"
-              >
-                <Maximize2 size={14} />
-                Buka ukuran penuh
-              </button>
+              {order.payment_proof.image_url && (
+                <button
+                  type="button"
+                  onClick={() => setZoomProof(true)}
+                  className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-navy hover:underline"
+                >
+                  <Maximize2 size={14} />
+                  Buka ukuran penuh
+                </button>
+              )}
             </>
           ) : (
             <div className="flex aspect-[4/5] w-full flex-col items-center justify-center rounded-2xl bg-cream text-meta">

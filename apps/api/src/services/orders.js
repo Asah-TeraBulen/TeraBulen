@@ -10,10 +10,19 @@ export async function expireOverdue(db = { query }) {
   await db.query(
     `with e as (
        update orders set status = 'expired' where status = 'awaiting_payment' and pay_before <= now() returning id, pay_before
-     )
-     insert into order_events (order_id, status, created_at) select id, 'expired', pay_before from e`,
+     ),
+     ev as (insert into order_events (order_id, status, created_at) select id, 'expired', pay_before from e),
+     -- Pesanan kedaluwarsa tidak perlu ditindaklanjuti pemilik, jadi notifikasinya tidak dihitung belum dibaca.
+     n as (update notifications set read_at = now() where order_id in (select id from e) and read_at is null)
+     select 1`,
   )
 }
+
+// Kolom baris daftar pesanan pemilik (toAdminOrderRow); dipakai dengan `from orders o join users u on u.id = o.user_id`.
+export const ADMIN_ORDER_COLUMNS = `o.*, u.name as customer_name, u.shop_name,
+  (select count(*)::int from order_items i where i.order_id = o.id) as item_count,
+  (select coalesce(array_agg(i.name order by i.name), '{}') from order_items i where i.order_id = o.id) as item_names,
+  (select coalesce(jsonb_agg(e order by e.created_at, e.id), '[]') from order_events e where e.order_id = o.id) as events`
 
 const DELIVERY_STEPS = ['created', 'proof_uploaded', 'verified', 'prepared', 'out_for_delivery', 'completed']
 const PICKUP_STEPS = ['created', 'proof_uploaded', 'verified', 'prepared', 'ready_for_pickup', 'completed']
@@ -127,7 +136,11 @@ export async function getOrder(id, userId = null, db = { query }) {
     timeline: timeline(o, o.events),
     // Bukti terbaru saja; URL bertanda tangan berlaku 1 jam karena bucket bukti bayar privat.
     payment_proof: o.proof && {
-      image_url: await signedUrl(env.STORAGE_BUCKET_PROOFS, o.proof.image_path),
+      // Storage sempat gagal → null, supaya pemilik tetap bisa memverifikasi dan halaman bisa dimuat ulang.
+      image_url: await signedUrl(env.STORAGE_BUCKET_PROOFS, o.proof.image_path).catch((err) => {
+        console.error('URL bukti bayar gagal dibuat:', err.message)
+        return null
+      }),
       uploaded_at: toStoreTime(o.proof.uploaded_at),
     },
     rejection: rejectionOf(o, o.events),

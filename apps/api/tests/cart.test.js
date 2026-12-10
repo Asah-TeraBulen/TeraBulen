@@ -88,6 +88,12 @@ describe('POST /delivery/check', () => {
     expect(r.body).toMatchObject({ distance_km: 5.56, deliverable: false })
   })
 
+  test('toko belum diisi → 404 NOT_FOUND', async () => {
+    const r = await check({ lat: -6.9, lng: 107.7, subtotal: 0 }, await makeUser())
+    expect(r.status).toBe(404)
+    expect(r.body.error).toMatchObject({ code: 'NOT_FOUND', message: 'Data toko belum diisi.' })
+  })
+
   test('tamu → 401; koordinat salah → 422', async () => {
     expect((await check({ lat: -6.9, lng: 107.7, subtotal: 0 })).status).toBe(401)
     const r = await check({ lat: 100, lng: 107.7, subtotal: 0 }, await makeUser())

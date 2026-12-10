@@ -1,8 +1,6 @@
-import { query } from '../config/db.js'
 import { DELIVERY_RADIUS_KM, FREE_SHIPPING_MIN, shippingFeeFor } from '../config/rules.js'
-import { AppError } from '../lib/errors.js'
 import { distanceKm } from '../lib/geo.js'
-import { priceCart } from '../services/cart.js'
+import { priceCart, storeLocation } from '../services/cart.js'
 import { tierOf } from '../services/products.js'
 
 export async function validateCart(req, res) {
@@ -19,9 +17,7 @@ export async function validateCart(req, res) {
 
 export async function checkDelivery(req, res) {
   const { lat, lng, subtotal } = req.body
-  const { rows } = await query('select lat, lng from store where id = 1')
-  if (!rows[0]) throw new AppError(404, 'NOT_FOUND', 'Data toko belum diisi.')
-  const distance_km = distanceKm(rows[0], { lat, lng })
+  const distance_km = distanceKm(await storeLocation(), { lat, lng })
   const shipping_fee = shippingFeeFor(subtotal)
   res.json({
     distance_km,

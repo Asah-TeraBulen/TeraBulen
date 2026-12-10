@@ -6,7 +6,7 @@ import { AppError } from '../lib/errors.js'
 import { distanceKm } from '../lib/geo.js'
 import { deleteObject, uploadObject } from '../lib/storage.js'
 import { toStoreTime } from '../lib/time.js'
-import { priceCart } from '../services/cart.js'
+import { priceCart, storeLocation } from '../services/cart.js'
 import { expireOverdue, getOrder, toOrderSummary } from '../services/orders.js'
 import { PRODUCT_COLUMNS, tierOf, toProduct } from '../services/products.js'
 import { normalizePhone } from '../services/users.js'
@@ -27,9 +27,7 @@ export async function createOrder(req, res) {
 
     let distance = null
     if (fulfillment === 'delivery') {
-      const store = (await db.query('select lat, lng from store where id = 1')).rows[0]
-      if (!store) throw new AppError(404, 'NOT_FOUND', 'Data toko belum diisi.')
-      distance = distanceKm(store, { lat, lng })
+      distance = distanceKm(await storeLocation(db), { lat, lng })
       if (distance > DELIVERY_RADIUS_KM) {
         throw new AppError(422, 'OUT_OF_DELIVERY_RANGE', `Alamat di luar jangkauan antar ${DELIVERY_RADIUS_KM} km. Pilih ambil di toko.`, 'lat')
       }

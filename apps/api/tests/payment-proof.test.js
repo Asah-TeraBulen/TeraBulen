@@ -2,6 +2,7 @@ import request from 'supertest'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
+import { signedUrl } from '../src/lib/storage.js'
 import { makeProduct, makeUser, tokenFor } from './helpers.js'
 
 // Storage asli tidak dipanggil di tes; parsing multipart dan cek jenis file tetap kode asli.
@@ -77,5 +78,21 @@ describe('POST /orders/{id}/payment-proof', () => {
   test('pesanan orang lain → 404; tamu → 401', async () => {
     expect((await upload(await makeUser(), orderId)).status).toBe(404)
     expect((await api().post(`/api/v1/orders/${orderId}/payment-proof`).attach('image', PNG, 'b.png')).status).toBe(401)
+  })
+
+  test('URL bukti gagal dibuat → detail pembeli dan pemilik tetap 200 dengan image_url null', async () => {
+    await upload(user, orderId)
+    signedUrl.mockRejectedValueOnce(new Error('Supabase Storage 503'))
+    const r = await api().get(`/api/v1/orders/${orderId}`).set(as(user))
+    expect(r.status).toBe(200)
+    expect(r.body.status).toBe('awaiting_verification')
+    expect(r.body.payment_proof).toMatchObject({ image_url: null, uploaded_at: expect.any(String) })
+
+    const owner = await makeUser({ role: 'owner', phone: '6281299999999' })
+    signedUrl.mockRejectedValueOnce(new Error('Supabase Storage 503'))
+    const admin = await api().get(`/api/v1/admin/orders/${orderId}`).set(as(owner))
+    expect(admin.status).toBe(200)
+    expect(admin.body.payment_proof.image_url).toBeNull()
+    expect(admin.body.next_action).toBe('verify')
   })
 })

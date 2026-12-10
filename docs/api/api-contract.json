@@ -3,7 +3,7 @@
   "info": {
     "title": "Tera Bulen API",
     "version": "0.4.0",
-    "description": "API contract MVP Grosir Tera Bulen (tim A26-CS075). Disusun dari wireframe docs/mockup v0.2.\n\nKeputusan:\n- Auth: access token JWT di header `Authorization: Bearer`, berlaku 15 menit. Klaim: sub, role, exp. Web menyimpannya di memori (state JS), bukan di localStorage. role dan price_tier tetap dibaca dari database di setiap request.\n- Refresh token: string acak 256-bit di cookie `tb_refresh` (HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure bila lewat HTTPS). Server hanya menyimpan hash SHA-256-nya. Sesi berlaku 30 hari sejak login dan tidak diperpanjang oleh refresh. Setiap /auth/refresh memutar token (token lama langsung tidak berlaku); bila token lama dipakai lagi, semua token turunan dari login yang sama dicabut (tanda token dicuri). /auth/logout mencabut token sesi itu.\n- Alur web: saat halaman dibuka, panggil /auth/refresh untuk memulihkan sesi; bila request mendapat 401 UNAUTHORIZED, panggil /auth/refresh sekali lalu ulangi request; bila refresh 401, anggap keluar. Web dan API harus satu site (web meneruskan /api/v1 ke API) agar cookie SameSite=Strict ikut terkirim; fetch memakai credentials: 'include'.\n- Keranjang: localStorage di klien; server hanya memvalidasi (/cart/validate).\n- Ongkir: gratis bila subtotal >= Rp 50.000, selain itu Rp 10.000. Radius antar 5 km (haversine dari koordinat browser / pin peta).\n- Batas bayar: 1 jam sejak pesanan dibuat; lewat itu status awaiting_payment → expired (tugas terjadwal).\n- Stok dipotong hanya saat pemilik menerima pembayaran (/admin/orders/{id}/verify), dicek ulang saat itu.\n- Notifikasi pemilik: polling /admin/notifications/count tiap 30 detik.\n- Dua harga (data IPOS): harga_eceran → retail_price, harga_warung → wholesale_price. Pembeli mendapat harga warung hanya setelah pengajuan akun warung disetujui pemilik (opsi B). Tamu dan akun eceran melihat harga eceran; wholesale_price tidak dikirim ke mereka.\n- Identitas data: products.code = kode_item IPOS (mis. SEMB027), categories.code = kode_jenis (MKN, MNM, CAM, RKK, DET), unit = PCS/BKS/RCG. Seed dari data/synthetic/katalog_produk_terabulen.csv; nama tampil dirapikan, nama asli disimpan di ipos_name; foto awal ada di database/seeds/product-images/{code}.webp dan diunggah ke Supabase Storage (bucket produk) lewat `npm run seed:product-images`, yang mengisi image_url dengan URL publik; produk tanpa foto image_url = null; low_stock_threshold 10.\n- Kategori Rokok (RKK): pemilik memutuskan rokok boleh dijual lewat situs (21-11-2026). Produk RKK di-seed dengan is_active = true seperti kategori lain.\n- Login: body memakai `identifier` (nomor HP atau email terkonfirmasi), menggantikan `phone` (v0.4.0).\n\nKonvensi: uang integer rupiah; waktu ISO 8601 dengan offset zona toko; paging {items, page, limit, total}; error {error: {code, message, field?, details?}}."
+    "description": "API contract MVP Grosir Tera Bulen (tim A26-CS075). Disusun dari wireframe docs/mockup v0.2.\n\nKeputusan:\n- Auth: access token JWT di header `Authorization: Bearer`, berlaku 15 menit. Klaim: sub, role, exp. Web menyimpannya di memori (state JS), bukan di localStorage. role dan price_tier tetap dibaca dari database di setiap request.\n- Refresh token: string acak 256-bit di cookie `tb_refresh` (HttpOnly; SameSite=Strict; Path=/api/v1/auth; Secure bila lewat HTTPS). Server hanya menyimpan hash SHA-256-nya. Sesi berlaku 30 hari sejak login dan tidak diperpanjang oleh refresh. Setiap /auth/refresh memutar token (token lama langsung tidak berlaku); bila token lama dipakai lagi, semua token turunan dari login yang sama dicabut (tanda token dicuri). /auth/logout mencabut token sesi itu.\n- Alur web: saat halaman dibuka, panggil /auth/refresh untuk memulihkan sesi; bila request mendapat 401 UNAUTHORIZED, panggil /auth/refresh sekali lalu ulangi request; bila refresh 401, anggap keluar. Web dan API harus satu site (web meneruskan /api/v1 ke API) agar cookie SameSite=Strict ikut terkirim; fetch memakai credentials: 'include'.\n- Keranjang: localStorage di klien; server hanya memvalidasi (/cart/validate).\n- Ongkir: gratis bila subtotal >= Rp 50.000, selain itu Rp 10.000. Radius antar 5 km (haversine dari koordinat browser / pin peta).\n- Batas bayar: 1 jam sejak pesanan dibuat; lewat itu status awaiting_payment → expired (tugas terjadwal).\n- Stok dipotong hanya saat pemilik menerima pembayaran (/admin/orders/{id}/verify), dicek ulang saat itu.\n- Notifikasi pemilik: polling /admin/notifications/count tiap 30 detik.\n- Dua harga (data IPOS): harga_eceran → retail_price, harga_warung → wholesale_price. Pembeli mendapat harga warung hanya setelah pengajuan akun warung disetujui pemilik (opsi B). Tamu dan akun eceran melihat harga eceran; wholesale_price tidak dikirim ke mereka.\n- Identitas data: products.code = kode_item IPOS (mis. SEMB027), categories.code = kode_jenis (MKN, MNM, CAM, RKK, DET), unit = PCS/BKS/RCG. Seed dari data/synthetic/katalog_produk_terabulen.csv; nama tampil dirapikan, nama asli disimpan di ipos_name; foto awal ada di database/seeds/product-images/{code}.webp dan diunggah ke Supabase Storage (bucket produk) lewat `npm run seed:images`, yang mengisi image_url dengan URL publik; produk tanpa foto image_url = null; low_stock_threshold 10.\n- Kategori Rokok (RKK): pemilik memutuskan rokok boleh dijual lewat situs (21-11-2026). Produk RKK di-seed dengan is_active = true seperti kategori lain.\n- Login: body memakai `identifier` (nomor HP atau email terkonfirmasi), menggantikan `phone` (v0.4.0).\n\nKonvensi: uang integer rupiah; waktu ISO 8601 dengan offset zona toko; paging {items, page, limit, total}; error {error: {code, message, field?, details?}}."
   },
   "servers": [
     {
@@ -3918,6 +3918,10 @@
           "qris_merchant_name": {
             "type": "string"
           },
+          "hero_image_url": {
+            "type": ["string", "null"],
+            "description": "URL publik gambar hero beranda di Supabase Storage. null bila belum ada; web menampilkan hero tanpa gambar."
+          },
           "delivery_radius_km": {
             "type": "number",
             "const": 5
@@ -3946,6 +3950,7 @@
           "lng",
           "whatsapp",
           "qris_image_url",
+          "hero_image_url",
           "delivery_radius_km",
           "free_shipping_min",
           "shipping_fee",
@@ -4242,7 +4247,11 @@
         "type": "object",
         "properties": {
           "image_url": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "URL sementara (1 jam). null bila URL sementara gagal dibuat; muat ulang untuk mencoba lagi."
           },
           "uploaded_at": {
             "type": "string",

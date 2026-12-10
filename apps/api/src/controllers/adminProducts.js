@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { query } from '../config/db.js'
+import { likePattern, query } from '../config/db.js'
 import { env } from '../config/env.js'
 import { AppError } from '../lib/errors.js'
 import { deleteObject, publicUrl, uploadObject } from '../lib/storage.js'
@@ -29,7 +29,7 @@ export async function listProducts(req, res) {
     and ($1::text is null or p.name ilike $1 or p.ipos_name ilike $1 or p.code ilike $1)
     and ($2::bigint is null or p.category_id = $2)
     and (not $3 or p.stock <= p.low_stock_threshold)`
-  const params = [q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null, category ?? null, low_stock ?? false]
+  const params = [likePattern(q), category ?? null, low_stock ?? false]
   const [items, count] = await Promise.all([
     query(
       `select ${ADMIN_PRODUCT_COLUMNS} from products p join categories c on c.id = p.category_id

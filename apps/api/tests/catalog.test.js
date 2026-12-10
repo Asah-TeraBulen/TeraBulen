@@ -1,7 +1,7 @@
 import request from 'supertest'
 import { describe, expect, test } from 'vitest'
 import { createApp } from '../src/app.js'
-import { query } from '../src/config/db.js'
+import { likePattern, query } from '../src/config/db.js'
 import { isOpenNow } from '../src/controllers/catalog.js'
 import { makeCategory, makeProduct, makeUser, tokenFor } from './helpers.js'
 
@@ -26,6 +26,7 @@ describe('GET /store', () => {
       whatsapp: '628100',
       opening_hours: everyDay,
       qris_image_url: '/qris.png',
+      hero_image_url: null,
       delivery_radius_km: 5,
       free_shipping_min: 50000,
       shipping_fee: 10000,
@@ -160,4 +161,10 @@ test('GET /analytics/top-products dari riwayat IPOS', async () => {
   expect(r.body).toMatchObject({ period_days: null, source: 'ipos_history' })
   expect(r.body.items.map((p) => [p.name, p.sold_qty])).toEqual([['B', 99], ['A', 10]])
   expect((await api().get('/api/v1/analytics/top-products?limit=21')).status).toBe(422)
+})
+
+test('likePattern meng-escape wildcard ILIKE; kosong → null', () => {
+  expect(likePattern('50%_a\\')).toBe('%50\\%\\_a\\\\%')
+  expect(likePattern('')).toBeNull()
+  expect(likePattern(undefined)).toBeNull()
 })

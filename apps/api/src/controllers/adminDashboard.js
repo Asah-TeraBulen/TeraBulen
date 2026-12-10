@@ -1,6 +1,6 @@
 import { query } from '../config/db.js'
 import { toStoreTime } from '../lib/time.js'
-import { expireOverdue, toAdminOrderRow } from '../services/orders.js'
+import { ADMIN_ORDER_COLUMNS, expireOverdue, toAdminOrderRow } from '../services/orders.js'
 import { ADMIN_PRODUCT_COLUMNS, toAdminProduct } from '../services/products.js'
 import { getTopProducts } from './catalog.js'
 
@@ -8,10 +8,7 @@ export async function getDashboard(req, res) {
   await expireOverdue()
   const [pendingOrders, lowStock, topProducts, counts] = await Promise.all([
     query(
-      `select o.*, u.name as customer_name, u.shop_name,
-         (select count(*)::int from order_items i where i.order_id = o.id) as item_count,
-         (select coalesce(array_agg(i.name order by i.name), '{}') from order_items i where i.order_id = o.id) as item_names,
-         (select coalesce(jsonb_agg(e order by e.created_at, e.id), '[]') from order_events e where e.order_id = o.id) as events
+      `select ${ADMIN_ORDER_COLUMNS}
        from orders o join users u on u.id = o.user_id
        where o.status = 'awaiting_verification'
        order by o.created_at desc, o.id desc`,
