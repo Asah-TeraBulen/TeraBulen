@@ -3,7 +3,10 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from services.ai.rag import rag_chat
+try:
+    from .rag import rag_chat
+except ImportError:
+    from rag import rag_chat
 
 app = FastAPI(
     title="Chatbot Grosir Tera Bulen",
