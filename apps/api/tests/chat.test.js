@@ -4,7 +4,7 @@ import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
 import { env } from '../src/config/env.js'
 import { LIMITS } from '../src/lib/rateLimit.js'
-import { makeProduct, makeUser, tokenFor } from './helpers.js'
+import { makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
 const as = (user) => ({ Authorization: `Bearer ${tokenFor(user)}` })
@@ -18,32 +18,47 @@ describe('/chat/*', () => {
     expect(r.body.error.code).toBe('CHAT_UNAVAILABLE')
   })
 
-  test('proxy AI memvalidasi harga/stok produk dari DB dan menyimpan riwayat chat', async () => {
-    const user = await makeUser({ price_tier: 'wholesale' })
-    const p = await makeProduct({ name: 'Indomie', retail_price: 3000, wholesale_price: 2700, stock: 4 })
+  test('proxy AI mengirim pesan + riwayat ke layanan AE dan menyimpan balasan', async () => {
+    const user = await makeUser()
     env.AI_SERVICE_URL = 'http://ai.test'
-    vi.stubGlobal('fetch', async () =>
-      new Response(
-        JSON.stringify({
-          intent: 'order_parse',
-          text: 'Ini daftar belanjaanmu:',
-          product_ids: [p.id],
-          parsed_order: [{ query: 'indomie 10', product_id: p.id, requested_qty: 10 }],
-        }),
-        { status: 200 },
-      ),
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ status: 'success', message: 'x', reply: 'Ada, **kak**.' }), { status: 200 }),
     )
-
+    vi.stubGlobal('fetch', fetchMock)
     try {
-      const sent = await api().post('/api/v1/chat/messages').set(as(user)).send({ text: 'beli indomie 10' })
-      expect(sent.status).toBe(200)
-      expect(sent.body).toMatchObject({ role: 'bot', intent: 'order_parse' })
-      expect(sent.body.products[0]).toMatchObject({ id: p.id, price: 2700 })
-      expect(sent.body.parsed_order[0]).toMatchObject({ status: 'low_stock', requested_qty: 10, qty: 4, subtotal: 10800 })
+      const first = await api().post('/api/v1/chat/messages').set(as(user)).send({ text: 'ada indomie?' })
+      expect(first.status).toBe(200)
+      expect(first.body).toMatchObject({ role: 'bot', text: 'Ada, kak.', intent: null, products: [], parsed_order: null })
+
+      await api().post('/api/v1/chat/messages').set(as(user)).send({ text: 'harganya?' })
+      const [url, init] = fetchMock.mock.calls[1]
+      expect(url).toBe('http://ai.test/api/v1/chat')
+      expect(JSON.parse(init.body)).toEqual({
+        message: 'harganya?',
+        chat_history: [
+          { role: 'user', content: 'ada indomie?' },
+          { role: 'assistant', content: 'Ada, kak.' },
+        ],
+      })
 
       const hist = await api().get('/api/v1/chat/history').set(as(user))
-      expect(hist.status).toBe(200)
-      expect(hist.body.map((m) => m.role)).toEqual(['user', 'bot'])
+      expect(hist.body.map((m) => m.role)).toEqual(['user', 'bot', 'user', 'bot'])
+    } finally {
+      delete env.AI_SERVICE_URL
+      vi.unstubAllGlobals()
+    }
+  })
+
+  test('layanan AE membalas status error (HTTP 200) → 503 dan pesan tidak disimpan', async () => {
+    const user = await makeUser()
+    env.AI_SERVICE_URL = 'http://ai.test'
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ status: 'error', message: 'gangguan' }), { status: 200 }))
+    try {
+      const r = await api().post('/api/v1/chat/messages').set(as(user)).send({ text: 'Halo' })
+      expect(r.status).toBe(503)
+      expect(r.body.error.code).toBe('CHAT_UNAVAILABLE')
+      const { rows } = await query(`select count(*)::int as n from chat_messages where user_id = $1`, [user.id])
+      expect(rows[0].n).toBe(0)
     } finally {
       delete env.AI_SERVICE_URL
       vi.unstubAllGlobals()
@@ -53,7 +68,7 @@ describe('/chat/*', () => {
   test(`lebih dari ${LIMITS.chat.max} pesan per 10 menit → 429 tanpa memanggil AI dan tanpa menyimpan pesan`, async () => {
     const user = await makeUser()
     env.AI_SERVICE_URL = 'http://ai.test'
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ intent: 'greeting', text: 'Halo' }), { status: 200 }))
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: 'success', reply: 'Halo' }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     try {
       for (let i = 0; i < LIMITS.chat.max; i++) {

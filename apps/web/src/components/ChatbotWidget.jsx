@@ -143,7 +143,7 @@ export default function ChatbotWidget() {
               className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
             >
               <div
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
+                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-line ${
                   msg.role === "user"
                     ? "bg-navy text-white"
                     : "border border-line bg-white text-navy"
@@ -241,6 +241,7 @@ export default function ChatbotWidget() {
         >
           <input
             type="text"
+            maxLength={500}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ketik nama barang atau pertanyaan..."

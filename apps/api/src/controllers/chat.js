@@ -109,18 +109,24 @@ function toChatMessage(row, hydrated) {
   }
 }
 
+// Layanan AE: POST {AI_SERVICE_URL}/api/v1/chat {message, chat_history} → {status, reply}. Lihat docs/api/internal-ai.md.
 async function callAiService(text, user) {
   if (!env.AI_SERVICE_URL) {
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Layanan asisten toko sedang tidak tersedia.')
   }
+  const { rows } = await query(
+    `select role, text from chat_messages where user_id = $1 order by created_at desc, id desc limit 10`,
+    [user.id],
+  )
+  const chat_history = rows.reverse().map((r) => ({ role: r.role === 'bot' ? 'assistant' : 'user', content: r.text }))
   const headers = { 'Content-Type': 'application/json' }
   if (env.AI_INTERNAL_KEY) headers['X-Internal-Key'] = env.AI_INTERNAL_KEY
   let res
   try {
-    res = await fetch(`${env.AI_SERVICE_URL}/chat`, {
+    res = await fetch(`${env.AI_SERVICE_URL}/api/v1/chat`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ user_id: user.id, price_tier: user.price_tier, text }),
+      body: JSON.stringify({ message: text, chat_history }),
       signal: AbortSignal.timeout(15_000),
     })
   } catch {
@@ -130,16 +136,15 @@ async function callAiService(text, user) {
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Layanan asisten toko sedang sibuk. Coba lagi nanti.')
   }
   const data = await res.json().catch(() => null)
-  if (!data || typeof data.text !== 'string' || !data.text.trim()) {
+  // Layanan AE membalas 200 juga saat gagal, dengan status "error".
+  if (data?.status !== 'success' || typeof data.reply !== 'string' || !data.reply.trim()) {
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Balasan asisten toko tidak valid. Coba lagi nanti.')
   }
   return {
-    intent: INTENTS.has(data.intent) ? data.intent : 'out_of_scope',
-    text: data.text.trim(),
-    payload: {
-      products: data.products ?? data.product_ids ?? [],
-      parsed_order: data.parsed_order ?? null,
-    },
+    intent: INTENTS.has(data.intent) ? data.intent : null,
+    // Widget menampilkan teks polos; buang penanda tebal markdown dari LLM.
+    text: data.reply.replace(/\*\*(.+?)\*\*/g, '$1').trim(),
+    payload: { products: [], parsed_order: null },
   }
 }
 

@@ -5,7 +5,7 @@ import { validate } from '../lib/validate.js'
 import { requireAuth } from '../middlewares/auth.js'
 
 const messageBody = z.object({
-  text: z.string().trim().min(1).max(1000),
+  text: z.string().trim().min(1).max(500),
 })
 
 const historyQuery = z.object({
