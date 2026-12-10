@@ -7,6 +7,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "lint": "eslint .",
     "mock": "prism mock -p 4010 ../../docs/api/api-contract.json"
   },
   "dependencies": {
@@ -17,10 +18,15 @@
     "react-router": "^8.5.2"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@stoplight/prism-cli": "^5.16.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.8",

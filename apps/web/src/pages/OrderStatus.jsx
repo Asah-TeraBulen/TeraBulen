@@ -237,8 +237,11 @@ export default function OrderStatus() {
                   <p className="text-xs text-meta">
                     {formatDateTime(order.payment_proof.uploaded_at)}
                   </p>
+                  {!order.payment_proof.image_url && (
+                    <p className="mt-1 text-xs text-meta">Foto bukti belum bisa dimuat. Muat ulang halaman.</p>
+                  )}
                 </div>
-                {order.payment_proof.image_url ? (
+                {order.payment_proof.image_url && (
                   <a
                     href={order.payment_proof.image_url}
                     target="_blank"
@@ -247,8 +250,6 @@ export default function OrderStatus() {
                   >
                     Lihat
                   </a>
-                ) : (
-                  <p className="max-w-36 text-right text-xs text-meta">Foto bukti belum bisa dimuat. Muat ulang halaman.</p>
                 )}
               </section>
             )}
