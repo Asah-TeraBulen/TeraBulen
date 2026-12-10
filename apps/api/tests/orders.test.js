@@ -114,6 +114,16 @@ describe('POST /orders', () => {
 })
 
 describe('membaca pesanan', () => {
+  test('halaman setelah halaman terakhir: items kosong, total tetap jumlah pesanan di grup itu', async () => {
+    const user = await makeUser()
+    const p = await makeProduct()
+    await create(user, pickup([{ product_id: p.id, qty: 1 }]))
+    const done = await create(user, pickup([{ product_id: p.id, qty: 1 }]))
+    await query(`update orders set status = 'completed' where id = $1`, [done.body.id])
+    const r = await api().get('/api/v1/orders?group=active&page=2&limit=1').set(as(user))
+    expect(r.body).toMatchObject({ items: [], page: 2, limit: 1, total: 1 })
+  })
+
   test('pesanan orang lain → 404; tamu → 401', async () => {
     const p = await makeProduct()
     const r = await create(await makeUser(), pickup([{ product_id: p.id, qty: 1 }]))

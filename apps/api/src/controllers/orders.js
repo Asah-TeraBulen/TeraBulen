@@ -73,16 +73,21 @@ export async function listMyOrders(req, res) {
   const { group, page, limit } = req.query
   await expireOverdue()
   // group=done: selesai atau kedaluwarsa; group lain: pesanan yang masih berjalan.
-  const { rows } = await query(
-    `select o.*, count(*) over ()::int as total,
-       (select count(*)::int from order_items i where i.order_id = o.id) as item_count,
-       (select jsonb_agg(e order by e.created_at, e.id) from order_events e where e.order_id = o.id) as events
-     from orders o
-     where o.user_id = $1 and (o.status in ('completed', 'expired')) = ($2 = 'done')
-     order by o.created_at desc, o.id desc limit $3 offset $4`,
-    [req.user.id, group, limit, (page - 1) * limit],
-  )
-  res.json({ items: rows.map(toOrderSummary), page, limit, total: rows[0]?.total ?? 0 })
+  const where = `o.user_id = $1 and (o.status in ('completed', 'expired')) = ($2 = 'done')`
+  // total dari query terpisah: count(*) over () bernilai 0 di halaman setelah halaman terakhir.
+  const [items, count] = await Promise.all([
+    query(
+      `select o.*,
+         (select count(*)::int from order_items i where i.order_id = o.id) as item_count,
+         (select jsonb_agg(e order by e.created_at, e.id) from order_events e where e.order_id = o.id) as events
+       from orders o
+       where ${where}
+       order by o.created_at desc, o.id desc limit $3 offset $4`,
+      [req.user.id, group, limit, (page - 1) * limit],
+    ),
+    query(`select count(*)::int as total from orders o where ${where}`, [req.user.id, group]),
+  ])
+  res.json({ items: items.rows.map(toOrderSummary), page, limit, total: count.rows[0].total })
 }
 
 // "Pesan lagi": harga dan stok terkini; produk yang sudah disembunyikan/dihapus dilewati.

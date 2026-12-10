@@ -68,14 +68,15 @@ const getAdminApplication = async (id, db = { query }) => {
 export async function adminList(req, res) {
   const { status, q, page, limit } = req.query
   const params = [status, likePattern(q)]
-  const [items, counts] = await Promise.all([
+  const from = `from wholesale_applications w join users u on u.id = w.user_id
+       where w.status = $1 and ($2::text is null or u.name ilike $2 or w.shop_name ilike $2 or u.phone ilike $2)`
+  const [items, total, counts] = await Promise.all([
     query(
-      `select ${ADMIN_COLUMNS}, count(*) over ()::int as total
-       from wholesale_applications w join users u on u.id = w.user_id
-       where w.status = $1 and ($2::text is null or u.name ilike $2 or w.shop_name ilike $2 or u.phone ilike $2)
+      `select ${ADMIN_COLUMNS} ${from}
        order by w.submitted_at desc, w.id desc limit $3 offset $4`,
       [...params, limit, (page - 1) * limit],
     ),
+    query(`select count(*)::int as total ${from}`, params),
     query(
       `select count(*) filter (where status = 'pending')::int as pending,
               count(*) filter (where status = 'approved')::int as approved,
@@ -87,7 +88,7 @@ export async function adminList(req, res) {
     items: items.rows.map(toAdminApplication),
     page,
     limit,
-    total: items.rows[0]?.total ?? 0,
+    total: total.rows[0].total,
     counts: counts.rows[0],
   })
 }

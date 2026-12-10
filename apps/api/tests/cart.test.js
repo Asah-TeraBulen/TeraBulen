@@ -12,6 +12,20 @@ const validateCart = (items, user) => {
 }
 
 describe('POST /cart/validate', () => {
+  test('product_id di luar jangkauan atau berupa string → 422 di /cart/validate dan /orders', async () => {
+    const user = await makeUser()
+    const huge = { items: [{ product_id: 1e20, qty: 1 }] }
+    const v = await validateCart(huge.items)
+    expect(v.status).toBe(422)
+    expect(v.body.error.field).toBe('items.0.product_id')
+    const o = await api()
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${tokenFor(user)}`)
+      .send({ ...huge, fulfillment: 'pickup', recipient_name: 'Siti', recipient_phone: '081234567890' })
+    expect(o.status).toBe(422)
+    expect((await validateCart([{ product_id: '5', qty: 1 }])).status).toBe(422)
+  })
+
   test('harga eceran untuk tamu, subtotal dan sisa menuju gratis ongkir', async () => {
     const p = await makeProduct({ retail_price: 5000, wholesale_price: 4500 })
     const r = await validateCart([{ product_id: p.id, qty: 3 }])
