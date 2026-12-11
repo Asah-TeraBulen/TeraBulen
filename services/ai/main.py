@@ -6,8 +6,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from .chatbot import muat_chatbot
-
+if __package__:
+    from .chatbot import muat_chatbot
+else:
+    from chatbot import muat_chatbot
 
 app = FastAPI(
     title="Chatbot Grosir Tera Bulen",

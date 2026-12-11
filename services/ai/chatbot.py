@@ -6,10 +6,19 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
-from . import preprocessing as P
-from .pencarian import PencarianProduk
-from . import llm as L
-from .database import load_catalog_records, load_store_whatsapp
+if __package__:
+    if __package__:
+        from . import preprocessing as P
+    else:
+        import preprocessing as P
+    from .pencarian import PencarianProduk
+    from . import llm as L
+    from .database import load_catalog_records, load_store_whatsapp
+else:
+    import preprocessing as P
+    from pencarian import PencarianProduk
+    import llm as L
+    from database import load_catalog_records, load_store_whatsapp
 
 rp = lambda x: "Rp" + f"{int(x):,}".replace(",", ".")
 SATUAN_USER = {"pcs": "PCS", "biji": "PCS", "buah": "PCS", "bks": "BKS", "bungkus": "BKS",
