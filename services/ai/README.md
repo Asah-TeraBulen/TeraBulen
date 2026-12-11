@@ -156,6 +156,29 @@ Dokumentasi Swagger digunakan untuk melihat spesifikasi endpoint dan mencoba req
 
 Struktur layanan AI berada di direktori `services/ai/`.
 
+### 7.1 Konfigurasi Deployment
+
+Layanan AI dideploy menggunakan Vercel dengan konfigurasi berikut:
+
+| Konfigurasi | Nilai |
+|---|---|
+| Framework Preset | FastAPI |
+| Root Directory | `services/ai` |
+| Build Command | `pip install -r requirements.txt` |
+| Production Branch | `main` |
+
+Environment variable yang perlu disiapkan pada pengaturan project Vercel:
+
+| Variabel | Fungsi |
+|---|---|
+| `GROQ_API_KEY` | Menyimpan API key untuk mengakses layanan Groq |
+| `GROQ_MODEL` | Menentukan model generatif yang digunakan |
+| `DATABASE_URL` | Menyimpan URL koneksi database PostgreSQL |
+
+Nilai environment variable disimpan melalui pengaturan Vercel dan tidak dicantumkan dalam repository untuk menjaga keamanan kredensial.
+
+Setiap pembaruan kode pada branch `main` dapat memicu proses deployment baru melalui integrasi Git Vercel.
+
 ## 8. Teknologi dan Library
 
 | Teknologi / Library | Penggunaan |
