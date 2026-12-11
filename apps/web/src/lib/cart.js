@@ -1,11 +1,11 @@
 const CART_KEY = "terabulen_cart";
 
-// Sama dengan aturan contract; server tetap menghitung ulang ongkir saat pesanan dibuat.
-export const FREE_SHIPPING_MIN = 50000;
-export const SHIPPING_FEE = 10000;
-
-export const shippingFor = (subtotal, method) =>
-  method === "ambil" || subtotal >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
+// Aturan ongkir dari GET /store; null = belum diketahui (data toko belum dimuat). Server tetap menghitung ulang saat pesanan dibuat.
+export function shippingFor(subtotal, method, store) {
+  if (method === "ambil") return 0;
+  if (!store) return null;
+  return subtotal >= store.free_shipping_min ? 0 : store.shipping_fee;
+}
 
 export function getCart() {
   try {

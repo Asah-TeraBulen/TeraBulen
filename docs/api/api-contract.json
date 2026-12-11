@@ -3866,11 +3866,18 @@
                 "type": "integer",
                 "description": "Rupiah, tanpa desimal",
                 "minimum": 0
+              },
+              "reserved_qty": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Jumlah yang ditahan pesanan yang barangnya masih di toko (menunggu bayar, menunggu verifikasi, diproses, siap diambil). Isi rak = stock + reserved_qty.",
+                "example": 3
               }
             },
             "required": [
               "is_active",
-              "wholesale_price"
+              "wholesale_price",
+              "reserved_qty"
             ]
           }
         ]

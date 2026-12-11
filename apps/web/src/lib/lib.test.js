@@ -87,10 +87,13 @@ describe('sesi', () => {
   })
 })
 
-test('ongkir: gratis mulai Rp 50.000 atau ambil di toko, selain itu Rp 10.000', () => {
-  expect(shippingFor(49999, 'antar')).toBe(10000)
-  expect(shippingFor(50000, 'antar')).toBe(0)
-  expect(shippingFor(1000, 'ambil')).toBe(0)
+test('ongkir dari data toko; ambil di toko selalu 0; store belum dimuat → null', () => {
+  const store = { free_shipping_min: 50000, shipping_fee: 10000 }
+  expect(shippingFor(49999, 'antar', store)).toBe(10000)
+  expect(shippingFor(50000, 'antar', store)).toBe(0)
+  expect(shippingFor(1000, 'ambil', null)).toBe(0)
+  expect(shippingFor(1000, 'antar', null)).toBeNull()
+  expect(shippingFor(70000, 'antar', { free_shipping_min: 100000, shipping_fee: 8000 })).toBe(8000)
 })
 
 test('jumlah di keranjang tidak melebihi stok', () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { api } from '../lib/api.js'
 import { AuthContext } from '../lib/auth.jsx'
 import { saveCart } from '../lib/cart.js'
@@ -16,13 +16,15 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-function show(user) {
+function show(user, store) {
   render(
     <ToastProvider>
       <AuthContext.Provider value={{ user }}>
         <MemoryRouter initialEntries={['/keranjang']}>
           <Routes>
-            <Route path="/keranjang" element={<Cart />} />
+            <Route element={<Outlet context={{ store }} />}>
+              <Route path="/keranjang" element={<Cart />} />
+            </Route>
           </Routes>
         </MemoryRouter>
       </AuthContext.Provider>
@@ -60,4 +62,19 @@ test('barang habis dipesan orang lain: tetap tampil bertanda Habis, checkout ter
   fireEvent.click(screen.getAllByRole('button', { name: 'Hapus barang' })[0])
   expect(screen.getByRole('button', { name: 'Lanjut ke checkout' }).disabled).toBe(false)
   expect(screen.queryByText('Habis')).toBeNull()
+})
+
+test('data toko belum dimuat → ongkir dan total "—", tanpa ajakan gratis ongkir', () => {
+  saveCart([{ id: 1, name: 'Gula', price: 15000, qty: 1, stock: 5 }])
+  show({ id: 1, name: 'Siti', role: 'customer' })
+  expect(screen.getByText('Ongkos kirim').nextSibling.textContent).toBe('—')
+  expect(screen.getByText('Total').nextSibling.textContent).toBe('—')
+  expect(screen.queryByText(/Tambah Rp/)).toBeNull()
+})
+
+test('ongkir dan batas gratis mengikuti data toko', () => {
+  saveCart([{ id: 1, name: 'Gula', price: 15000, qty: 1, stock: 5 }])
+  show({ id: 1, name: 'Siti', role: 'customer' }, { free_shipping_min: 20000, shipping_fee: 7000 })
+  expect(screen.getByText('Rp 7.000')).toBeTruthy()
+  expect(screen.getByText(/Tambah Rp 5\.000 lagi/)).toBeTruthy()
 })

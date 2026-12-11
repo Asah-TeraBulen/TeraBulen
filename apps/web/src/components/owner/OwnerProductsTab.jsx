@@ -55,6 +55,7 @@ export default function OwnerProductsTab({ onChanged }) {
         wholesale_price: product.wholesale_price,
         stock: product.stock,
         loadedStock: product.stock,
+        reserved_qty: product.reserved_qty,
         low_stock_threshold: product.low_stock_threshold,
         image_url: product.image_url,
         isNew: false,
@@ -414,7 +415,7 @@ export default function OwnerProductsTab({ onChanged }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold text-navy">Stok</label>
+                  <label className="mb-1.5 block text-xs font-bold text-navy">Stok tersedia</label>
                   <input
                     type="number"
                     min={0}
@@ -423,6 +424,12 @@ export default function OwnerProductsTab({ onChanged }) {
                     onChange={(e) => setEditingProduct({ ...editingProduct, stock: e.target.value })}
                     className="h-10 w-full rounded-field border border-line px-3.5 text-sm focus:outline-2 focus:outline-navy"
                   />
+                  {editingProduct.reserved_qty > 0 && (
+                    <p className="mt-1 text-xs text-meta">
+                      {editingProduct.reserved_qty} lagi ditahan pesanan yang belum dikirim. Isi di rak = stok tersedia +{" "}
+                      {editingProduct.reserved_qty}.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-navy">Harga warung</label>

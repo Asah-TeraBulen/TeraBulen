@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
+import { query } from '../src/config/db.js'
 import { deleteObject } from '../src/lib/storage.js'
 import { makeCategory, makeProduct, makeUser, tokenFor } from './helpers.js'
 
@@ -90,4 +91,26 @@ describe('CRUD /admin/products', () => {
     expect((await api().post(`/api/v1/admin/products/${local.id}/image`).set(as(owner)).attach('image', PNG, 'a.png')).status).toBe(200)
     expect(deleteObject).not.toHaveBeenCalled()
   })
+})
+
+test('reserved_qty hanya menghitung pesanan yang barangnya masih di toko', async () => {
+  const p = await makeProduct({ category_id: category.id, stock: 50 })
+  const other = await makeProduct({ category_id: category.id, stock: 50 })
+  const buyer = await makeUser({ phone: '6281211111111' })
+  const order = async (qty, status) => {
+    const r = await api()
+      .post('/api/v1/orders')
+      .set(as(buyer))
+      .send({ items: [{ product_id: p.id, qty }], fulfillment: 'pickup', recipient_name: 'B', recipient_phone: '081234567890' })
+    expect(r.status).toBe(201)
+    if (status) await query('update orders set status = $2 where id = $1', [r.body.id, status])
+  }
+  await order(2) // awaiting_payment → dihitung
+  await order(3, 'ready_for_pickup') // dihitung
+  await order(4, 'out_for_delivery') // tidak: barang sudah keluar toko
+  await order(5, 'cancelled') // tidak (tes ini hanya mengecek hitungan, stok tidak dilepas)
+  const res = await api().get('/api/v1/admin/products').set(as(owner))
+  const byId = new Map(res.body.items.map((i) => [i.id, i]))
+  expect(byId.get(p.id).reserved_qty).toBe(5)
+  expect(byId.get(other.id).reserved_qty).toBe(0)
 })

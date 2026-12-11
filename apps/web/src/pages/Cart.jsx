@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useOutletContext } from "react-router";
 import { Box, Minus, Plus, Store, Trash2, Truck } from "lucide-react";
 import { api } from "../lib/api.js";
 import {
-  FREE_SHIPPING_MIN,
   getCart,
   removeFromCart,
   saveCart,
@@ -20,6 +19,7 @@ export default function Cart() {
   const navigate = useNavigate();
   const toast = useToast();
   const { user } = useAuth();
+  const { store } = useOutletContext() ?? {};
   const owner = isOwner(user);
 
   useEffect(() => {
@@ -73,9 +73,9 @@ export default function Cart() {
   const hasSoldOut = available.length < items.length;
   const totalCount = available.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = available.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shippingCost = shippingFor(subtotal, deliveryMethod);
-  const grandTotal = subtotal + shippingCost;
-  const remainingForFree = Math.max(0, FREE_SHIPPING_MIN - subtotal);
+  const shippingCost = shippingFor(subtotal, deliveryMethod, store);
+  const grandTotal = shippingCost == null ? null : subtotal + shippingCost;
+  const remainingForFree = store ? Math.max(0, store.free_shipping_min - subtotal) : 0;
 
   if (owner) {
     return (
@@ -252,9 +252,11 @@ export default function Cart() {
               <div className="flex justify-between text-meta">
                 <span>Ongkos kirim</span>
                 <span className="font-bold text-navy">
-                  {shippingCost === 0
-                    ? "Gratis"
-                    : `Rp ${shippingCost.toLocaleString("id-ID")}`}
+                  {shippingCost == null
+                    ? "—"
+                    : shippingCost === 0
+                      ? "Gratis"
+                      : `Rp ${shippingCost.toLocaleString("id-ID")}`}
                 </span>
               </div>
             </div>
@@ -272,7 +274,7 @@ export default function Cart() {
             <div className="mt-4 flex items-center justify-between border-t border-line pt-4">
               <span className="text-base font-bold text-navy">Total</span>
               <span className="text-lg font-extrabold text-navy">
-                Rp {grandTotal.toLocaleString("id-ID")}
+                {grandTotal == null ? "—" : `Rp ${grandTotal.toLocaleString("id-ID")}`}
               </span>
             </div>
 

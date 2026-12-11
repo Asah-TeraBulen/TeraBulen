@@ -39,3 +39,21 @@ test('stok diubah pemilik → stok dikirim', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
   await waitFor(() => expect(patchBody()).toMatchObject({ stock: 25 }))
 })
+
+test('ada barang ditahan pesanan → label "Stok tersedia" dan keterangan jumlah ditahan', async () => {
+  api.mockImplementation(async (path) => {
+    if (path === '/categories') return [{ id: 1, name: 'Sembako' }]
+    if (path.startsWith('/admin/products?')) return { items: [{ ...GULA, reserved_qty: 3 }], total: 1 }
+    return GULA
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: /Ubah/ }))
+  expect(screen.getByText('Stok tersedia')).toBeTruthy()
+  expect(screen.getByText('3 lagi ditahan pesanan yang belum dikirim. Isi di rak = stok tersedia + 3.')).toBeTruthy()
+})
+
+test('tidak ada barang ditahan → tanpa keterangan', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: /Ubah/ }))
+  expect(screen.queryByText(/ditahan pesanan/)).toBeNull()
+})

@@ -46,8 +46,8 @@ export default function Checkout() {
   }, [navigate, savedUser]);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shippingCost = shippingFor(subtotal, deliveryMethod);
-  const grandTotal = subtotal + shippingCost;
+  const shippingCost = shippingFor(subtotal, deliveryMethod, store);
+  const grandTotal = shippingCost == null ? null : subtotal + shippingCost;
   const pickupHours = hoursToday(store?.opening_hours);
 
   if (!savedUser) return <Navigate to="/masuk" replace />;
@@ -314,9 +314,11 @@ export default function Checkout() {
                 <div className="flex justify-between text-meta">
                   <span>Ongkos kirim</span>
                   <span className="font-bold text-navy">
-                    {shippingCost === 0
-                      ? "Gratis"
-                      : `Rp ${shippingCost.toLocaleString("id-ID")}`}
+                    {shippingCost == null
+                      ? "—"
+                      : shippingCost === 0
+                        ? "Gratis"
+                        : `Rp ${shippingCost.toLocaleString("id-ID")}`}
                   </span>
                 </div>
               </div>
@@ -340,7 +342,7 @@ export default function Checkout() {
               <div className="mb-4 flex items-center justify-between">
                 <span className="text-sm text-meta">Total</span>
                 <span className="text-xl font-extrabold text-navy">
-                  Rp {grandTotal.toLocaleString("id-ID")}
+                  {grandTotal == null ? "—" : `Rp ${grandTotal.toLocaleString("id-ID")}`}
                 </span>
               </div>
               {error && (
