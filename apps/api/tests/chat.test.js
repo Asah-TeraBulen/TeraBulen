@@ -39,6 +39,7 @@ describe('/chat/*', () => {
           { role: 'user', content: 'ada indomie?' },
           { role: 'assistant', content: 'Ada, kak.' },
         ],
+        tipe_pembeli: 'eceran',
       })
 
       const hist = await api().get('/api/v1/chat/history').set(as(user))

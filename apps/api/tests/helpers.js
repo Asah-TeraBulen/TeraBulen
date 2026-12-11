@@ -32,4 +32,4 @@ export async function makeProduct({ category_id, stock = 50, retail_price = 5000
   return rows[0]
 }
 
-export const tokenFor = (user) => jwt.sign({ sub: String(user.id), role: user.role }, env.JWT_SECRET, { expiresIn: '7d' })
+export const tokenFor = (user) => jwt.sign({ sub: String(user.id), role: user.role }, env.JWT_SECRET, { expiresIn: '15m' })

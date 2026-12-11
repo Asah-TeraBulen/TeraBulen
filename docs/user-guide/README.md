@@ -13,7 +13,7 @@ Ringkasan panduan ini juga ada di website, halaman **Cara belanja** (`/panduan`)
 Lihat barang dan harga bisa tanpa akun. Akun baru diminta saat checkout, supaya pesanan dan alamat antar tercatat.
 
 1. Buka **Masuk** (di HP: ikon **Akun** di bawah layar), lalu pilih **Daftar**.
-2. Isi nama, nomor HP, dan kata sandi minimal 8 karakter.
+2. Isi nama, nomor HP, dan kata sandi minimal 8 karakter, lalu ketik ulang kata sandi di **Ulangi kata sandi**.
 3. Punya warung atau toko? Nyalakan **Saya punya warung / toko** lalu isi nama warung. Pengajuan akun warung terkirim otomatis.
 4. Mau menerima email status pesanan? Isi **Email** (boleh dikosongkan).
 5. Tekan **Buat akun**.
@@ -21,6 +21,8 @@ Lihat barang dan harga bisa tanpa akun. Akun baru diminta saat checkout, supaya 
 Berikutnya, masuk lewat **Masuk** dengan nomor HP (`08…`, `62…`, atau `+62…`) atau email, lalu kata sandi. Email baru bisa dipakai masuk setelah dikonfirmasi.
 
 **Mengonfirmasi email:**
+
+> Email konfirmasi dan kabar pesanan lewat email belum aktif di versi online karena keterbatasan layanan server gratis yang dipakai. Akun tetap bisa dipakai belanja tanpa email: masuk cukup dengan nomor HP, dan status pesanan bisa dilihat di **Pesanan saya**.
 
 1. Buka email dari Tera Bulen (cek folder Spam kalau tidak ada), lalu tekan tautannya. Tautan berlaku 24 jam dan hanya sekali pakai.
 2. Selama belum dikonfirmasi, kamu tetap bisa belanja. Email status pesanan belum dikirim, dan Akun saya menampilkan emailmu diikuti **Belum dikonfirmasi** (setelah dikonfirmasi: **Terkonfirmasi**).
@@ -67,7 +69,7 @@ Akun warung mendapat harga warung setelah disetujui pemilik toko. Sampai disetuj
 2. Isi nama warung. Alamat dan catatan boleh dikosongkan.
 3. Tekan **Kirim pengajuan**. Statusnya menjadi **Menunggu persetujuan toko**.
 
-Setelah disetujui, muncul tanda **Akun warung** dan harga warung berlaku di semua halaman. Kalau ditolak, kamu bisa menekan **Ajukan lagi** di Akun saya.
+Setelah disetujui, muncul tanda **Akun warung** dan harga warung berlaku di semua halaman. Di kartu dan detail produk, harga biasa tampil kecil dan dicoret merah, harga warung di bawahnya. Kalau ditolak, kamu bisa menekan **Ajukan lagi** di Akun saya.
 
 ### 7. Bertanya ke toko
 
@@ -120,6 +122,8 @@ Stok di website = stok yang masih bisa dibeli. Barang dari pesanan yang belum di
 ### 7. Menyiapkan email notifikasi
 
 Website mengirim email ke pemilik (bukti bayar masuk, pengajuan akun warung) dan ke pembeli yang mengisi email. Penyiapan satu kali:
+
+> Di Render paket gratis email tidak bisa terkirim (Render memblokir SMTP; di log muncul `Email gagal dikirim: … Connection timeout`). Langkah di bawah tetap berlaku untuk menjalankan API di lokal atau di paket Render berbayar.
 
 1. Buat akun Gmail khusus toko, misalnya `[nama-toko].notifikasi@gmail.com`, dengan nama tampil "Tera Bulen". Jangan memakai email pribadi anggota tim.
 2. Aktifkan Verifikasi 2 Langkah, lalu buat App Password di myaccount.google.com → Keamanan → Sandi aplikasi.
