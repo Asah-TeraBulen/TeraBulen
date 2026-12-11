@@ -1,18 +1,13 @@
+import re
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-try:
-    from .rag import rag_chat
-except ImportError:
-    from rag import rag_chat
+from .chatbot import muat_chatbot
 
-#Router chatbot terstruktur (intent, pencarian produk, parser pesanan)
-try:
-    from .bot_terstruktur.api import router as bot_router
-except ImportError:
-    from bot_terstruktur.api import router as bot_router
 
 app = FastAPI(
     title="Chatbot Grosir Tera Bulen",
@@ -20,31 +15,75 @@ app = FastAPI(
     version="1.0.0"
 )
 
-#Pasang endpoint /api/v1/chat/terstruktur
-app.include_router(bot_router)
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    errors = exc.errors()
+
+    if any(
+        error.get("loc", ())[-1:] == ("message",)
+        and error.get("type") == "string_too_short"
+        for error in errors
+    ):
+        pesan = "Pertanyaan tidak boleh kosong. Silakan masukkan pertanyaan Anda."
+
+    elif any(
+        error.get("loc", ())[-1:] == ("message",)
+        and error.get("type") == "string_too_long"
+        for error in errors
+    ):
+        pesan = "Pertanyaan terlalu panjang. Maksimal 500 karakter."
+
+    elif any(
+        error.get("loc", ())[-1:] == ("tipe_pembeli",)
+        for error in errors
+    ):
+        pesan = "Jenis pembeli tidak valid. Pilih eceran, warung, atau owner."
+
+    else:
+        pesan = "Format permintaan tidak valid. Periksa kembali data yang dikirim."
+
+    return JSONResponse(
+        status_code=422,
+        content={
+            "status": "error",
+            "message": pesan
+        }
+    )
+
+# Memuat chatbot saat pertama kali diperlukan.
+_bot = None
 
 
-# Struktur satu pesan dalam riwayat percakapan
+def _ambil_bot():
+    global _bot
+
+    if _bot is None:
+        _bot = muat_chatbot(llm="auto")
+
+    return _bot
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
 
 
-# Struktur request dari pengguna
 class ChatRequest(BaseModel):
     message: str = Field(
         min_length=1,
         max_length=500,
         description="Pertanyaan pelanggan, maksimal 500 karakter"
     )
-
     chat_history: list[ChatMessage] = Field(
         default_factory=list,
         description="Riwayat percakapan sebelumnya"
     )
+    tipe_pembeli: Literal["eceran", "warung", "owner"] = Field(
+        default="eceran",
+        description="Jenis akun pelanggan"
+    )
 
 
-# Endpoint utama
 @app.get("/")
 def home():
     return {
@@ -53,14 +92,11 @@ def home():
     }
 
 
-# Endpoint pemeriksaan kesehatan API
 @app.get("/health")
 def health_check():
     return {"status": "healthy"}
 
 
-
-# Endpoint chatbot
 @app.post("/api/v1/chat")
 def chat(request: ChatRequest):
     if not request.message.strip():
@@ -69,21 +105,47 @@ def chat(request: ChatRequest):
             "message": "Pertanyaan tidak boleh kosong."
         }
 
-    history = [
-        item.model_dump()
-        for item in request.chat_history
-    ]
-
     try:
-        jawaban = rag_chat(
+        hasil = _ambil_bot().balas(
             request.message,
-            chat_history=history
+            tipe=request.tipe_pembeli
         )
+
+        intent_ai = hasil["intent"]
+        teks = request.message.lower()
+
+        if intent_ai == "produk":
+            intent_node = "product_info"
+
+        elif intent_ai == "pemesanan":
+            intent_node = "order_parse"
+
+        elif intent_ai == "keluhan":
+            intent_node = "out_of_scope"
+
+        elif re.search(
+            r"\b(makasih|terima kasih|thanks|trims|halo|hai|hallo|selamat (pagi|siang|sore|malam))\b",
+            teks
+        ):
+            intent_node = "greeting"
+
+        else:
+            intent_node = "out_of_scope"
 
         return {
             "status": "success",
             "message": request.message,
-            "reply": jawaban
+            "reply": hasil["jawaban"],
+            "intent": intent_node,
+            "products": hasil["produk"],
+            "parsed_order": [
+                {
+                    "product_id": item["product_id"],
+                    "query": item["nama_item"],
+                    "requested_qty": item["jumlah"]
+                }
+                for item in hasil["pesanan"]
+            ]
         }
 
     except Exception as error:

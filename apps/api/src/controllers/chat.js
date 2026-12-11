@@ -111,43 +111,80 @@ function toChatMessage(row, hydrated) {
 }
 
 // Layanan AE: POST {AI_SERVICE_URL}/api/v1/chat {message, chat_history} → {status, reply}. Lihat docs/api/internal-ai.md.
+
 async function callAiService(text, user) {
   if (!env.AI_SERVICE_URL) {
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Layanan asisten toko sedang tidak tersedia.')
   }
+
   const { rows } = await query(
     `select role, text from chat_messages where user_id = $1 order by created_at desc, id desc limit 10`,
     [user.id],
   )
-  const chat_history = rows.reverse().map((r) => ({ role: r.role === 'bot' ? 'assistant' : 'user', content: r.text }))
+
+  const chat_history = rows.reverse().map((r) => ({
+    role: r.role === 'bot' ? 'assistant' : 'user',
+    content: r.text,
+  }))
+
+  const tipe_pembeli =
+    user?.role === 'owner'
+      ? 'owner'
+      : user?.price_tier === 'wholesale'
+        ? 'warung'
+        : 'eceran'
+
   const headers = { 'Content-Type': 'application/json' }
   if (env.AI_INTERNAL_KEY) headers['X-Internal-Key'] = env.AI_INTERNAL_KEY
+
   let res
   try {
     res = await fetch(`${env.AI_SERVICE_URL}/api/v1/chat`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ message: text, chat_history }),
+      body: JSON.stringify({ message: text, chat_history, tipe_pembeli }),
       signal: AbortSignal.timeout(15_000),
     })
   } catch {
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Layanan asisten toko sedang tidak tersedia. Coba lagi nanti.')
   }
+
   if (!res.ok) {
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Layanan asisten toko sedang sibuk. Coba lagi nanti.')
   }
+
   const data = await res.json().catch(() => null)
-  // Layanan AE membalas 200 juga saat gagal, dengan status "error".
+
   if (data?.status !== 'success' || typeof data.reply !== 'string' || !data.reply.trim()) {
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Balasan asisten toko tidak valid. Coba lagi nanti.')
   }
+
+  const rawProducts = Array.isArray(data.products) ? data.products : []
+  const rawParsed = Array.isArray(data.parsed_order) ? data.parsed_order : null
+
   return {
     intent: INTENTS.has(data.intent) ? data.intent : null,
-    // Widget menampilkan teks polos; buang penanda tebal markdown dari LLM.
     text: data.reply.replace(/\*\*(.+?)\*\*/g, '$1').trim(),
-    payload: { products: [], parsed_order: null },
+    payload: {
+      products: rawProducts
+        .map((item) => {
+          const id = Number(typeof item === 'number' ? item : item?.product_id ?? item?.id)
+          return Number.isInteger(id) && id > 0 ? id : null
+        })
+        .filter(Boolean),
+      parsed_order: rawParsed
+        ? rawParsed
+            .map((line) => ({
+              product_id: Number(line.product_id ?? line.product?.id),
+              query: String(line.query ?? line.nama_item ?? ''),
+              requested_qty: Number(line.requested_qty ?? line.jumlah ?? 1),
+            }))
+            .filter((line) => Number.isInteger(line.product_id) && line.product_id > 0)
+        : null,
+    },
   }
 }
+
 
 export async function sendMessage(req, res) {
   const { text } = req.body
