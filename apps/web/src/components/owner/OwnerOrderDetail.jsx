@@ -74,7 +74,7 @@ export default function OwnerOrderDetail({ orderId, onBack, onUpdated }) {
       });
       setOrder(updated);
       setRejectOpen(false);
-      toast?.(`Pesanan ${order.code} ditolak.`);
+      toast?.(`Pesanan ${order.code} ditolak dan dibatalkan.`);
       onUpdated?.();
     } catch (err) {
       toast?.(err.message);
@@ -335,7 +335,7 @@ export default function OwnerOrderDetail({ orderId, onBack, onUpdated }) {
               Tolak pembayaran pesanan {order.code}?
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-meta">
-              Pembeli akan melihat alasannya dan diminta mengunggah ulang bukti bayar.
+              Pesanan akan dibatalkan dan stoknya kembali. Pembeli melihat alasannya dan perlu membuat pesanan baru.
             </p>
 
             <div className="mt-4">

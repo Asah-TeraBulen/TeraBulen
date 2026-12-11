@@ -58,7 +58,7 @@ export default function PaymentQris() {
     );
   }
 
-  const canUpload = order.status === "awaiting_payment" || order.status === "payment_rejected";
+  const canUpload = order.status === "awaiting_payment";
 
   function handleCopyTotal() {
     navigator.clipboard?.writeText(String(order.total));
@@ -133,7 +133,7 @@ export default function PaymentQris() {
                 </div>
               ) : order.rejection ? (
                 <div className="mt-5 rounded-xl bg-bad-tint px-4 py-3 text-left text-xs font-medium text-bad">
-                  Bukti bayar sebelumnya ditolak: {order.rejection.message || order.rejection.reason}
+                  Bukti bayar ditolak: {order.rejection.message || order.rejection.reason}. Pesanan ini dibatalkan. Silakan buat pesanan baru.
                 </div>
               ) : (
                 <div className="mt-5 rounded-xl bg-amber-100/80 px-4 py-3 text-left text-xs font-medium text-amber-900">

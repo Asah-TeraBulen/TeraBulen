@@ -5,14 +5,12 @@ import { signedUrl } from '../lib/storage.js'
 import { toStoreTime } from '../lib/time.js'
 import { UNIT_LABELS } from './products.js'
 
-// Status yang sedang menahan stok pesanan: ditahan saat checkout, dilepas saat expired, cancelled, atau payment_rejected.
+// Status yang sedang menahan stok pesanan: ditahan saat checkout, dilepas saat expired, cancelled, atau payment_rejected (ketiganya status akhir).
 export const RESERVED_STATUSES = ['awaiting_payment', 'awaiting_verification', 'processing', 'out_for_delivery', 'ready_for_pickup', 'completed']
-
-const STOCK_CHANGED = 'Stok beberapa barang berubah. Periksa keranjang lagi.'
 
 // Pemanggil sudah mengunci baris pesanan. Produk dikunci berurutan id supaya transaksi bersamaan tidak deadlock;
 // "no key update" karena insert order_items memegang kunci FK (key share) di produk yang sama.
-export async function reserveStock(db, orderId, message = STOCK_CHANGED) {
+export async function reserveStock(db, orderId) {
   const { rows } = await db.query(
     `select p.id as product_id, i.name, i.qty, p.stock as current_stock
      from order_items i join products p on p.id = i.product_id
@@ -20,7 +18,7 @@ export async function reserveStock(db, orderId, message = STOCK_CHANGED) {
     [orderId],
   )
   const short = rows.filter((r) => r.current_stock < r.qty)
-  if (short.length) throw new AppError(409, 'INSUFFICIENT_STOCK', message, undefined, short)
+  if (short.length) throw new AppError(409, 'INSUFFICIENT_STOCK', 'Stok beberapa barang berubah. Periksa keranjang lagi.', undefined, short)
   await db.query(
     `update products p set stock = p.stock - i.qty, updated_at = now() from order_items i where i.order_id = $1 and i.product_id = p.id`,
     [orderId],
@@ -68,10 +66,10 @@ export const ADMIN_ORDER_COLUMNS = `o.*, u.name as customer_name, u.shop_name,
 const DELIVERY_STEPS = ['created', 'proof_uploaded', 'verified', 'prepared', 'out_for_delivery', 'completed']
 const PICKUP_STEPS = ['created', 'proof_uploaded', 'verified', 'prepared', 'ready_for_pickup', 'completed']
 
-// Langkah yang sedang berjalan per status; expired dan cancelled tidak punya langkah berjalan.
+// Langkah yang sedang berjalan per status; status akhir selain completed tidak punya langkah berjalan.
 const CURRENT_STEP = {
   awaiting_payment: 1,
-  payment_rejected: 1,
+  payment_rejected: null,
   awaiting_verification: 2,
   processing: 3,
   out_for_delivery: 4,
@@ -100,7 +98,7 @@ export function timeline(order, events) {
   })
 }
 
-// Alasan penolakan hanya tampil selama pesanan masih menunggu unggah ulang.
+// Alasan penolakan untuk pesanan yang berakhir karena bukti bayar ditolak.
 export function rejectionOf(order, events) {
   if (order.status !== 'payment_rejected') return null
   const e = events.findLast((ev) => ev.status === 'payment_rejected')

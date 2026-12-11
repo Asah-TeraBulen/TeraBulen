@@ -18,7 +18,10 @@ const STEP_LABELS = {
 const STATUS_BANNER = {
   awaiting_payment: { label: "Menunggu pembayaran", msg: "Segera selesaikan pembayaran QRIS dan unggah buktinya." },
   awaiting_verification: { label: "Menunggu verifikasi", msg: "Bukti bayar sudah diterima. Pemilik toko sedang mengeceknya." },
-  payment_rejected: { label: "Bukti bayar ditolak", msg: "Silakan unggah ulang bukti transfer yang sesuai." },
+  payment_rejected: {
+    label: "Bukti bayar ditolak",
+    msg: "Pesanan ini dibatalkan. Untuk memesan lagi, masukkan barang ke keranjang. Kalau sudah transfer, hubungi toko lewat WhatsApp.",
+  },
   processing: { label: "Disiapkan", msg: "Toko sedang menyiapkan barangmu." },
   out_for_delivery: { label: "Sedang diantar", msg: "Pesanan sedang dalam perjalanan ke alamatmu." },
   ready_for_pickup: { label: "Siap diambil", msg: "Pesanan siap diambil di toko." },
@@ -80,7 +83,7 @@ export default function OrderStatus() {
   const isPickup = order.fulfillment === "pickup";
   const banner = STATUS_BANNER[order.status] ?? { label: order.status, msg: "" };
   const hours = hoursToday(store?.opening_hours);
-  const needsProof = order.status === "awaiting_payment" || order.status === "payment_rejected";
+  const needsProof = order.status === "awaiting_payment";
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-[#FBE4E8]/40 via-white to-white py-6 lg:py-10">
@@ -112,7 +115,7 @@ export default function OrderStatus() {
                   to={`/pembayaran/${order.id}`}
                   className="btn-primary mt-4 inline-flex h-10 items-center justify-center rounded-full px-5 text-xs font-bold"
                 >
-                  {order.status === "payment_rejected" ? "Unggah ulang bukti bayar" : "Bayar & unggah bukti"}
+                  Bayar & unggah bukti
                 </Link>
               )}
             </section>

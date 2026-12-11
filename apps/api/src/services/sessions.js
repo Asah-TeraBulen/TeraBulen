@@ -15,7 +15,15 @@ async function insertToken(db, userId, family, sessionExpiresAt) {
   return { token, expiresAt: rows[0].session_expires_at }
 }
 
-export const startSession = (userId) => insertToken({ query }, userId, null, null)
+export async function startSession(userId) {
+  // Sesekali buang sesi yang sudah habis supaya tabel tidak terus membesar. Token yang dicabut tapi sesinya masih
+  // berlaku tetap disimpan: dipakai untuk mengenali token curian (lihat rotateSession).
+  if (Math.random() < 0.01) {
+    await query(`delete from refresh_tokens where session_expires_at < now() - interval '1 day'`)
+    await query(`delete from email_verifications where expires_at < now() - interval '1 day'`)
+  }
+  return insertToken({ query }, userId, null, null)
+}
 
 // Masa sesi tidak bertambah saat diputar. Token yang sudah dicabut dipakai lagi = kemungkinan dicuri, jadi seluruh family dicabut.
 // shortcut: dua tab yang refresh bersamaan terbaca sebagai pemakaian ulang dan pengguna keluar; tambah masa tenggang bila sering terjadi.

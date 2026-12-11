@@ -69,7 +69,8 @@ const BUYER = [
         Selesai.
       </>,
       <>
-        Kalau bukti bayar ditolak, alasannya tampil di halaman status. Tekan <b>Unggah ulang bukti bayar</b>.
+        Kalau bukti bayar ditolak, pesanan dibatalkan dan alasannya tampil di halaman status. Masukkan barang ke keranjang lagi untuk
+        memesan ulang. Kalau sudah transfer, hubungi toko lewat WhatsApp.
       </>,
     ],
   },
@@ -106,7 +107,7 @@ const OWNER = [
         Sesuai: tekan <b>Terima pembayaran</b>. Stok sudah ditahan sejak pesanan dibuat.
       </>,
       <>
-        Tidak sesuai: tekan <b>Tolak</b>, pilih alasan, lalu <b>Tolak pembayaran</b>. Pembeli bisa mengunggah ulang.
+        Tidak sesuai: tekan <b>Tolak</b>, pilih alasan, lalu <b>Tolak pembayaran</b>. Pesanan dibatalkan dan stoknya kembali.
       </>,
     ],
   },

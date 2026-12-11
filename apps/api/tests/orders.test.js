@@ -168,7 +168,7 @@ describe('membaca pesanan', () => {
     expect(done.body.items).toMatchObject([{ id: r.body.id, status: 'expired', item_count: 1 }])
   })
 
-  test('bukti ditolak → rejection tampil di detail dan daftar; timeline mengikuti order_events', async () => {
+  test('bukti ditolak → rejection tampil di detail dan daftar selesai; linimasa berhenti', async () => {
     const user = await makeUser()
     const p = await makeProduct()
     const r = await create(user, pickup([{ product_id: p.id, qty: 1 }]))
@@ -177,8 +177,8 @@ describe('membaca pesanan', () => {
     await query(`insert into order_events (order_id, status, reason, message) values ($1, 'payment_rejected', 'amount_mismatch', 'Kurang Rp 1.000')`, [r.body.id])
     const got = await api().get(`/api/v1/orders/${r.body.id}`).set(as(user))
     expect(got.body.rejection).toMatchObject({ reason: 'amount_mismatch', message: 'Kurang Rp 1.000' })
-    expect(got.body.timeline[1]).toMatchObject({ step: 'proof_uploaded', state: 'current', at: null })
-    const list = await api().get('/api/v1/orders').set(as(user))
+    expect(got.body.timeline.map((s) => s.state)).toEqual(['done', 'upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming'])
+    const list = await api().get('/api/v1/orders?group=done').set(as(user))
     expect(list.body.items[0].rejection.reason).toBe('amount_mismatch')
   })
 

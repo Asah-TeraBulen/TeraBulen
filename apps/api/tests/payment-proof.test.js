@@ -52,15 +52,12 @@ describe('POST /orders/{id}/payment-proof', () => {
     expect(await stockOf(product.id)).toBe(0)
   })
 
-  test('unggah ulang setelah ditolak memakai bukti terbaru; saat menunggu verifikasi → 409 INVALID_STATUS', async () => {
+  test('saat menunggu verifikasi atau sudah ditolak → 409 INVALID_STATUS', async () => {
     await upload(user, orderId)
     expect((await upload(user, orderId, JPG, 'lagi.jpg')).body.error.code).toBe('INVALID_STATUS')
     await query(`update orders set status = 'payment_rejected'`)
-    await query('update products set stock = stock + 1') // meniru releaseStock saat pemilik menolak
-    const again = await upload(user, orderId, JPG, 'lagi.jpg')
-    expect(again.body.status).toBe('awaiting_verification')
-    expect(again.body.payment_proof.image_url).toContain('.jpg')
-    expect((await query('select count(*)::int n from payment_proofs')).rows[0].n).toBe(2)
+    expect((await upload(user, orderId, JPG, 'lagi.jpg')).body.error.code).toBe('INVALID_STATUS')
+    expect((await query('select count(*)::int n from payment_proofs')).rows[0].n).toBe(1)
   })
 
   test('lewat batas bayar → 409 ORDER_EXPIRED, tidak ada file terunggah', async () => {

@@ -86,6 +86,7 @@ describe('email pesanan', () => {
     expect(mail.subject).toBe('Pembayaran ditolak: ' + order.code)
     expect(mail.text).toContain('Nominal transfer tidak sesuai')
     expect(mail.text).toContain('Kurang Rp 5.000')
+    expect(mail.text).toContain('Pesanan ini dibatalkan')
   })
 
   test('tanpa email, tidak mengirim', async () => {

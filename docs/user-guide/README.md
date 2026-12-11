@@ -59,7 +59,7 @@ Buka **Akun** → **Pesanan saya**. Tab **Berjalan** berisi pesanan yang sedang 
 
 **Pesanan dibuat → Bukti bayar diunggah → Pembayaran diverifikasi → Pesanan disiapkan → Sedang diantar / Siap diambil → Selesai**
 
-Kalau toko menolak bukti bayar, alasannya tampil di halaman status. Tekan **Unggah ulang bukti bayar** untuk mengirim bukti yang benar.
+Kalau toko menolak bukti bayar, pesanan dibatalkan dan alasannya tampil di halaman status. Untuk memesan lagi, masukkan barang ke keranjang dan buat pesanan baru. Kalau sudah transfer, hubungi toko lewat WhatsApp.
 
 ### 6. Akun warung (harga grosir)
 
@@ -94,7 +94,7 @@ Dasbor punya empat menu: **Dasbor**, **Pesanan**, **Produk**, dan **Akun warung*
 1. Buka **Pesanan**, pilih pesanan berstatus **Perlu diverifikasi**.
 2. Cocokkan foto bukti bayar dengan **Total** pesanan dan uang yang masuk ke rekening QRIS.
 3. Kalau sesuai, tekan **Terima pembayaran**. Stok barang sudah berkurang sejak pembeli checkout.
-4. Kalau tidak sesuai, tekan **Tolak**, pilih alasan (**Nominal tidak sesuai**, **Bukti tidak terbaca**, **Pembayaran belum masuk ke rekening**, **Stok barang tidak mencukupi**, atau **Lainnya**), tulis pesan bila perlu, lalu tekan **Tolak pembayaran**. Stok barang di pesanan yang ditolak kembali seperti semula. Pembeli bisa mengunggah ulang bukti.
+4. Kalau tidak sesuai, tekan **Tolak**, pilih alasan (**Nominal tidak sesuai**, **Bukti tidak terbaca**, **Pembayaran belum masuk ke rekening**, **Stok barang tidak mencukupi**, atau **Lainnya**), tulis pesan bila perlu, lalu tekan **Tolak pembayaran**. Pesanan itu dibatalkan dan stok barangnya kembali seperti semula. Pembeli perlu membuat pesanan baru.
 
 ### 4. Memproses pesanan
 

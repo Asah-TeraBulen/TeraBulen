@@ -53,7 +53,11 @@ const ORDER_MAIL = {
   processing: (o) => [`Pembayaran diterima: ${o.code}`, `Pembayaran ${rupiah(o.total)} sudah kami terima. Pesanan sedang disiapkan.`],
   payment_rejected: (o) => [
     `Pembayaran ditolak: ${o.code}`,
-    [`Alasan: ${REJECT_TEXT[o.reason] ?? REJECT_TEXT.other}`, o.message, 'Unggah ulang bukti bayar di tautan berikut.'].filter(Boolean).join('\n'),
+    [
+      `Alasan: ${REJECT_TEXT[o.reason] ?? REJECT_TEXT.other}`,
+      o.message,
+      'Pesanan ini dibatalkan. Untuk memesan lagi, masukkan barang ke keranjang dan buat pesanan baru. Kalau sudah transfer, hubungi toko lewat WhatsApp.',
+    ].filter(Boolean).join('\n'),
   ],
   out_for_delivery: (o) => [`Pesanan sedang diantar: ${o.code}`, 'Pesanan sedang dalam perjalanan ke alamat Anda.'],
   ready_for_pickup: (o) => [`Pesanan siap diambil: ${o.code}`, 'Pesanan bisa diambil di toko, buka 07.00–18.00.'],

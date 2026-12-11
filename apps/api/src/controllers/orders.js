@@ -87,8 +87,8 @@ export async function createOrder(req, res) {
 export async function listMyOrders(req, res) {
   const { group, page, limit } = req.query
   await expireOverdue()
-  // group=done: selesai atau kedaluwarsa; group lain: pesanan yang masih berjalan.
-  const where = `o.user_id = $1 and (o.status in ('completed', 'expired', 'cancelled')) = ($2 = 'done')`
+  // group=done: pesanan yang sudah berakhir (selesai, kedaluwarsa, dibatalkan, atau ditolak); group lain: yang masih berjalan.
+  const where = `o.user_id = $1 and (o.status in ('completed', 'expired', 'cancelled', 'payment_rejected')) = ($2 = 'done')`
   // total dari query terpisah: count(*) over () bernilai 0 di halaman setelah halaman terakhir.
   const [items, count] = await Promise.all([
     query(
@@ -134,15 +134,13 @@ export async function getMyOrder(req, res) {
   res.json(order)
 }
 
-const PROOF_ACCEPTED = ['awaiting_payment', 'payment_rejected']
-const RESTOCK_FAILED = 'Stok beberapa barang sudah habis dipesan pembeli lain. Jangan transfer dulu; kalau sudah transfer, hubungi toko lewat WhatsApp.'
-
+// Bukti hanya diterima sekali, selama awaiting_payment. Bukti yang ditolak mengakhiri pesanan (payment_rejected).
 function assertAcceptsProof(order) {
   if (!order) throw new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
   if (order.status === 'expired' || (order.status === 'awaiting_payment' && order.pay_before && new Date(order.pay_before) <= new Date())) {
     throw new AppError(409, 'ORDER_EXPIRED', 'Batas bayar sudah lewat. Silakan buat pesanan baru.')
   }
-  if (!PROOF_ACCEPTED.includes(order.status)) throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak sedang menunggu bukti bayar.')
+  if (order.status !== 'awaiting_payment') throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak sedang menunggu bukti bayar.')
 }
 
 export async function uploadPaymentProof(req, res) {
@@ -158,8 +156,6 @@ export async function uploadPaymentProof(req, res) {
       // Dicek ulang dengan kunci baris: status/batas bayar bisa berubah selama file diunggah.
       const { rows } = await db.query('select id, status, pay_before from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
       assertAcceptsProof(rows[0])
-      // Stok dilepas saat ditolak, jadi unggah ulang menahannya lagi.
-      if (rows[0].status === 'payment_rejected') await reserveStock(db, id, RESTOCK_FAILED)
       await db.query('insert into payment_proofs (order_id, image_path) values ($1, $2)', [id, path])
       await db.query(`update orders set status = 'awaiting_verification' where id = $1`, [id])
       await db.query(`insert into order_events (order_id, status) values ($1, 'awaiting_verification')`, [id])
@@ -172,15 +168,15 @@ export async function uploadPaymentProof(req, res) {
   res.json(await getOrder(id, req.user.id))
 }
 
-// Hanya sebelum bukti diterima. Stok pesanan menunggu bayar dikembalikan; payment_rejected sudah dikembalikan saat ditolak.
+// Hanya sebelum bukti dikirim; stoknya dikembalikan.
 export async function cancelMyOrder(req, res) {
   const { id } = req.params
   await expireOverdue()
   await tx(async (db) => {
     const { rows } = await db.query('select status from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
     if (!rows[0]) throw new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
-    if (!PROOF_ACCEPTED.includes(rows[0].status)) throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak bisa dibatalkan lagi.')
-    if (rows[0].status === 'awaiting_payment') await releaseStock(db, [id])
+    if (rows[0].status !== 'awaiting_payment') throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak bisa dibatalkan lagi.')
+    await releaseStock(db, [id])
     await db.query(`update orders set status = 'cancelled' where id = $1`, [id])
     await db.query(`insert into order_events (order_id, status) values ($1, 'cancelled')`, [id])
     // Pemilik tidak perlu menindaklanjuti pesanan yang dibatalkan.

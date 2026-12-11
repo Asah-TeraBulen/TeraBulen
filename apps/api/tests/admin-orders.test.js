@@ -89,34 +89,19 @@ describe('POST /admin/orders/{id}/verify', () => {
 })
 
 describe('POST /admin/orders/{id}/reject', () => {
-  test('payment_rejected dengan alasan; pembeli melihatnya dan bisa unggah ulang; stok kembali', async () => {
+  test('ditolak = pesanan berakhir: alasan tampil, stok kembali, masuk grup done, tidak bisa unggah ulang atau dibatalkan', async () => {
     const r = await reject({ reason: 'amount_mismatch', message: 'Transfer kurang Rp 1.000' })
     expect(r.status).toBe(200)
     expect(r.body).toMatchObject({ status: 'payment_rejected', next_action: null, rejection: { reason: 'amount_mismatch', message: 'Transfer kurang Rp 1.000' } })
-    expect(await stockOf(gula)).toBe(10)
+    expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 5])
     const mine = await api().get(`/api/v1/orders/${orderId}`).set(as(buyer))
     expect(mine.body.rejection.reason).toBe('amount_mismatch')
     const again = await api().post(`/api/v1/orders/${orderId}/payment-proof`).set(as(buyer)).attach('image', PNG, 'b.png')
-    expect(again.body).toMatchObject({ status: 'awaiting_verification', rejection: null })
-  })
-
-  test('tolak → stok kembali; unggah ulang menahan lagi; tolak lagi tidak menggandakan', async () => {
-    await reject({ reason: 'not_received', message: 'Bukti palsu' })
+    expect(again.body.error.code).toBe('INVALID_STATUS')
+    expect((await api().post(`/api/v1/orders/${orderId}/cancel`).set(as(buyer))).body.error.code).toBe('INVALID_STATUS')
+    expect((await api().get('/api/v1/orders').set(as(buyer))).body.total).toBe(0)
+    expect((await api().get('/api/v1/orders?group=done').set(as(buyer))).body.items).toMatchObject([{ id: orderId, status: 'payment_rejected' }])
     expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 5])
-    await api().post(`/api/v1/orders/${orderId}/payment-proof`).set(as(buyer)).attach('image', PNG, 'b.png')
-    expect([await stockOf(gula), await stockOf(mie)]).toEqual([8, 2])
-    await reject({ reason: 'other' })
-    expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 5])
-  })
-
-  test('ditolak lalu stok dibeli orang lain → unggah ulang 409 INSUFFICIENT_STOCK, tetap payment_rejected, stok utuh', async () => {
-    await reject({ reason: 'unreadable' })
-    await query('update products set stock = 1 where id = $1', [mie.id])
-    const r = await api().post(`/api/v1/orders/${orderId}/payment-proof`).set(as(buyer)).attach('image', PNG, 'b.png')
-    expect(r.status).toBe(409)
-    expect(r.body.error).toMatchObject({ code: 'INSUFFICIENT_STOCK', details: [{ product_id: mie.id, name: 'Mie', qty: 3, current_stock: 1 }] })
-    expect((await api().get(`/api/v1/orders/${orderId}`).set(as(buyer))).body.status).toBe('payment_rejected')
-    expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 1])
   })
 
   test('alasan tidak dikenal → 422; bukan menunggu verifikasi → 409', async () => {
