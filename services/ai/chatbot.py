@@ -9,6 +9,7 @@ from sklearn.pipeline import make_pipeline
 from . import preprocessing as P
 from .pencarian import PencarianProduk
 from . import llm as L
+from .database import load_catalog_records, load_store_whatsapp
 
 rp = lambda x: "Rp" + f"{int(x):,}".replace(",", ".")
 SATUAN_USER = {"pcs": "PCS", "biji": "PCS", "buah": "PCS", "bks": "BKS", "bungkus": "BKS",
@@ -26,9 +27,18 @@ BATAS_ATURAN_PENDEK = 0.40   # skor pencarian minimum agar kueri pendek dianggap
 
 
 class Chatbot:
-    def __init__(self, produk, train_df, ambang_intent=0.0, llm=None):
-        self.llm = llm   # LLMClient (llm.py) atau None = hanya aturan
-        self._tok_nama = [P.normalisasi_teks(p["nama_item"], False).split() for p in produk]
+    def __init__(self, produk, train_df, ambang_intent=0.0, llm=None, whatsapp=None):
+        self.whatsapp = whatsapp
+        self.llm = llm
+        self.status_llm = None
+
+        self._tok_nama = [
+            P.normalisasi_teks(
+                f'{p["nama_item"]} {p.get("nama_ipos", "")}',
+                False
+            ).split()
+            for p in produk
+        ]
         self.produk = produk
         self.by_kode = {p["kode_item"]: p for p in produk}
         self.cari = PencarianProduk(produk)
@@ -46,12 +56,39 @@ class Chatbot:
         def skor(a, b):
             qa, qb = a.split(), b.split()
             seq = SequenceMatcher(None, a, b).ratio()
-            cocok = sum(1 for t in qa if any(SequenceMatcher(None, t, u).ratio() >= 0.8 for u in qb))
-            return max(seq, cocok / len(qa) * (0.6 + 0.4 * cocok / max(len(qb), 1)))
-        r = sorted(((skor(nama_q, P.normalisasi_teks(p["nama_item"], False)), p) for p in self.produk), key=lambda x: -x[0])
-        (s1, p1), (s2, p2) = r[0], r[1]
-        if s1 < ambang: return None, []
-        if s2 >= s1 - 0.05 and s2 >= ambang and s1 < 0.99: return None, [p1["nama_item"], p2["nama_item"]]
+            cocok = sum(
+                1 for t in qa
+                if any(SequenceMatcher(None, t, u).ratio() >= 0.8 for u in qb)
+            )
+            return max(
+                seq,
+                cocok / len(qa) * (0.6 + 0.4 * cocok / max(len(qb), 1))
+            )
+
+        hasil = []
+        for p in self.produk:
+            nama_utama = P.normalisasi_teks(p["nama_item"], False)
+            nama_alternatif = P.normalisasi_teks(
+                p.get("nama_ipos", ""), False
+            )
+
+            nilai = max(
+                skor(nama_q, nama_utama),
+                skor(nama_q, nama_alternatif) if nama_alternatif else 0
+            )
+            hasil.append((nilai, p))
+
+        r = sorted(hasil, key=lambda x: -x[0])
+
+        s1, p1 = r[0]
+        s2, p2 = r[1] if len(r) > 1 else (0, None)
+
+        if s1 < ambang:
+            return None, []
+
+        if p2 and s2 >= s1 - 0.05 and s2 >= ambang and s1 < 0.99:
+            return None, [p1["nama_item"], p2["nama_item"]]
+
         return p1, []
 
     @staticmethod
@@ -115,7 +152,10 @@ class Chatbot:
                         kand = [p["nama_item"], alt[0]["nama_item"]]
                         p = None
             if p:
-                nama_tok_p = P.normalisasi_teks(p["nama_item"], False).split()
+                nama_tok_p = P.normalisasi_teks(
+                    f'{p["nama_item"]} {p.get("nama_ipos", "")}',
+                    False
+                ).split()
                 if jumlah is not None and u is None and any(str(jumlah) in re.findall(r"\d+", k) for k in nama_tok_p):
                     jumlah = None   # angka itu bagian nama produk (mis. NABATI 2000, APEL D76), jumlah belum disebut
                 if angka_majemuk:
@@ -133,43 +173,158 @@ class Chatbot:
     # ------------------------------------------------------ format keluaran ----
     @staticmethod
     def _tier(tipe):
-        return "warung" if tipe == "warung" else "eceran"
+        return "warung" if tipe in ("warung", "owner") else "eceran"
 
     def _info_produk(self, h, tipe):
-        """Produk -> dict terstruktur untuk API (harga_berlaku mengikuti jenis pembeli)."""
-        return {"kode_item": h["kode_item"], "nama_item": h["nama_item"], "satuan": h["satuan"],
-                "harga_eceran": int(h["harga_eceran"]), "harga_warung": int(h["harga_warung"]),
-                "harga_berlaku": int(h["harga_" + self._tier(tipe)]), "stok_tersedia": int(h["stok_tersedia"])}
+        """Produk -> dict terstruktur sesuai hak akses akun."""
+        info = {
+            "product_id": int(h["product_id"]),
+            "kode_item": h["kode_item"],
+            "nama_item": h["nama_item"],
+            "satuan": h["satuan"],
+            "harga_berlaku": int(h["harga_" + self._tier(tipe)]),
+            "stok_tersedia": int(h["stok_tersedia"]),
+        }
+
+        if tipe == "owner":
+            info["harga_eceran"] = int(h["harga_eceran"])
+            info["harga_warung"] = int(h["harga_warung"])
+
+        return info
 
     def _teks_harga(self, h, tipe):
-        if tipe in ("eceran", "warung"):
-            return f"{rp(h['harga_' + tipe])} ({tipe})"
-        return f"eceran {rp(h['harga_eceran'])}, warung {rp(h['harga_warung'])}"
+        if tipe == "owner":
+            return (
+                f"eceran {rp(h['harga_eceran'])}, "
+                f"warung {rp(h['harga_warung'])}"
+            )
+
+        tier = self._tier(tipe)
+        return f"{rp(h['harga_' + tier])} ({tier})"
+
+    
+    def _daftar_kelompok_produk(self, teks, tipe=None):
+        """Menampilkan semua produk dalam kelompok atau merek tertentu."""
+        kata = set(self.cari._bersihkan(teks).split())
+
+        hasil = []
+
+        # Kelompok produk dengan merek Indomie.
+        if "indomie" in kata:
+            # Jika ada nama varian yang dikenal, biarkan pencarian
+            # produk spesifik ditangani oleh pencarian biasa.
+            varian = set()
+
+            for p in self.produk:
+                nama = P.normalisasi_teks(p["nama_item"], False).split()
+                if "indomie" in nama:
+                    varian.update(k for k in nama if k != "indomie")
+
+            kata_varian = kata - {"indomie"}
+
+            if not kata_varian.intersection(varian):
+                hasil = [
+                    p for p in self.produk
+                    if "indomie" in P.normalisasi_teks(
+                        p["nama_item"], False
+                    ).split()
+                ]
+
+        # Kelompok produk minyak.
+        elif "minyak" in kata:
+            kata_spesifikasi = kata - {"minyak", "goreng"}
+
+            if not kata_spesifikasi:
+                hasil = [
+                    p for p in self.produk
+                    if "minyak" in P.normalisasi_teks(
+                        p["nama_item"], False
+                    ).split()
+                ]
+
+        if not hasil:
+            return None
+
+        baris = []
+
+        for p in hasil:
+            stok = (
+                f"stok {p['stok_tersedia']} {p['satuan']}"
+                if p["stok_tersedia"] > 0
+                else "stok habis"
+            )
+
+            baris.append(
+                f"- {p['nama_item']}: "
+                f"{self._teks_harga(p, tipe)} per {p['satuan']} "
+                f"({stok})"
+            )
+
+        teks_jawab = (
+            f"Kami menemukan {len(hasil)} produk yang sesuai:\n"
+            + "\n".join(baris)
+        )
+
+        return teks_jawab, [
+            self._info_produk(p, tipe) for p in hasil
+        ]
 
     # --------------------------------------------------------------- jawaban ----
+
     def _daftar_kategori(self, teks, tipe=None):
-        """Jika kueri hanya berisi kata kategori (mis. 'minuman'), tampilkan daftar produk kategori itu."""
-        kata = self.cari._bersihkan(teks).split()
-        kode = {KATEGORI.get(k) for k in kata}
-        if not kata or None in kode or len(kode) != 1:
+        """Menampilkan produk berdasarkan kategori yang ditanyakan."""
+        kata = set(self.cari._bersihkan(teks).split())
+
+        kata_tambahan = {"saja", "apa", "jenis", "macam", "aja"}
+        kata = kata - kata_tambahan
+
+        kode = {KATEGORI[k] for k in kata if k in KATEGORI}
+
+        # Harus ada tepat satu kategori dan tidak boleh ada kata lain.
+        if not kode or len(kode) != 1 or kata - KATEGORI.keys():
             return None
+
         kode_jenis = kode.pop()
-        sama = [p for p in self.produk if p["kode_jenis"] == kode_jenis]
+        sama = [
+            p for p in self.produk
+            if p["kode_jenis"] == kode_jenis
+        ]
+
         if not sama:
             return None
+
         tampil = sama[:8]
-        baris = [f"- {p['nama_item']} ({rp(p['harga_' + self._tier(tipe)])})" for p in tampil]
+        baris = [
+            f"- {p['nama_item']} ({rp(p['harga_' + self._tier(tipe)])})"
+            for p in tampil
+        ]
+
         sisa = len(sama) - len(baris)
         tambah = f"\n...dan {sisa} produk lainnya." if sisa > 0 else ""
-        teks_jawab = (f"Kami punya {len(sama)} produk {sama[0]['kategori'].lower()}, antara lain:\n" + "\n".join(baris) + tambah +
-                      "\nSebutkan nama produknya untuk melihat harga lengkap dan stok.")
-        return teks_jawab, [self._info_produk(p, tipe) for p in tampil]
+
+        teks_jawab = (
+            f"Kami punya {len(sama)} produk {sama[0]['kategori'].lower()}, antara lain:\n"
+            + "\n".join(baris)
+            + tambah
+            + "\nSebutkan nama produknya untuk melihat harga lengkap dan stok."
+        )
+
+        return teks_jawab, [
+            self._info_produk(p, tipe) for p in tampil
+        ]
+
+
 
     def _jawab_produk(self, teks, tipe=None):
         """Mengembalikan (teks jawaban, daftar produk terstruktur)."""
         kategori = self._daftar_kategori(teks, tipe)
         if kategori:
             return kategori
+
+        kelompok = self._daftar_kelompok_produk(teks, tipe)
+        if kelompok:
+            return kelompok
+
         hit = self.cari.cari(teks, k=3)
         lemah = False
         if hit:
@@ -177,13 +332,10 @@ class Chatbot:
             lemah = (hit[0]["skor"] < 0.45 and self.cari.kecocokan_kata(teks, i_top) < 1.0
                      and len(self.cari._bersihkan(teks).split()) >= 2)
         if not hit:
-            # tidak ada yang lolos ambang: tawarkan yang paling mirip (jika ada kata yang cocok sebagian)
-            mirip = [h for h in self.cari.cari(teks, k=3, ambang=0.2) if self.cari.kecocokan_kata(teks, next(i for i, p in enumerate(self.produk) if p["kode_item"] == h["kode_item"])) > 0]
-            if not mirip:
-                return "Maaf, produk itu tidak ada di katalog Grosir Tera Bulen.", []
-            hit, lemah = mirip, True
-        elif lemah:
-            hit = self.cari.cari(teks, k=3, ambang=0.2)
+            return "Maaf, produk itu tidak ada di katalog Grosir Tera Bulen.", []
+
+        if lemah:
+            return "Maaf, produk yang Anda maksud belum ditemukan di katalog Grosir Tera Bulen. Coba periksa kembali nama produknya.", []
         else:
             hit = [h for h in hit if h["skor"] >= 0.8 * hit[0]["skor"]]   # tampilkan yang mendekati teratas
         baris = []
@@ -214,18 +366,39 @@ class Chatbot:
                 cukup = j <= p["stok_tersedia"]
                 perlu = perlu or not cukup
                 cat = "" if cukup else f"  [STOK TIDAK CUKUP, tersisa {p['stok_tersedia']}]"
-                if tipe in ("eceran", "warung"):
-                    out.append(f"- {p['nama_item']} x{j} {it['satuan']}: {rp(p['harga_' + tipe] * j)}{cat}")
+                if tipe == "owner":
+                    out.append(
+                        f"- {p['nama_item']} x{j} {it['satuan']}: "
+                        f"eceran {rp(p['harga_eceran'] * j)} / "
+                        f"warung {rp(p['harga_warung'] * j)}{cat}"
+                    )
                 else:
-                    out.append(f"- {p['nama_item']} x{j} {it['satuan']}: eceran {rp(p['harga_eceran']*j)} / warung {rp(p['harga_warung']*j)}{cat}")
-                tot_e += p["harga_eceran"] * j; tot_w += p["harga_warung"] * j
-                struktur.append({"kode_item": p["kode_item"], "nama_item": p["nama_item"], "jumlah": int(j), "satuan": it["satuan"],
-                                 "harga_satuan": int(p["harga_" + tier]), "subtotal": int(p["harga_" + tier] * j), "stok_cukup": bool(cukup)})
+                    out.append(
+                        f"- {p['nama_item']} x{j} {it['satuan']}: "
+                        f"{rp(p['harga_' + tier] * j)}{cat}"
+                    )
+
+                tot_e += p["harga_eceran"] * j
+                tot_w += p["harga_warung"] * j
+                struktur.append({
+                    "product_id": int(p["product_id"]),
+                    "kode_item": p["kode_item"],
+                    "nama_item": p["nama_item"],
+                    "jumlah": int(j),
+                    "satuan": it["satuan"],
+                    "harga_satuan": int(p["harga_" + tier]),
+                    "subtotal": int(p["harga_" + tier] * j),
+                    "stok_cukup": bool(cukup),
+                })
             if tot_e:
-                if tipe in ("eceran", "warung"):
-                    out.append(f"Total: {rp(tot_e if tipe == 'eceran' else tot_w)} (harga {tipe})")
+                if tipe == "owner":
+                    out.append(
+                        f"Total: {rp(tot_e)} (harga eceran) atau "
+                        f"{rp(tot_w)} (harga warung)"
+                    )
                 else:
-                    out.append(f"Total: {rp(tot_e)} (harga eceran) atau {rp(tot_w)} (harga warung, khusus akun warung)")
+                    total = tot_w if tier == "warung" else tot_e
+                    out.append(f"Total: {rp(total)} (harga {tier})")
         for nama, kand in ambigu:
             out.append(f"Maksud \"{nama}\" yang mana? {' atau '.join(kand)}?")
         for nama in tak:
@@ -259,8 +432,42 @@ class Chatbot:
         return any(i["jumlah"] for i in items) or bool(kata & KATA_PESAN)
 
     def balas(self, teks, tipe=None):
-        intent, yakin = self.intent(teks)
         t = P.normalisasi_teks(teks)
+        kata = set(t.split())
+
+        # Pelanggan eceran yang menanyakan harga khusus warung/grosir.
+        tanya_harga_warung = (
+            tipe == "eceran"
+            and bool(kata & {"warung", "grosir"})
+            and bool(kata & {"harga", "berapa", "beli"})
+        )
+
+        if tanya_harga_warung:
+            if self.whatsapp:
+                nomor = re.sub(r"\D", "", self.whatsapp)
+                jawab = (
+                    "Untuk informasi harga khusus warung/grosir, "
+                    "silakan hubungi pemilik Grosir Tera Bulen melalui WhatsApp: "
+                    f"+{nomor}\n"
+                    f"https://wa.me/{nomor}"
+                )
+            else:
+                jawab = (
+                    "Untuk informasi harga khusus warung/grosir, "
+                    "silakan hubungi pemilik toko melalui WhatsApp."
+                )
+
+            return {
+                "intent": "produk",
+                "keyakinan": 1.0,
+                "jawaban": jawab,
+                "pesanan": [],
+                "produk": [],
+                "perlu_konfirmasi": False,
+                "sumber": "aturan",
+            }
+
+        intent, yakin = self.intent(teks)
         if intent == "lainnya":   # kueri pendek yang jelas menyebut produk -> pencarian produk
             kata = self.cari._bersihkan(teks).split()
             hit = self.cari.cari(teks, k=1)
@@ -275,8 +482,14 @@ class Chatbot:
             items, ambigu, tak = self.parse_pesanan(teks)
             jawab, pesanan, perlu = self._rakit_pesanan(teks, items, ambigu, tak, tipe)
             ragu = (not items) or bool(ambigu) or bool(tak) or any(i["jumlah"] is None for i in items)
-            if self.llm and ragu:   # aturan ragu -> minta LLM menafsirkan, hasilnya divalidasi ke katalog
-                tafsir = L.ekstrak_pesanan(self.llm, teks, self.produk)
+            if self.llm and ragu:
+                try:
+                    tafsir = L.ekstrak_pesanan(self.llm, teks, self.produk)
+                except L.LLMError as error:
+                    self.status_llm = error.kategori
+                    jawab += "\n\nCatatan: " + str(error)
+                    tafsir = None
+
                 if tafsir:
                     itm = [{"produk": p, "jumlah": j, "satuan": p["satuan"]} for p, j in tafsir]
                     teks_tafsir, struktur, _ = self._rakit_pesanan(teks, itm, [], [], tipe)
@@ -293,20 +506,37 @@ class Chatbot:
             jawab = "Halo! Ada yang bisa dibantu soal produk, harga, stok, atau pesanan di Grosir Tera Bulen?"
         else:
             jawab = "Maaf, saya hanya bisa membantu seputar produk, harga, stok, dan pesanan di Grosir Tera Bulen."
-        if self.llm and sumber == "aturan" and intent in ("produk", "pemesanan", "keluhan"):
-            natural = L.rangkai_jawaban(self.llm, teks, jawab)   # None bila gagal / tidak lolos validasi
-            if natural:
-                jawab, sumber = natural, "llm-rangkai"
-        return {"intent": intent, "keyakinan": round(yakin, 2), "jawaban": jawab,
-                "pesanan": pesanan, "produk": produk, "perlu_konfirmasi": perlu, "sumber": sumber}
-
-
+        return {
+            "intent": intent,
+            "keyakinan": round(yakin, 2),
+            "jawaban": jawab,
+            "pesanan": pesanan,
+            "produk": produk,
+            "perlu_konfirmasi": perlu,
+            "sumber": sumber,
+        }
+    
 BASE_DIR = Path(__file__).resolve().parent
 
 
-def muat_chatbot(katalog_json=BASE_DIR / "katalog_produk_terabulen.json", train_csv=BASE_DIR / "intent_train.csv", llm=None):
-    """llm=None: hanya aturan. llm="auto": pakai LLM jika ada API key (llm.buat_llm_dari_env). Atau beri LLMClient."""
-    produk, _ = P.bersihkan_katalog(json.load(open(katalog_json, encoding="utf-8")))
+def muat_chatbot(train_csv=BASE_DIR / "intent_train.csv", llm=None):
+    """
+    Memuat katalog produk dari PostgreSQL dan data intent dari CSV.
+    llm=None: hanya aturan.
+    llm="auto": menggunakan LLM jika API key tersedia.
+    """
+    data_katalog = load_catalog_records()
+    whatsapp = load_store_whatsapp()
+    produk, _ = P.bersihkan_katalog(data_katalog)
+
     if llm == "auto":
         llm = L.buat_llm_dari_env()
-    return Chatbot(produk.to_dict("records"), pd.read_csv(train_csv), llm=llm)
+
+    train_df = pd.read_csv(train_csv)
+        
+    return Chatbot(
+        produk.to_dict("records"),
+        train_df,
+        llm=llm,
+        whatsapp=whatsapp
+    )

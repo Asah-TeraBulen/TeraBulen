@@ -5,6 +5,13 @@ import re
 
 log = logging.getLogger("chatbot.llm")
 
+class LLMError(Exception):
+    """Error layanan LLM yang sudah dikategorikan."""
+
+    def __init__(self, kategori, pesan):
+        super().__init__(pesan)
+        self.kategori = kategori
+
 PENYEDIA = {
     "xai":    {"base_url": "https://api.x.ai/v1",                                          "env": "XAI_API_KEY",    "model": "grok-4-1-fast-non-reasoning"},
     "gemini": {"base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",    "env": "GEMINI_API_KEY", "model": "gemini-2.5-flash"},
@@ -68,8 +75,40 @@ class LLMClient:
                     raise
                 log.info("Parameter ditolak, diulang tanpa parameter itu: %s", e)
                 r = self._client.chat.completions.create(**kw)
-        except Exception:
+        except Exception as e:
             self.statistik["gagal"] += 1
+
+            from openai import (
+                RateLimitError,
+                APITimeoutError,
+                APIConnectionError,
+                APIStatusError,
+            )
+
+            if isinstance(e, RateLimitError):
+                raise LLMError(
+                    "kuota",
+                    "Layanan AI sedang mencapai batas penggunaan. Silakan coba beberapa saat lagi."
+                ) from e
+
+            if isinstance(e, APITimeoutError):
+                raise LLMError(
+                    "timeout",
+                    "Layanan AI sedang lambat merespons. Silakan coba kembali."
+                ) from e
+
+            if isinstance(e, APIConnectionError):
+                raise LLMError(
+                    "koneksi",
+                    "Layanan AI sedang tidak dapat dihubungi. Silakan coba kembali."
+                ) from e
+
+            if isinstance(e, APIStatusError):
+                raise LLMError(
+                    "layanan",
+                    "Layanan AI sedang mengalami gangguan. Silakan coba kembali."
+                ) from e
+
             raise
         self.statistik["berhasil"] += 1
         return r.choices[0].message.content or ""
@@ -165,6 +204,8 @@ def ekstrak_pesanan(llm, teks, produk):
     daftar = "\n".join(f"{p['kode_item']} | {p['nama_item']} | {p['satuan']}" for p in produk)
     try:
         data = _json_dari(llm.chat(SISTEM_EKSTRAKSI, f"DAFTAR PRODUK:\n{daftar}\n\nPESAN: {teks}", temperature=0))
+    except LLMError:
+        raise
     except Exception as e:
         log.warning("LLM gagal (ekstraksi): %s", e)
         return None

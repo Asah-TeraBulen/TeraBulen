@@ -75,25 +75,93 @@ SINONIM_KATEGORI = {
 }
 SATUAN_LUAS = {"PCS": "pcs biji buah", "BKS": "bks bungkus", "RCG": "rcg renceng"}
 
+
 def bersihkan_katalog(produk):
-    """Validasi + pembersihan katalog. Mengembalikan (DataFrame bersih, daftar temuan)."""
+    """Validasi + pembersihan katalog dari PostgreSQL maupun JSON lama."""
     d = pd.DataFrame(produk).copy()
     temuan = []
+
+    kolom_wajib = (
+        "kode_item", "nama_item", "kode_jenis",
+        "kategori", "satuan", "harga_eceran",
+        "harga_warung", "stok_tersedia"
+    )
+
+    for k in kolom_wajib:
+        if k not in d.columns:
+            raise ValueError(f"Kolom katalog tidak ditemukan: {k}")
+
+    # Nama alternatif bersifat opsional.
+    if "nama_ipos" not in d.columns:
+        d["nama_ipos"] = ""
+
     for k in ("kode_item", "nama_item", "kode_jenis", "kategori", "satuan"):
-        d[k] = d[k].astype(str).str.strip()
+        d[k] = d[k].fillna("").astype(str).str.strip()
+
+    d["nama_ipos"] = d["nama_ipos"].fillna("").astype(str).str.strip()
+
     d["kode_item"] = d["kode_item"].str.upper()
-    d["nama_item"] = d["nama_item"].str.upper()                    # seragam: LE MINERALE 600ml -> 600ML
+    d["nama_item"] = d["nama_item"].str.upper()
+    d["nama_ipos"] = d["nama_ipos"].str.upper()
+    d["kode_jenis"] = d["kode_jenis"].str.upper()
+    d["satuan"] = d["satuan"].str.upper()
+
     n = d["kode_item"].duplicated().sum()
-    if n: temuan.append(f"{n} kode_item duplikat dibuang"); d = d.drop_duplicates("kode_item")
+    if n:
+        temuan.append(f"{n} kode_item duplikat dibuang")
+        d = d.drop_duplicates("kode_item")
+
     for k in ("harga_eceran", "harga_warung", "stok_tersedia"):
         d[k] = pd.to_numeric(d[k], errors="coerce")
-    salah = d[(d[["harga_eceran", "harga_warung"]] <= 0).any(axis=1) | (d["stok_tersedia"] < 0) | d.isna().any(axis=1)]
-    if len(salah): temuan.append(f"{len(salah)} baris bernilai tidak valid dibuang"); d = d.drop(salah.index)
+
+    salah = (
+        d[["kode_item", "nama_item", "kode_jenis", "kategori", "satuan"]].eq("").any(axis=1)
+        | (d[["harga_eceran", "harga_warung"]] <= 0).any(axis=1)
+        | (d["stok_tersedia"] < 0)
+        | d[["harga_eceran", "harga_warung", "stok_tersedia"]].isna().any(axis=1)
+    )
+
+    if salah.any():
+        temuan.append(f"{int(salah.sum())} baris bernilai tidak valid dibuang")
+        d = d.loc[~salah]
+
     lebih = (d["harga_warung"] > d["harga_eceran"]).sum()
-    if lebih: temuan.append(f"{lebih} produk harga_warung > harga_eceran (periksa ke pemilik)")
+    if lebih:
+        temuan.append(
+            f"{lebih} produk harga_warung > harga_eceran (periksa ke pemilik)"
+        )
+
     return d.reset_index(drop=True), temuan
 
+
 def teks_dokumen(p):
-    """Teks produk untuk pencarian. Stok/harga sengaja TIDAK dimasukkan (berubah-ubah)."""
-    return f"{normalisasi_teks(p['nama_item'], hapus_sapaan=False)} {normalisasi_teks(p['kategori'], hapus_sapaan=False)} " \
-           f"{SINONIM_KATEGORI[p['kode_jenis']]} {SATUAN_LUAS[p['satuan']]}"
+    """
+    Teks produk untuk pencarian.
+    Nama utama, nama alternatif, kategori, sinonim kategori, dan satuan
+    digunakan sebagai informasi pencarian.
+    Harga dan stok tidak dimasukkan karena nilainya dapat berubah.
+    """
+    nama = normalisasi_teks(
+        p.get("nama_item", ""),
+        hapus_sapaan=False
+    )
+
+    nama_alternatif = normalisasi_teks(
+        p.get("nama_ipos", ""),
+        hapus_sapaan=False
+    )
+
+    kategori = normalisasi_teks(
+        p.get("kategori", ""),
+        hapus_sapaan=False
+    )
+
+    kode_jenis = str(p.get("kode_jenis", "")).upper()
+    satuan = str(p.get("satuan", "")).upper()
+
+    sinonim = SINONIM_KATEGORI.get(kode_jenis, "")
+    satuan_luas = SATUAN_LUAS.get(satuan, satuan.lower())
+
+    bagian = [nama, nama_alternatif, kategori, sinonim, satuan_luas]
+
+    return " ".join(b for b in bagian if b).strip()

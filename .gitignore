@@ -8,3 +8,6 @@ __pycache__/
 .venv/
 venv/
 chroma_db/
+# File lokal dan cadangan
+.vscode/
+*.backup

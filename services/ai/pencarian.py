@@ -28,7 +28,18 @@ class PencarianProduk:
         self.produk, self.ambang = produk, ambang
         self.vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))
         self.X = self.vec.fit_transform([P.teks_dokumen(p) for p in produk])
-        self.nama_tok = [set(re.findall(r"[a-z]{2,}", P.normalisasi_teks(p["nama_item"], False))) for p in produk]
+        self.nama_tok = [
+            set(
+                re.findall(
+                    r"[a-z]{2,}",
+                    P.normalisasi_teks(
+                        f'{p["nama_item"]} {p.get("nama_ipos", "")}',
+                        False
+                    )
+                )
+            )
+            for p in produk
+        ]
 
     @staticmethod
     def kata_cocok(t, nama_tok):
