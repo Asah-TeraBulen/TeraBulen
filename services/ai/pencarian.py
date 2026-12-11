@@ -3,7 +3,10 @@ from difflib import SequenceMatcher
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-from . import preprocessing as P
+if __package__:
+    from . import preprocessing as P
+else:
+    import preprocessing as P
 
 # Kata pertanyaan/umum yang tidak menunjukkan produk apa pun (hanya untuk pencarian produk)
 STOP_CARI = {
