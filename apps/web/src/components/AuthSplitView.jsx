@@ -46,6 +46,7 @@ export default function AuthSplitView({ initialMode = "login" }) {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
+  const [regPasswordConfirm, setRegPasswordConfirm] = useState("");
   const [showRegPass, setShowRegPass] = useState(false);
 
   const [error, setError] = useState(null);
@@ -93,6 +94,10 @@ export default function AuthSplitView({ initialMode = "login" }) {
   async function handleRegister(e) {
     e.preventDefault();
     setError(null);
+    if (regPassword !== regPasswordConfirm) {
+      setError("Konfirmasi kata sandi tidak sama.");
+      return;
+    }
     setSubmitting(true);
     try {
       await register({
@@ -407,7 +412,10 @@ export default function AuthSplitView({ initialMode = "login" }) {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-[#2D2A2E]">
+                  <label
+                    htmlFor="register-password"
+                    className="mb-1 block text-xs font-bold text-[#2D2A2E]"
+                  >
                     Kata sandi
                   </label>
                   <div className="relative flex items-center">
@@ -417,7 +425,9 @@ export default function AuthSplitView({ initialMode = "login" }) {
                       aria-hidden
                     />
                     <input
+                      id="register-password"
                       type={showRegPass ? "text" : "password"}
+                      autoComplete="new-password"
                       placeholder="Minimal 8 karakter"
                       minLength={8}
                       value={regPassword}
@@ -441,6 +451,32 @@ export default function AuthSplitView({ initialMode = "login" }) {
                   <p className="mt-1 text-[11px] text-meta">
                     Jangan gunakan kata sandi umum seperti 12345678.
                   </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="register-password-confirm"
+                    className="mb-1 block text-xs font-bold text-[#2D2A2E]"
+                  >
+                    Ulangi kata sandi
+                  </label>
+                  <div className="relative flex items-center">
+                    <Lock
+                      size={16}
+                      className="pointer-events-none absolute left-3.5 text-meta"
+                      aria-hidden
+                    />
+                    <input
+                      id="register-password-confirm"
+                      type={showRegPass ? "text" : "password"}
+                      autoComplete="new-password"
+                      placeholder="Ketik ulang kata sandi"
+                      value={regPasswordConfirm}
+                      onChange={(e) => setRegPasswordConfirm(e.target.value)}
+                      required
+                      className="h-10 w-full rounded-xl border border-line bg-white pr-3.5 pl-10 text-sm text-navy placeholder:text-meta/70 focus:outline-2 focus:outline-navy"
+                    />
+                  </div>
                 </div>
 
                 {error && (
