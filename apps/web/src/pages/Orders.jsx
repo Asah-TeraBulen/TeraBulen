@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { useAuth } from "../lib/auth.jsx";
 import { useApi } from "../lib/useApi.js";
-import { formatRupiah } from "../lib/format.js";
+import { formatRupiah, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
 
 const STATUS_BADGE = {
@@ -16,14 +16,6 @@ const STATUS_BADGE = {
   completed: { cls: "bg-ok-tint text-ok", label: "Selesai" },
   expired: { cls: "bg-slate-100 text-meta", label: "Kedaluwarsa" },
   cancelled: { cls: "bg-slate-100 text-meta", label: "Dibatalkan" },
-};
-
-const REJECT_TEXT = {
-  amount_mismatch: "Nominal transfer tidak sesuai",
-  unreadable: "Foto bukti tidak terbaca",
-  not_received: "Pembayaran belum masuk",
-  insufficient_stock: "Stok barang tidak mencukupi",
-  other: "Ditolak oleh toko",
 };
 
 function formatDate(iso) {

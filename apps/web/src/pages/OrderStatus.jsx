@@ -2,7 +2,7 @@ import { Link, Navigate, useOutletContext, useParams } from "react-router";
 import { Check, Image as ImageIcon, MessageCircle, Store } from "lucide-react";
 import { useAuth } from "../lib/auth.jsx";
 import { useApi } from "../lib/useApi.js";
-import { formatRupiah, hoursToday } from "../lib/format.js";
+import { formatRupiah, hoursToday, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
 
 const STEP_LABELS = {
@@ -105,11 +105,6 @@ export default function OrderStatus() {
                 {banner.label}
               </span>
               <p className="mt-2.5 text-sm font-bold text-navy">{banner.msg}</p>
-              {order.rejection && (
-                <p className="mt-2 text-xs text-bad">
-                  Alasan penolakan: {order.rejection.message || order.rejection.reason}
-                </p>
-              )}
               {needsProof && (
                 <Link
                   to={`/pembayaran/${order.id}`}
@@ -119,6 +114,23 @@ export default function OrderStatus() {
                 </Link>
               )}
             </section>
+
+            {order.rejection && (
+              <section aria-labelledby="alasan-tolak" className="rounded-3xl bg-bad-tint p-5 sm:p-6">
+                <h2 id="alasan-tolak" className="text-base font-bold text-bad">
+                  Alasan penolakan
+                </h2>
+                <p className="mt-2 text-sm font-bold text-navy">
+                  {REJECT_TEXT[order.rejection.reason] ?? order.rejection.reason}
+                </p>
+                {order.rejection.message && (
+                  <p className="mt-1 text-sm text-navy">Catatan toko: {order.rejection.message}</p>
+                )}
+                <p className="mt-2 text-xs text-meta">
+                  Ditolak {formatDateTime(order.rejection.rejected_at)}
+                </p>
+              </section>
+            )}
 
             <section className="rounded-3xl bg-white p-6 shadow-xs">
               <h2 className="mb-5 text-base font-bold text-navy">Status pesanan</h2>
