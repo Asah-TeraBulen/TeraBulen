@@ -65,17 +65,27 @@ Pembagian data menggunakan dataset training dan testing yang telah disiapkan ole
 
 ## 4. Preprocessing Data
 
-Preprocessing dilakukan untuk menyeragamkan teks sebelum digunakan dalam proses klasifikasi intent dan pencarian produk.
+Preprocessing dilakukan untuk menyeragamkan teks sebelum digunakan dalam proses klasifikasi intent dan pencarian produk. Proses preprocessing diterapkan secara konsisten pada tahap eksperimen maupun implementasi chatbot.
 
-Tahapan preprocessing meliputi:
+Tahapan preprocessing teks meliputi:
 
-- Membersihkan dan menormalisasi teks.
-- Menyeragamkan format huruf.
-- Mengolah teks agar dapat digunakan oleh TF-IDF.
-- Membersihkan dan memvalidasi data katalog produk.
-- Memastikan data yang digunakan memiliki kolom dan nilai yang diperlukan.
+- Mengubah seluruh teks menjadi huruf kecil (*lowercase*).
+- Menghapus tanda baca dan emoji.
+- Menangani karakter atau huruf yang ditulis berulang.
+- Menormalisasi kata tidak baku dan singkatan menggunakan kamus slang.
+- Menghapus kata sapaan yang tidak memberikan informasi penting.
+- Melakukan masking nama produk pada teks intent agar model lebih berfokus pada pola pesan pelanggan.
+- Melakukan normalisasi angka sesuai kebutuhan klasifikasi intent.
 
-Fungsi preprocessing digunakan bersama oleh proses eksperimen dan implementasi chatbot agar pengolahan teks tetap konsisten.
+Pada data katalog produk, preprocessing meliputi:
+
+- Memvalidasi keberadaan kolom wajib.
+- Menyeragamkan format nama produk, kode item, kategori, dan satuan.
+- Menghapus kode item duplikat.
+- Memvalidasi harga dan stok serta membuang data yang tidak valid.
+- Memperkaya teks pencarian menggunakan nama produk, nama alternatif, kategori, sinonim kategori, dan satuan.
+
+Fungsi preprocessing disimpan dalam `preprocessing.py` dan digunakan bersama oleh proses eksperimen serta implementasi chatbot agar pengolahan data tetap konsisten.
 
 ## 5. Pengembangan Model AI
 
