@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, Navigate, useOutletContext, useParams } from "react-router";
 import { Check, Image as ImageIcon, MessageCircle, Store } from "lucide-react";
 import { useAuth } from "../lib/auth.jsx";
@@ -46,6 +47,8 @@ export default function OrderStatus() {
   const { user } = useAuth();
   const { store } = useOutletContext() ?? {};
   const { data: order, loading, error, reload } = useApi(`/orders/${id}`);
+  // Disimpan per URL: setelah muat ulang, signed URL baru dicoba lagi.
+  const [failedProofUrl, setFailedProofUrl] = useState(null);
 
   if (!user) return <Navigate to="/masuk" replace />;
 
@@ -84,6 +87,8 @@ export default function OrderStatus() {
   const banner = STATUS_BANNER[order.status] ?? { label: order.status, msg: "" };
   const hours = hoursToday(store?.opening_hours);
   const needsProof = order.status === "awaiting_payment";
+  const proofUrl = order.payment_proof?.image_url;
+  const proofShown = Boolean(proofUrl) && proofUrl !== failedProofUrl;
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-[#FBE4E8]/40 via-white to-white py-6 lg:py-10">
@@ -245,28 +250,35 @@ export default function OrderStatus() {
 
             {order.payment_proof && (
               <section className="flex items-center gap-3.5 rounded-3xl bg-white p-5 shadow-xs">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE4E8] text-navy">
-                  <ImageIcon size={20} />
-                </span>
+                {proofShown ? (
+                  <a
+                    href={proofUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Lihat bukti bayar ${order.code} ukuran penuh`}
+                    className="shrink-0 rounded-photo"
+                  >
+                    <img
+                      src={proofUrl}
+                      alt={`Bukti bayar ${order.code}`}
+                      onError={() => setFailedProofUrl(proofUrl)}
+                      className="size-16 rounded-photo bg-cream object-cover"
+                    />
+                  </a>
+                ) : (
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE4E8] text-navy">
+                    <ImageIcon size={20} />
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-navy">Bukti bayar terkirim</p>
                   <p className="text-xs text-meta">
                     {formatDateTime(order.payment_proof.uploaded_at)}
                   </p>
-                  {!order.payment_proof.image_url && (
+                  {!proofShown && (
                     <p className="mt-1 text-xs text-meta">Foto bukti belum bisa dimuat. Muat ulang halaman.</p>
                   )}
                 </div>
-                {order.payment_proof.image_url && (
-                  <a
-                    href={order.payment_proof.image_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs font-bold text-navy underline"
-                  >
-                    Lihat
-                  </a>
-                )}
               </section>
             )}
 
