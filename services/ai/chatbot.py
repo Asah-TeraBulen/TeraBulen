@@ -37,6 +37,7 @@ KATA_PESAN = {
     "pesan", "order", "beli", "belikan", "catat"
 }
 BATAS_ATURAN_PENDEK = 0.40   # skor pencarian minimum agar kueri pendek dianggap pencarian produk
+BATAS_PRODUK_DIRANGKAI = 5   # daftar produk yang lebih panjang dari ini tidak ditulis ulang LLM (lambat dan rawan terpotong)
 
 
 class Chatbot:
@@ -57,6 +58,25 @@ class Chatbot:
         self.cari = PencarianProduk(produk)
         self.intent_model = make_pipeline(TfidfVectorizer(ngram_range=(1, 2)), LogisticRegression(max_iter=2000))
         self.intent_model.fit(train_df["text"].map(P.normalisasi_teks), train_df["intent"])
+
+    # ------------------------------------------------------ kontak toko ----
+    def _tautan_wa(self):
+        """Tautan WhatsApp toko dari database; None bila nomor belum tersedia."""
+        nomor = re.sub(r"\D", "", self.whatsapp or "")
+        return f"https://wa.me/{nomor}" if nomor else None
+
+    def _jawab_keluhan(self):
+        jawab = (
+            "Mohon maaf atas kendala yang Anda alami. "
+            "Silakan ceritakan masalahnya dan sertakan nomor pesanan jika ada."
+        )
+        tautan = self._tautan_wa()
+        if tautan:
+            jawab += (
+                " Untuk tindak lanjut, Anda juga dapat menghubungi layanan "
+                f"toko melalui WhatsApp: {tautan}"
+            )
+        return jawab
 
     # ------------------------------------------------------------- intent ----
     def intent(self, teks):
@@ -709,11 +729,15 @@ class Chatbot:
 
         # Refund
         if re.search(r"\b(refund|pengembalian dana|uang kembali)\b", t):
+            tautan = self._tautan_wa()
+            kontak = (
+                f"menghubungi layanan toko melalui WhatsApp: {tautan}. "
+                if tautan else "menghubungi layanan toko. "
+            )
             jawaban.append(
                 "Untuk pengajuan refund atau pengembalian dana, silakan "
-                "menghubungi layanan toko melalui WhatsApp: "
-                "https://wa.me/6281234567890. "
-                "Pengajuan akan diperiksa terlebih dahulu oleh pihak toko."
+                + kontak
+                + "Pengajuan akan diperiksa terlebih dahulu oleh pihak toko."
             )
 
         # Kredit atau bon
@@ -819,13 +843,7 @@ class Chatbot:
             if re.search(pola_keluhan, t) and not pola_penolakan_bukti:
                 intent = "keluhan"
                 yakin = 1.0
-                jawab = (
-                    "Mohon maaf atas kendala yang Anda alami. "
-                    "Silakan ceritakan masalahnya dan sertakan nomor "
-                    "pesanan jika ada. Untuk tindak lanjut, Anda juga "
-                    "dapat menghubungi layanan toko melalui WhatsApp: "
-                    "https://wa.me/6281234567890. Pengajuan akan diperiksa terlebih dahulu."
-                )
+                jawab = self._jawab_keluhan()
 
             else:
                 # Pesan dengan produk dan jumlah yang jelas tetap menjadi
@@ -928,15 +946,21 @@ class Chatbot:
                     )
 
             elif jawab is None and intent == "produk":
+                # Retrieval: data produk diambil dari katalog (pencarian aturan/RAG).
                 jawab, produk = self._jawab_produk(teks, tipe)
 
+                # Generation: LLM menulis ulang jawaban memakai data hasil retrieval
+                # sebagai satu-satunya konteks. Bila LLM gagal atau angkanya tidak
+                # cocok dengan data, rangkai_jawaban() mengembalikan None dan jawaban
+                # dasar tetap dipakai.
+                if self.llm and produk and len(produk) <= BATAS_PRODUK_DIRANGKAI:
+                    natural = L.rangkai_jawaban(self.llm, teks, jawab)
+                    if natural:
+                        jawab = natural
+                        sumber = "llm-rangkai"
+
             elif jawab is None and intent == "keluhan":
-                jawab = (
-                    "Mohon maaf atas ketidaknyamanannya. Silakan ceritakan "
-                    "masalah yang Anda alami dan sertakan nomor pesanan "
-                    "jika ada. Anda juga dapat menghubungi layanan toko "
-                    "melalui WhatsApp: https://wa.me/6281234567890."
-                )
+                jawab = self._jawab_keluhan()
 
             elif jawab is None:
                 intent = "lainnya"

@@ -1,20 +1,3 @@
-"""
-Integrasi Telegram Bot - Chatbot Grosir Tera Bulen (Tim A26-CS075)
-
-Alur:
-  Pelanggan kirim pesan ke bot Telegram
-    -> Telegram memanggil  POST /api/v1/telegram/webhook
-    -> pesan dibalas oleh chatbot yang SAMA dengan /api/v1/chat dan webhook WhatsApp
-    -> balasan dikirim kembali lewat Bot API (sendMessage)
-
-Konfigurasi lewat environment variable (lihat .env.example):
-  TELEGRAM_BOT_TOKEN       token dari @BotFather
-  TELEGRAM_WEBHOOK_SECRET  teks rahasia buatan tim (A-Z a-z 0-9 _ -), dikirim Telegram pada
-                           header X-Telegram-Bot-Api-Secret-Token agar hanya Telegram yang bisa
-                           memicu bot
-  TELEGRAM_ID_WARUNG       daftar ID pengguna Telegram pelanggan warung (harga grosir),
-                           pisahkan dengan koma
-"""
 import hmac
 import logging
 import os

@@ -1,7 +1,3 @@
-"""
-Uji webhook Telegram tanpa menghubungi Telegram, database, maupun LLM.
-Jalankan dari folder services/ai:   python -m pytest tests -q
-"""
 import asyncio
 import json
 import sys
