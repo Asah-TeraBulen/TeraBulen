@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { formatRupiah, formatPhone, hoursToday, nextOpening } from './format.js'
 import { readFilters, toApiQuery } from './catalog.js'
-import { shippingFor } from './cart.js'
+import { addToCart, shippingFor, updateCartQty } from './cart.js'
 import { api, ApiError, refreshSession, setToken } from './api.js'
 
 const hours = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, open: '07:00', close: '18:00', closed: day === 0 }))
@@ -87,8 +87,22 @@ describe('sesi', () => {
   })
 })
 
-test('ongkir: gratis mulai Rp 50.000 atau ambil di toko, selain itu Rp 10.000', () => {
-  expect(shippingFor(49999, 'antar')).toBe(10000)
-  expect(shippingFor(50000, 'antar')).toBe(0)
-  expect(shippingFor(1000, 'ambil')).toBe(0)
+test('ongkir dari data toko; ambil di toko selalu 0; store belum dimuat → null', () => {
+  const store = { free_shipping_min: 50000, shipping_fee: 10000 }
+  expect(shippingFor(49999, 'antar', store)).toBe(10000)
+  expect(shippingFor(50000, 'antar', store)).toBe(0)
+  expect(shippingFor(1000, 'ambil', null)).toBe(0)
+  expect(shippingFor(1000, 'antar', null)).toBeNull()
+  expect(shippingFor(70000, 'antar', { free_shipping_min: 100000, shipping_fee: 8000 })).toBe(8000)
+})
+
+test('jumlah di keranjang tidak melebihi stok', () => {
+  const store = {}
+  vi.stubGlobal('localStorage', { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v } })
+  vi.stubGlobal('window', { dispatchEvent: () => {} })
+  addToCart({ id: 1, price: 1000, stock: 3 }, 2)
+  expect(addToCart({ id: 1, price: 1000, stock: 3 }, 5)[0].qty).toBe(3)
+  expect(updateCartQty(1, 1)[0].qty).toBe(3)
+  expect(updateCartQty(1, -1)[0].qty).toBe(2)
+  vi.unstubAllGlobals()
 })

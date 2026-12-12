@@ -63,15 +63,16 @@ export function StockBadge({ status, stock }) {
   return <Badge tone={s.tone}>{s.text(stock)}</Badge>
 }
 
-// C-14: satu kalimat hasil aksi, hilang sendiri setelah 2 detik.
+// C-14: satu kalimat hasil aksi, hilang sendiri setelah 2 detik. Error tetap tampil sampai ditutup.
 const ToastContext = createContext(() => {})
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null)
-  const show = useCallback((text) => setToast({ text, key: Date.now() }), [])
+  // show(null) menutup toast yang sedang tampil (mis. saat pindah tab).
+  const show = useCallback((text, { error = false } = {}) => setToast(text ? { text, error, key: Date.now() } : null), [])
 
   useEffect(() => {
-    if (!toast) return
+    if (!toast || toast.error) return
     const t = setTimeout(() => setToast(null), 2000)
     return () => clearTimeout(t)
   }, [toast])
@@ -81,9 +82,18 @@ export function ToastProvider({ children }) {
       {children}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-4 top-4 z-50 flex justify-center lg:inset-x-auto lg:top-auto lg:right-6 lg:bottom-6">
         {toast && (
-          <p key={toast.key} className="w-full max-w-[358px] rounded-field bg-navy px-4 py-3 text-white shadow-soft lg:w-[400px] lg:max-w-none">
-            {toast.text}
-          </p>
+          <div
+            key={toast.key}
+            role={toast.error ? 'alert' : undefined}
+            className={`flex w-full max-w-[358px] items-start gap-3 rounded-field px-4 py-3 shadow-soft lg:w-[400px] lg:max-w-none ${toast.error ? 'pointer-events-auto border border-bad bg-bad-tint text-bad' : 'bg-navy text-white'}`}
+          >
+            <p className="flex-1">{toast.text}</p>
+            {toast.error && (
+              <button type="button" onClick={() => setToast(null)} className="-my-2 -mr-2 min-h-11 px-2 font-bold underline">
+                Tutup
+              </button>
+            )}
+          </div>
         )}
       </div>
     </ToastContext.Provider>

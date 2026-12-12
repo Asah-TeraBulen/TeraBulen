@@ -13,6 +13,9 @@ pool.on('error', (err) => console.error('Koneksi database idle terputus:', err.m
 
 export const query = (sql, params) => pool.query(sql, params)
 
+// Pola ILIKE "mengandung q": \, % dan _ dari pengguna di-escape supaya dicari sebagai huruf biasa, bukan wildcard.
+export const likePattern = (q) => (q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null)
+
 export async function tx(fn) {
   const client = await pool.connect()
   // Koneksi yang mati saat dipinjam juga memancarkan 'error', kadang setelah transaksi selesai. Pendengar dibiarkan pada

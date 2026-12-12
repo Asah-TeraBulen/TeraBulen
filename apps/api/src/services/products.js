@@ -1,7 +1,11 @@
 export const PRODUCT_COLUMNS = `p.id, p.code, p.name, p.unit, p.retail_price, p.wholesale_price, p.stock,
   p.low_stock_threshold, p.category_id, c.name as category_name, p.image_url`
 
-export const ADMIN_PRODUCT_COLUMNS = `${PRODUCT_COLUMNS}, p.ipos_name, p.is_active`
+// reserved_qty: barang pesanan yang stoknya sudah dipotong tapi masih ada di rak toko. out_for_delivery tidak dihitung
+// karena barangnya sudah keluar. Isi rak = stock + reserved_qty.
+export const ADMIN_PRODUCT_COLUMNS = `${PRODUCT_COLUMNS}, p.ipos_name, p.is_active,
+  (select coalesce(sum(i.qty), 0)::int from order_items i join orders o on o.id = i.order_id
+   where i.product_id = p.id and o.status in ('awaiting_payment', 'awaiting_verification', 'processing', 'ready_for_pickup')) as reserved_qty`
 
 export const UNIT_LABELS = { PCS: 'pcs', BKS: 'bungkus', RCG: 'renceng' }
 
@@ -36,5 +40,6 @@ export function toAdminProduct(row) {
     ipos_name: row.ipos_name ?? null,
     is_active: row.is_active,
     wholesale_price: row.wholesale_price,
+    reserved_qty: row.reserved_qty,
   }
 }

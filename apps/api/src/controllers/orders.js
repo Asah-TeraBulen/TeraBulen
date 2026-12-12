@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { query, tx } from '../config/db.js'
 import { env } from '../config/env.js'
-import { DELIVERY_RADIUS_KM, PAYMENT_WINDOW_MINUTES, shippingFeeFor } from '../config/rules.js'
+import { DELIVERY_RADIUS_KM, MAX_UNPAID_ORDERS, PAYMENT_WINDOW_MINUTES, shippingFeeFor } from '../config/rules.js'
 import { AppError } from '../lib/errors.js'
 import { distanceKm } from '../lib/geo.js'
 import { deleteObject, uploadObject } from '../lib/storage.js'
 import { toStoreTime } from '../lib/time.js'
-import { priceCart } from '../services/cart.js'
-import { expireOverdue, getOrder, toOrderSummary } from '../services/orders.js'
+import { priceCart, storeLocation } from '../services/cart.js'
+import { expireOverdue, getOrder, releaseStock, reserveStock, toOrderSummary } from '../services/orders.js'
 import { PRODUCT_COLUMNS, tierOf, toProduct } from '../services/products.js'
 import { normalizePhone } from '../services/users.js'
 import { notifyOwnerProof } from '../services/notify.js'
@@ -15,7 +15,21 @@ import { notifyOwnerProof } from '../services/notify.js'
 // Harga, subtotal, ongkir, dan jarak dihitung ulang di server; klien hanya mengirim product_id dan qty.
 export async function createOrder(req, res) {
   const { items: input, fulfillment, address, lat, lng, recipient_name, recipient_phone, note } = req.body
+  await expireOverdue()
   const id = await tx(async (db) => {
+    // Kunci akun supaya checkout bersamaan dari akun yang sama dihitung satu per satu.
+    await db.query('select id from users where id = $1 for no key update', [req.user.id])
+    const unpaid = await db.query(
+      `select count(*)::int as n from orders where user_id = $1 and status = 'awaiting_payment' and pay_before > now()`,
+      [req.user.id],
+    )
+    if (unpaid.rows[0].n >= MAX_UNPAID_ORDERS) {
+      throw new AppError(
+        409,
+        'TOO_MANY_UNPAID_ORDERS',
+        `Kamu masih punya ${MAX_UNPAID_ORDERS} pesanan yang belum dibayar. Bayar atau batalkan salah satunya dulu di Pesanan saya.`,
+      )
+    }
     const cart = await priceCart(input, req.user, db)
     const stockIssues = cart.adjusted.filter((a) => a.reason !== 'price_changed')
     if (stockIssues.length) {
@@ -27,9 +41,7 @@ export async function createOrder(req, res) {
 
     let distance = null
     if (fulfillment === 'delivery') {
-      const store = (await db.query('select lat, lng from store where id = 1')).rows[0]
-      if (!store) throw new AppError(404, 'NOT_FOUND', 'Data toko belum diisi.')
-      distance = distanceKm(store, { lat, lng })
+      distance = distanceKm(await storeLocation(db), { lat, lng })
       if (distance > DELIVERY_RADIUS_KM) {
         throw new AppError(422, 'OUT_OF_DELIVERY_RANGE', `Alamat di luar jangkauan antar ${DELIVERY_RADIUS_KM} km. Pilih ambil di toko.`, 'lat')
       }
@@ -64,6 +76,7 @@ export async function createOrder(req, res) {
         JSON.stringify(cart.items.map((i) => ({ ...i.product, product_id: i.product.id, qty: i.qty, subtotal: i.subtotal }))),
       ],
     )
+    await reserveStock(db, orderId)
     await db.query(`insert into order_events (order_id, status) values ($1, 'awaiting_payment')`, [orderId])
     await db.query(`insert into notifications (type, order_id) values ('new_order', $1)`, [orderId])
     return orderId
@@ -74,17 +87,22 @@ export async function createOrder(req, res) {
 export async function listMyOrders(req, res) {
   const { group, page, limit } = req.query
   await expireOverdue()
-  // group=done: selesai atau kedaluwarsa; group lain: pesanan yang masih berjalan.
-  const { rows } = await query(
-    `select o.*, count(*) over ()::int as total,
-       (select count(*)::int from order_items i where i.order_id = o.id) as item_count,
-       (select jsonb_agg(e order by e.created_at, e.id) from order_events e where e.order_id = o.id) as events
-     from orders o
-     where o.user_id = $1 and (o.status in ('completed', 'expired')) = ($2 = 'done')
-     order by o.created_at desc, o.id desc limit $3 offset $4`,
-    [req.user.id, group, limit, (page - 1) * limit],
-  )
-  res.json({ items: rows.map(toOrderSummary), page, limit, total: rows[0]?.total ?? 0 })
+  // group=done: pesanan yang sudah berakhir (selesai, kedaluwarsa, dibatalkan, atau ditolak); group lain: yang masih berjalan.
+  const where = `o.user_id = $1 and (o.status in ('completed', 'expired', 'cancelled', 'payment_rejected')) = ($2 = 'done')`
+  // total dari query terpisah: count(*) over () bernilai 0 di halaman setelah halaman terakhir.
+  const [items, count] = await Promise.all([
+    query(
+      `select o.*,
+         (select count(*)::int from order_items i where i.order_id = o.id) as item_count,
+         (select jsonb_agg(e order by e.created_at, e.id) from order_events e where e.order_id = o.id) as events
+       from orders o
+       where ${where}
+       order by o.created_at desc, o.id desc limit $3 offset $4`,
+      [req.user.id, group, limit, (page - 1) * limit],
+    ),
+    query(`select count(*)::int as total from orders o where ${where}`, [req.user.id, group]),
+  ])
+  res.json({ items: items.rows.map(toOrderSummary), page, limit, total: count.rows[0].total })
 }
 
 // "Pesan lagi": harga dan stok terkini; produk yang sudah disembunyikan/dihapus dilewati.
@@ -116,14 +134,13 @@ export async function getMyOrder(req, res) {
   res.json(order)
 }
 
-const PROOF_ACCEPTED = ['awaiting_payment', 'payment_rejected']
-
+// Bukti hanya diterima sekali, selama awaiting_payment. Bukti yang ditolak mengakhiri pesanan (payment_rejected).
 function assertAcceptsProof(order) {
   if (!order) throw new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
   if (order.status === 'expired' || (order.status === 'awaiting_payment' && order.pay_before && new Date(order.pay_before) <= new Date())) {
     throw new AppError(409, 'ORDER_EXPIRED', 'Batas bayar sudah lewat. Silakan buat pesanan baru.')
   }
-  if (!PROOF_ACCEPTED.includes(order.status)) throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak sedang menunggu bukti bayar.')
+  if (order.status !== 'awaiting_payment') throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak sedang menunggu bukti bayar.')
 }
 
 export async function uploadPaymentProof(req, res) {
@@ -136,7 +153,6 @@ export async function uploadPaymentProof(req, res) {
   await uploadObject(env.STORAGE_BUCKET_PROOFS, path, req.file.bytes, req.file.type)
   try {
     await tx(async (db) => {
-      await expireOverdue(db)
       // Dicek ulang dengan kunci baris: status/batas bayar bisa berubah selama file diunggah.
       const { rows } = await db.query('select id, status, pay_before from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
       assertAcceptsProof(rows[0])
@@ -149,5 +165,22 @@ export async function uploadPaymentProof(req, res) {
     throw err
   }
   await notifyOwnerProof(id)
+  res.json(await getOrder(id, req.user.id))
+}
+
+// Hanya sebelum bukti dikirim; stoknya dikembalikan.
+export async function cancelMyOrder(req, res) {
+  const { id } = req.params
+  await expireOverdue()
+  await tx(async (db) => {
+    const { rows } = await db.query('select status from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
+    if (!rows[0]) throw new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')
+    if (rows[0].status !== 'awaiting_payment') throw new AppError(409, 'INVALID_STATUS', 'Pesanan ini tidak bisa dibatalkan lagi.')
+    await releaseStock(db, [id])
+    await db.query(`update orders set status = 'cancelled' where id = $1`, [id])
+    await db.query(`insert into order_events (order_id, status) values ($1, 'cancelled')`, [id])
+    // Pemilik tidak perlu menindaklanjuti pesanan yang dibatalkan.
+    await db.query('update notifications set read_at = now() where order_id = $1 and read_at is null', [id])
+  })
   res.json(await getOrder(id, req.user.id))
 }

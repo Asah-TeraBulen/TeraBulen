@@ -30,7 +30,7 @@ describe('/admin/dashboard & /admin/notifications', () => {
       unread_count: 1,
     })
     expect(dash.body.pending_verification).toHaveLength(1)
-    expect(dash.body.low_stock[0]).toMatchObject({ id: low.id, stock: 2 })
+    expect(dash.body.low_stock[0]).toMatchObject({ id: low.id, stock: 1 }) // 1 ditahan pesanan Budi
 
     const count = await api().get('/api/v1/admin/notifications/count').set(as(owner))
     expect(count.body).toMatchObject({ unread_count: 1, pending_verification: 1, pending_wholesale: 0 })
@@ -41,5 +41,21 @@ describe('/admin/dashboard & /admin/notifications', () => {
     const read = await api().post('/api/v1/admin/notifications/read').set(as(owner)).send({})
     expect(read.status).toBe(204)
     expect((await api().get('/api/v1/admin/notifications/count').set(as(owner))).body.unread_count).toBe(0)
+  })
+
+  test('pesanan yang kedaluwarsa tidak lagi dihitung di notifikasi belum dibaca', async () => {
+    const buyer = await makeUser()
+    const p = await makeProduct()
+    const body = { items: [{ product_id: p.id, qty: 1 }], fulfillment: 'pickup', recipient_name: 'Budi', recipient_phone: '081234567890' }
+    const order = () => api().post('/api/v1/orders').set(as(buyer)).send(body)
+    const late = await order()
+    const fresh = await order()
+    await query(`update orders set pay_before = now() - interval '1 minute' where id = $1`, [late.body.id])
+
+    const count = await api().get('/api/v1/admin/notifications/count').set(as(owner))
+    expect(count.body.unread_count).toBe(1)
+    const list = await api().get('/api/v1/admin/notifications').set(as(owner))
+    expect(list.body.find((n) => n.order_id === late.body.id).read).toBe(true)
+    expect(list.body.find((n) => n.order_id === fresh.body.id).read).toBe(false)
   })
 })

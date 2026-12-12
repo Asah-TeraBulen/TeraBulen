@@ -108,3 +108,11 @@ describe('pemilik memutuskan pengajuan', () => {
     expect((await api().post(`/api/v1/admin/customers/${user.id}/price-tier`).set(owner).send({ price_tier: 'vip' })).status).toBe(422)
   })
 })
+
+test('daftar pengajuan: halaman setelah halaman terakhir tetap memberi total, sesuai filter q', async () => {
+  const owner = await admin()
+  await apply(await makeUser({ name: 'Siti', phone: '6281200000101' }))
+  await apply(await makeUser({ name: 'Budi', phone: '6281200000102' }), { shop_name: 'Toko Budi' })
+  const r = await api().get('/api/v1/admin/wholesale-applications?status=pending&q=siti&page=2&limit=1').set(owner)
+  expect(r.body).toMatchObject({ items: [], page: 2, limit: 1, total: 1 })
+})

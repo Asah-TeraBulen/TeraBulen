@@ -7,40 +7,41 @@ import { PRODUCT_COLUMNS, toProduct } from '../services/products.js'
 
 const INTENTS = new Set(['greeting', 'product_info', 'order_parse', 'out_of_scope'])
 
-async function fetchProductsMap(ids, db = { query }) {
+async function fetchProductsMap(ids) {
   const clean = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))]
   if (!clean.length) return new Map()
-  const { rows } = await db.query(
+  const { rows } = await query(
     `select ${PRODUCT_COLUMNS} from products p join categories c on c.id = p.category_id where p.id = any($1) and p.is_active`,
     [clean],
   )
   return new Map(rows.map((r) => [r.id, r]))
 }
 
-// Memastikan harga/stok di kartu produk dan parsed_order selalu berasal dari database terkini.
-async function hydratePayload(payload, user, db = { query }) {
+// Semua ID produk yang dirujuk payload bot; payload lama menyimpan angka atau objek {id}/{product_id}.
+function payloadIds(payload) {
+  if (!payload) return []
+  const ids = []
+  for (const item of Array.isArray(payload.products) ? payload.products : []) {
+    const id = typeof item === 'number' ? item : item?.product_id ?? item?.id
+    if (id != null) ids.push(Number(id))
+  }
+  for (const line of Array.isArray(payload.parsed_order) ? payload.parsed_order : []) {
+    const id = line.product_id ?? line.product?.id
+    if (id != null) ids.push(Number(id))
+    for (const s of line.suggestions ?? []) {
+      const sid = typeof s === 'number' ? s : s?.product_id ?? s?.id
+      if (sid != null) ids.push(Number(sid))
+    }
+  }
+  return ids
+}
+
+// Memastikan harga/stok di kartu produk dan parsed_order selalu berasal dari database terkini (byId dari fetchProductsMap).
+function hydratePayload(payload, user, byId) {
   if (!payload) return { products: [], parsed_order: null }
 
   const rawProducts = Array.isArray(payload.products) ? payload.products : []
   const rawParsed = Array.isArray(payload.parsed_order) ? payload.parsed_order : null
-
-  const ids = []
-  for (const item of rawProducts) {
-    const id = typeof item === 'number' ? item : item?.product_id ?? item?.id
-    if (id != null) ids.push(Number(id))
-  }
-  if (rawParsed) {
-    for (const line of rawParsed) {
-      const id = line.product_id ?? line.product?.id
-      if (id != null) ids.push(Number(id))
-      for (const s of line.suggestions ?? []) {
-        const sid = typeof s === 'number' ? s : s?.product_id ?? s?.id
-        if (sid != null) ids.push(Number(sid))
-      }
-    }
-  }
-
-  const byId = await fetchProductsMap(ids, db)
 
   const products = rawProducts
     .map((item) => {
@@ -194,7 +195,7 @@ export async function sendMessage(req, res) {
     throw new AppError(429, 'TOO_MANY_REQUESTS', `Asisten toko sedang menerima terlalu banyak pesan dari akun ini. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`)
   }
   const ai = await callAiService(text, req.user)
-  const hydrated = await hydratePayload(ai.payload, req.user)
+  const hydrated = hydratePayload(ai.payload, req.user, await fetchProductsMap(payloadIds(ai.payload)))
 
   // Simpan referensi ringan (ID & query) di DB; harga/stok selalu diambil ulang dari DB saat dibaca.
   const storedPayload = {
@@ -230,11 +231,6 @@ export async function history(req, res) {
      ) recent order by created_at asc, id asc`,
     [req.user.id, limit],
   )
-  const messages = await Promise.all(
-    rows.map(async (row) => {
-      if (row.role === 'user') return toChatMessage(row)
-      return toChatMessage(row, await hydratePayload(row.payload, req.user))
-    }),
-  )
-  res.json(messages)
+  const byId = await fetchProductsMap(rows.flatMap((r) => (r.role === 'bot' ? payloadIds(r.payload) : [])))
+  res.json(rows.map((row) => (row.role === 'user' ? toChatMessage(row) : toChatMessage(row, hydratePayload(row.payload, req.user, byId)))))
 }

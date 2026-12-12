@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import { Package, Plus } from "lucide-react";
 import { addToCart } from "../lib/cart.js";
 import { useRequireBuyer } from "../lib/auth.jsx";
-import { formatRupiah } from "../lib/format.js";
 import { Badge, StockBadge, useToast } from "./ui.jsx";
 import ConfirmAddDialog from "./ConfirmAddDialog.jsx";
+import PriceTag from "./PriceTag.jsx";
 
 // C-04: foto latar putih di dalam kartu, tombol + rose di pojok foto, harga di atas nama.
 export default function ProductCard({ product, eager = false, badge }) {
@@ -30,6 +30,7 @@ export default function ProductCard({ product, eager = false, badge }) {
       unit: unitText,
       price: product.price,
       image_url: product.image_url,
+        stock: product.stock,
     }, n);
     toast(`${n}x ${product.name} masuk keranjang`);
   }
@@ -63,9 +64,7 @@ export default function ProductCard({ product, eager = false, badge }) {
         to={`/produk/${product.id}`}
         className="flex flex-1 flex-col items-start gap-1 px-1 pt-2 pb-1"
       >
-        <p className="text-title font-bold text-navy tabular-nums">
-          {formatRupiah(product.price)}
-        </p>
+        <PriceTag product={product} className="text-title" />
         <h3 className="line-clamp-2 font-medium" title={product.name}>
           {product.name}
         </h3>

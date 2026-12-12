@@ -5,6 +5,7 @@ import { useApi } from "../lib/useApi.js";
 import { addToCart } from "../lib/cart.js";
 import { useRequireBuyer } from "../lib/auth.jsx";
 import ConfirmAddDialog from "../components/ConfirmAddDialog.jsx";
+import PriceTag from "../components/PriceTag.jsx";
 import { formatRupiah, hoursToday } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
 import { Badge, StockBadge, useToast } from "../components/ui.jsx";
@@ -64,6 +65,7 @@ export default function ProductDetail() {
         unit: unitText,
         price: product.price,
         image_url: product.image_url,
+        stock: product.stock,
       },
       n,
     );
@@ -126,17 +128,10 @@ export default function ProductDetail() {
               </p>
 
               <div className="mt-5 rounded-2xl bg-cream p-4">
-                <p className="text-xs text-meta">
-                  {product.price_tier === "wholesale" ? "Harga warung" : "Harga eceran"}
-                </p>
-                <p className="mt-0.5 text-2xl font-extrabold text-navy tabular-nums sm:text-3xl">
-                  {formatRupiah(product.price)}
-                </p>
-                {product.wholesale_price != null && product.price_tier === "wholesale" && (
-                  <p className="mt-1.5 text-xs text-meta">
-                    Harga eceran: {formatRupiah(product.retail_price)}
-                  </p>
+                {product.price_tier !== "wholesale" && (
+                  <p className="mb-0.5 text-xs text-meta">Harga eceran</p>
                 )}
+                <PriceTag product={product} className="text-2xl sm:text-3xl" />
               </div>
 
               <p className="mt-5 text-xs leading-relaxed text-meta sm:text-sm">

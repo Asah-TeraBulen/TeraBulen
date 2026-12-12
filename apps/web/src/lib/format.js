@@ -30,3 +30,11 @@ export function nextOpening(openingHours, now = new Date()) {
   }
   return null
 }
+
+export const REJECT_TEXT = {
+  amount_mismatch: 'Nominal transfer tidak sesuai',
+  unreadable: 'Foto bukti tidak terbaca',
+  not_received: 'Pembayaran belum masuk',
+  insufficient_stock: 'Stok barang tidak mencukupi',
+  other: 'Ditolak oleh toko',
+}

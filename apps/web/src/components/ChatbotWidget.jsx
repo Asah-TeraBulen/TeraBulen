@@ -20,6 +20,26 @@ const WELCOME = {
   text: "Halo! Ada yang bisa dibantu? Tanya stok barang, harga grosir warung, atau ketik daftar belanjaanmu di sini.",
 };
 
+function renderMessageText(text) {
+  return String(text ?? "")
+    .split(/(https:\/\/wa\.me\/\d+)/g)
+    .map((part, index) =>
+      part.startsWith("https://wa.me/") ? (
+        <a
+          key={index}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold underline text-blue-600 hover:text-blue-800"
+        >
+          {part}
+        </a>
+      ) : (
+        part
+      )
+    );
+}
+
 export default function ChatbotWidget() {
   const toast = useToast();
   const { user } = useAuth();
@@ -50,6 +70,7 @@ export default function ChatbotWidget() {
         unit: product.unit_label || product.unit,
         price: product.price,
         image_url: product.image_url,
+        stock: product.stock,
       },
       qty,
     );
@@ -149,7 +170,7 @@ export default function ChatbotWidget() {
                     : "border border-line bg-white text-navy"
                 }`}
               >
-                {msg.text}
+                {renderMessageText(msg.text)}
                 {msg.needLogin && (
                   <Link to="/masuk" onClick={() => setOpen(false)} className="mt-1.5 block font-bold underline">
                     Masuk sekarang

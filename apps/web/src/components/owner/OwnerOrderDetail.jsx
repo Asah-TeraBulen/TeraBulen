@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Image as ImageIcon, Maximize2, MessageCircle, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Image as ImageIcon, Maximize2, MessageCircle } from "lucide-react";
 import { api } from "../../lib/api.js";
 import { formatRupiah } from "../../lib/format.js";
-import { useToast } from "../ui.jsx";
+import { Badge, useToast } from "../ui.jsx";
+import { actionError, CloseButton, Dialog, FULFILLMENT_LABELS, LoadError, SHEET, StatusBadge, waLink } from "./shared.jsx";
 
 const REJECT_REASONS = [
   { code: "amount_mismatch", label: "Nominal tidak sesuai" },
@@ -13,8 +14,14 @@ const REJECT_REASONS = [
 ];
 
 const NEXT_ACTION_BUTTON = {
-  mark_out_for_delivery: { status: "out_for_delivery", label: "Tandai sedang diantar" },
-  mark_ready_for_pickup: { status: "ready_for_pickup", label: "Tandai siap diambil" },
+  mark_out_for_delivery: {
+    status: "out_for_delivery",
+    label: "Tandai sedang diantar",
+  },
+  mark_ready_for_pickup: {
+    status: "ready_for_pickup",
+    label: "Tandai siap diambil",
+  },
   mark_completed: { status: "completed", label: "Tandai selesai" },
 };
 
@@ -28,242 +35,302 @@ function formatDateTime(iso) {
   }).format(new Date(iso));
 }
 
-export default function OwnerOrderDetail({ orderId, onBack, onUpdated }) {
+export default function OwnerOrderDetail({ orderId, backLabel = "Pesanan", onBack, onOpenOrder, onUpdated }) {
   const toast = useToast();
   const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [zoomProof, setZoomProof] = useState(false);
-  const [reason, setReason] = useState(REJECT_REASONS[0].code);
+  // Alasan tidak dipilih otomatis, supaya pembeli tidak membaca alasan yang salah karena pemilik terburu-buru.
+  const [reason, setReason] = useState("");
   const [customNote, setCustomNote] = useState("");
+  // Setelah terima/tolak: pesanan berikutnya yang menunggu, atau "done" kalau antrean kosong.
+  const [next, setNext] = useState(null);
+  // Terima hanya aktif setelah foto bukti benar-benar tampil di layar.
+  const [proofShown, setProofShown] = useState(false);
+  const [proofFailed, setProofFailed] = useState(false);
+  const headingRef = useRef(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoadError(null);
+    setNext(null);
+    setProofShown(false);
+    setProofFailed(false);
     try {
       setOrder(await api(`/admin/orders/${orderId}`));
-    } catch {}
-    setLoading(false);
+    } catch (err) {
+      setOrder(null);
+      setLoadError(err.status === 404 ? "notfound" : "failed");
+    }
   }, [orderId]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  async function handleAccept() {
+  // Pembaca layar dan keyboard mulai dari judul pesanan, bukan dari <body>.
+  const loadedId = order?.id;
+  useEffect(() => {
+    if (loadedId) headingRef.current?.focus();
+  }, [loadedId]);
+
+  async function findNext(currentId) {
+    try {
+      const res = await api("/admin/orders?status=awaiting_verification&page=1&limit=2");
+      const rest = res.items.filter((o) => o.id !== currentId);
+      setNext(
+        rest.length
+          ? {
+              id: rest[0].id,
+              code: rest[0].code,
+              remaining: res.total - (res.items.length - rest.length),
+            }
+          : "done",
+      );
+    } catch {
+      setNext(null);
+    }
+  }
+
+  async function runAction(request, successText) {
     setBusy(true);
     try {
-      const updated = await api(`/admin/orders/${order.id}/verify`, { method: "POST" });
+      const updated = await request();
       setOrder(updated);
-      toast?.(`Pembayaran pesanan ${order.code} diterima.`);
+      toast?.(successText);
       onUpdated?.();
+      return updated;
     } catch (err) {
-      toast?.(err.message);
+      toast?.(actionError(err), { error: true });
+      return null;
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleAccept() {
+    const ok = await runAction(
+      () => api(`/admin/orders/${order.id}/verify`, { method: "POST" }),
+      `Pembayaran pesanan ${order.code} diterima.`,
+    );
+    if (ok) findNext(order.id);
   }
 
   async function handleConfirmReject(e) {
     e.preventDefault();
-    setBusy(true);
-    try {
-      const updated = await api(`/admin/orders/${order.id}/reject`, {
-        method: "POST",
-        body: { reason, message: customNote.trim() || null },
-      });
-      setOrder(updated);
+    const ok = await runAction(
+      () =>
+        api(`/admin/orders/${order.id}/reject`, {
+          method: "POST",
+          body: { reason, message: customNote.trim() || null },
+        }),
+      `Pesanan ${order.code} ditolak dan dibatalkan.`,
+    );
+    if (ok) {
       setRejectOpen(false);
-      toast?.(`Pesanan ${order.code} ditolak.`);
-      onUpdated?.();
-    } catch (err) {
-      toast?.(err.message);
-    } finally {
-      setBusy(false);
+      findNext(order.id);
     }
   }
 
-  async function handleNextStage(nextStatus) {
-    setBusy(true);
-    try {
-      const updated = await api(`/admin/orders/${order.id}/status`, {
-        method: "POST",
-        body: { status: nextStatus },
-      });
-      setOrder(updated);
-      toast?.(`Status pesanan ${order.code} diperbarui.`);
-      onUpdated?.();
-    } catch (err) {
-      toast?.(err.message);
-    } finally {
-      setBusy(false);
-    }
+  function handleNextStage(nextStatus) {
+    runAction(
+      () =>
+        api(`/admin/orders/${order.id}/status`, {
+          method: "POST",
+          body: { status: nextStatus },
+        }),
+      `Status pesanan ${order.code} diperbarui.`,
+    );
   }
 
-  if (loading && !order) {
-    return <div className="h-80 animate-pulse rounded-3xl bg-white p-6 shadow-soft" />;
+  function openReject() {
+    setReason(order.items.some((i) => !i.stock_sufficient) ? "insufficient_stock" : "");
+    setCustomNote("");
+    setRejectOpen(true);
   }
 
-  if (!order) {
+  const backButton = (
+    <button
+      type="button"
+      onClick={onBack}
+      className="mb-4 inline-flex min-h-11 items-center gap-2 font-bold text-meta hover:text-navy lg:min-h-6"
+    >
+      <ArrowLeft size={16} aria-hidden />
+      {backLabel}
+    </button>
+  );
+
+  if (loadError) {
     return (
       <div>
-        <button type="button" onClick={onBack} className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-meta">
-          <ArrowLeft size={16} /> Pesanan
-        </button>
-        <p className="rounded-3xl bg-white p-6 text-sm text-meta shadow-soft">Pesanan tidak ditemukan.</p>
+        {backButton}
+        <div className="card p-6">
+          {loadError === "notfound" ? (
+            <p className="text-body text-meta lg:text-body-d">Pesanan tidak ditemukan.</p>
+          ) : (
+            <LoadError text="Pesanan gagal dimuat. Periksa koneksi, lalu coba lagi." onRetry={load} />
+          )}
+        </div>
       </div>
     );
   }
 
+  if (!order) {
+    return <div aria-busy="true" aria-label="Memuat pesanan" className="card h-80 animate-pulse" />;
+  }
+
   const nextAction = NEXT_ACTION_BUTTON[order.next_action];
   const phone = order.customer?.phone || order.recipient_phone;
+  const verifying = order.status === "awaiting_verification";
+  const acceptLabel = `Terima ${formatRupiah(order.total)}`;
+  const canAccept = proofShown && !busy;
+  // Setelah memutuskan, langkah utama adalah bukti berikutnya; tahap pengiriman turun jadi tombol sekunder
+  // supaya ketukan kedua di posisi yang sama tidak memajukan status pesanan.
+  const nextOrder = next && next !== "done" ? next : null;
+  const stageClass = next ? "btn-secondary font-bold" : "btn-primary";
+  const proofHint = !order.payment_proof
+    ? "Pembeli belum mengirim bukti bayar."
+    : proofFailed || !order.payment_proof.image_url
+      ? "Tombol Terima aktif setelah foto bukti tampil."
+      : !proofShown
+        ? "Memuat foto bukti…"
+        : null;
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={onBack}
-        className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-meta hover:text-navy sm:text-sm"
-      >
-        <ArrowLeft size={16} />
-        Pesanan
-      </button>
+    <div className={verifying || nextAction || nextOrder ? "pb-36 lg:pb-0" : ""}>
+      {backButton}
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold text-navy">Pesanan {order.code}</h1>
-          <span className="rounded-full bg-warn-tint px-3 py-1 text-xs font-bold text-warn">
-            {order.status}
-          </span>
-          <span className="text-xs text-meta">Masuk {formatDateTime(order.created_at)}</span>
+          <h1 ref={headingRef} tabIndex={-1} className="text-heading font-bold text-navy focus:outline-none lg:text-2xl">
+            Pesanan {order.code}
+          </h1>
+          <StatusBadge status={order.status} />
+          {order.price_tier === "wholesale" && <Badge tone="active">Harga warung</Badge>}
+          <span className="text-meta lg:text-meta-d">Masuk {formatDateTime(order.created_at)}</span>
         </div>
 
-        {order.status === "awaiting_verification" && (
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setRejectOpen(true)}
-              className="btn-danger h-10 px-5 text-xs font-bold sm:text-sm"
-            >
+        {verifying && (
+          <div className="hidden items-center gap-2.5 lg:flex">
+            <button type="button" disabled={busy} onClick={openReject} className="btn-danger font-bold">
               Tolak
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleAccept}
-              className="btn-primary h-10 px-5 text-xs font-bold sm:text-sm"
-            >
-              Terima pembayaran
+            <button type="button" disabled={!canAccept} onClick={handleAccept} className="btn-primary">
+              {acceptLabel}
             </button>
           </div>
         )}
+        {verifying && proofHint && <p className="hidden w-full text-right text-meta-d text-meta lg:block">{proofHint}</p>}
 
-        {nextAction && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => handleNextStage(nextAction.status)}
-            className="btn-primary h-10 px-5 text-xs font-bold sm:text-sm"
-          >
-            {nextAction.label}
-          </button>
+        {(nextAction || nextOrder) && (
+          <div className="hidden items-center gap-2.5 lg:flex">
+            {nextAction && (
+              <button type="button" disabled={busy} onClick={() => handleNextStage(nextAction.status)} className={stageClass}>
+                {nextAction.label}
+              </button>
+            )}
+            {nextOrder && (
+              <button type="button" onClick={() => onOpenOrder?.(nextOrder.id)} className="btn-primary">
+                Periksa berikutnya: {nextOrder.code}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
+      {next && (
+        <p role="status" className="mb-6 rounded-card border border-line bg-white p-4 text-navy">
+          {next === "done" ? (
+            <span className="font-bold">Semua bukti bayar sudah diperiksa.</span>
+          ) : (
+            <>
+              Masih ada <span className="font-bold">{next.remaining}</span> bukti bayar yang perlu diperiksa.
+            </>
+          )}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-7">
-          <section className="rounded-3xl bg-white p-5 shadow-soft sm:p-6">
-            <h2 className="mb-4 text-base font-bold text-navy">Barang</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-line text-xs font-medium text-meta">
-                    <th className="pb-2.5">Barang</th>
-                    <th className="pb-2.5">Jumlah</th>
-                    <th className="pb-2.5">Harga</th>
-                    <th className="pb-2.5 text-right">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {order.items.map((item) => (
-                    <tr key={item.product_id}>
-                      <td className="py-3 font-medium text-navy">
-                        {item.name}
-                        {!item.stock_sufficient && order.status === "awaiting_verification" && (
-                          <span className="ml-2 rounded-full bg-bad-tint px-2 py-0.5 text-[10px] font-bold text-bad">
-                            Stok sisa {item.current_stock}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 text-meta">{item.qty}</td>
-                      <td className="py-3 font-bold text-navy">{formatRupiah(item.price)}</td>
-                      <td className="py-3 text-right font-bold text-navy">{formatRupiah(item.subtotal)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <section className="card p-5 lg:p-6">
+            <h2 className="mb-4 text-title font-bold text-navy">Barang</h2>
+            <ul className="divide-y divide-line">
+              {order.items.map((item) => (
+                <li key={item.product_id} className="flex items-start justify-between gap-3 py-3">
+                  <div>
+                    <p className="font-medium text-navy">{item.name}</p>
+                    <p className="text-meta lg:text-meta-d">
+                      {item.qty} × {formatRupiah(item.price)}
+                    </p>
+                    {!item.stock_sufficient && (
+                      <span className="mt-1 inline-flex rounded-full bg-bad-tint px-2 py-0.5 font-bold text-bad">
+                        Stok sisa {item.current_stock}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-bold text-navy tabular-nums">{formatRupiah(item.subtotal)}</span>
+                </li>
+              ))}
+            </ul>
 
-            <div className="mt-4 space-y-1.5 border-t border-line pt-3.5 text-xs sm:text-sm">
+            <dl className="mt-2 space-y-1.5 border-t border-line pt-3.5">
               <div className="flex justify-between text-meta">
-                <span>Subtotal</span>
-                <span className="font-bold text-navy">{formatRupiah(order.subtotal)}</span>
+                <dt>Subtotal</dt>
+                <dd className="font-bold text-navy tabular-nums">{formatRupiah(order.subtotal)}</dd>
               </div>
               <div className="flex justify-between text-meta">
-                <span>Ongkos kirim</span>
-                <span className="font-bold text-navy">
+                <dt>Ongkos kirim</dt>
+                <dd className="font-bold text-navy tabular-nums">
                   {order.shipping_fee === 0 ? "Gratis" : formatRupiah(order.shipping_fee)}
-                </span>
+                </dd>
               </div>
-              <div className="flex justify-between pt-1 text-base font-extrabold text-navy">
-                <span>Total</span>
-                <span>{formatRupiah(order.total)}</span>
+              <div className="flex justify-between pt-1 text-title font-bold text-navy">
+                <dt>Total</dt>
+                <dd className="tabular-nums">{formatRupiah(order.total)}</dd>
               </div>
-            </div>
+            </dl>
           </section>
 
-          <section className="rounded-3xl bg-white p-5 shadow-soft sm:p-6">
-            <h2 className="mb-4 text-base font-bold text-navy">Pembeli dan pengiriman</h2>
-            <dl className="space-y-3 text-xs sm:text-sm">
+          <section className="card p-5 lg:p-6">
+            <h2 className="mb-4 text-title font-bold text-navy">Pembeli dan pengiriman</h2>
+            <dl className="space-y-3">
               <div className="grid grid-cols-3 gap-2">
                 <dt className="text-meta">Nama</dt>
-                <dd className="col-span-2 font-semibold text-navy">{order.customer?.name}</dd>
+                <dd className="col-span-2 font-bold text-navy">{order.customer?.name}</dd>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <dt className="text-meta">Warung</dt>
-                <dd className="col-span-2 font-semibold text-navy">{order.customer?.shop_name || "-"}</dd>
+                <dd className="col-span-2 font-bold text-navy">{order.customer?.shop_name || "-"}</dd>
               </div>
               <div className="grid grid-cols-3 items-center gap-2">
                 <dt className="text-meta">Nomor HP</dt>
-                <dd className="col-span-2 flex flex-wrap items-center justify-between gap-2 font-semibold text-navy">
+                <dd className="col-span-2 flex flex-wrap items-center justify-between gap-2 font-bold text-navy">
                   <span>{phone}</span>
                   <a
-                    href={`https://wa.me/${String(phone).replace(/^0/, "62")}`}
+                    href={waLink(phone)}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-navy hover:underline"
+                    className="inline-flex min-h-11 items-center gap-1.5 font-bold text-navy hover:underline lg:min-h-6"
                   >
-                    <MessageCircle size={15} />
+                    <MessageCircle size={15} aria-hidden />
                     Chat WhatsApp
                   </a>
                 </dd>
               </div>
               <div className="grid grid-cols-3 gap-2 border-t border-line pt-3">
                 <dt className="text-meta">Cara terima</dt>
-                <dd className="col-span-2 font-semibold text-navy">
-                  {order.fulfillment === "delivery" ? "Antar ke alamat" : "Ambil di toko"}
-                </dd>
+                <dd className="col-span-2 font-bold text-navy">{FULFILLMENT_LABELS[order.fulfillment]}</dd>
               </div>
               {order.delivery && (
                 <>
                   <div className="grid grid-cols-3 gap-2">
                     <dt className="text-meta">Alamat</dt>
-                    <dd className="col-span-2 font-semibold text-navy">{order.delivery.address}</dd>
+                    <dd className="col-span-2 font-bold text-navy">{order.delivery.address}</dd>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <dt className="text-meta">Jarak</dt>
-                    <dd className="col-span-2 font-semibold text-navy">
+                    <dd className="col-span-2 font-bold text-navy">
                       ± {Number(order.delivery.distance_km).toLocaleString("id-ID")} km
                     </dd>
                   </div>
@@ -277,136 +344,191 @@ export default function OwnerOrderDetail({ orderId, onBack, onUpdated }) {
           </section>
         </div>
 
-        <section className="rounded-3xl bg-white p-5 shadow-soft sm:p-6 lg:col-span-5">
-          <h2 className="mb-4 text-base font-bold text-navy">Bukti bayar</h2>
+        {/* Di HP bukti bayar tampil paling atas: pemilik mencocokkan nominal lalu langsung menekan tombol di bawah. */}
+        <section className="card order-first p-5 lg:order-none lg:col-span-5 lg:p-6">
+          <h2 className="mb-4 text-title font-bold text-navy">Bukti bayar</h2>
+
+          <div className="mb-3 rounded-field bg-cream p-4">
+            <p className="text-heading font-bold text-navy tabular-nums">{formatRupiah(order.total)}</p>
+            <p className="mt-0.5 text-meta lg:text-meta-d">Nominal di bukti harus sama dengan angka ini.</p>
+          </div>
 
           {order.payment_proof ? (
             <>
-              <img
-                src={order.payment_proof.image_url}
-                alt={`Bukti bayar ${order.code}`}
-                className="aspect-[4/5] w-full rounded-2xl bg-cream object-contain"
-              />
-              <p className="mt-3 text-xs text-meta">
-                Dikirim {formatDateTime(order.payment_proof.uploaded_at)}
-              </p>
-              <button
-                type="button"
-                onClick={() => setZoomProof(true)}
-                className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-navy hover:underline"
-              >
-                <Maximize2 size={14} />
-                Buka ukuran penuh
-              </button>
+              {order.payment_proof.image_url && !proofFailed ? (
+                <button
+                  type="button"
+                  disabled={!proofShown}
+                  onClick={() => setZoomProof(true)}
+                  aria-label={`Perbesar bukti bayar ${order.code}`}
+                  className="block w-full cursor-zoom-in rounded-photo disabled:cursor-default"
+                >
+                  <img
+                    src={order.payment_proof.image_url}
+                    alt={`Bukti bayar ${order.code}`}
+                    onLoad={() => setProofShown(true)}
+                    onError={() => setProofFailed(true)}
+                    className="aspect-[4/5] max-h-[55dvh] w-full rounded-photo bg-cream object-contain"
+                  />
+                </button>
+              ) : (
+                <div className="flex flex-col items-start gap-3 rounded-photo bg-cream p-5">
+                  <p className="text-meta">Foto bukti belum bisa dimuat.</p>
+                  <button type="button" onClick={load} className="btn-secondary">
+                    Muat ulang foto
+                  </button>
+                </div>
+              )}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-meta lg:text-meta-d">Dikirim {formatDateTime(order.payment_proof.uploaded_at)}</p>
+                {proofShown && (
+                  <button
+                    type="button"
+                    onClick={() => setZoomProof(true)}
+                    className="inline-flex min-h-11 items-center gap-2 font-bold text-navy hover:underline lg:min-h-6"
+                  >
+                    <Maximize2 size={14} aria-hidden />
+                    Buka ukuran penuh
+                  </button>
+                )}
+              </div>
             </>
           ) : (
-            <div className="flex aspect-[4/5] w-full flex-col items-center justify-center rounded-2xl bg-cream text-meta">
-              <ImageIcon size={32} strokeWidth={1.5} />
-              <span className="mt-2 text-xs">Belum ada bukti bayar</span>
+            <div className="flex aspect-[4/5] max-h-[60dvh] w-full flex-col items-center justify-center rounded-photo bg-cream text-meta">
+              <ImageIcon size={32} strokeWidth={1.5} aria-hidden />
+              <span className="mt-2">Belum ada bukti bayar</span>
             </div>
           )}
-
-          <div className="mt-3 rounded-2xl bg-cream p-4">
-            <p className="text-lg font-extrabold text-navy">{formatRupiah(order.total)}</p>
-            <p className="mt-0.5 text-xs text-meta">
-              Nominal di bukti harus sama dengan angka ini.
-            </p>
-          </div>
         </section>
       </div>
 
-      {rejectOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4 backdrop-blur-[1px]"
-          onClick={() => setRejectOpen(false)}
-        >
-          <form
-            onSubmit={handleConfirmReject}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl"
-          >
-            <h3 className="text-lg font-bold text-navy">
-              Tolak pembayaran pesanan {order.code}?
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-meta">
-              Pembeli akan melihat alasannya dan diminta mengunggah ulang bukti bayar.
-            </p>
-
-            <div className="mt-4">
-              <p className="mb-2.5 text-xs font-bold text-navy">Alasan</p>
-              <div className="space-y-2.5">
-                {REJECT_REASONS.map((item) => (
-                  <label
-                    key={item.code}
-                    className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-navy sm:text-sm"
-                  >
-                    <input
-                      type="radio"
-                      name="rejectReason"
-                      checked={reason === item.code}
-                      onChange={() => setReason(item.code)}
-                      className="size-4 accent-navy"
-                    />
-                    <span>{item.label}</span>
-                  </label>
-                ))}
+      {(verifying || nextAction || nextOrder) && (
+        <div className="fixed inset-x-0 bottom-0 z-20 grid gap-2 border-t border-line bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
+          {verifying ? (
+            <>
+              {proofHint && <p className="text-center text-meta">{proofHint}</p>}
+              <div className="grid grid-cols-[auto_1fr] gap-2">
+                <button type="button" disabled={busy} onClick={openReject} className="btn-danger font-bold">
+                  Tolak
+                </button>
+                <button type="button" disabled={!canAccept} onClick={handleAccept} className="btn-primary">
+                  {acceptLabel}
+                </button>
               </div>
-            </div>
-
-            <div className="mt-4">
-              <label className="mb-1.5 block text-xs font-bold text-navy">
-                Pesan untuk pembeli <span className="font-normal text-meta">(opsional)</span>
-              </label>
-              <textarea
-                rows={2}
-                value={customNote}
-                onChange={(e) => setCustomNote(e.target.value)}
-                placeholder="Misal: nominal yang masuk kurang Rp 5.000"
-                className="w-full rounded-2xl border border-line p-3 text-xs placeholder:text-meta focus:outline-2 focus:outline-navy sm:text-sm"
-              />
-            </div>
-
-            <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
-              <button
-                type="button"
-                onClick={() => setRejectOpen(false)}
-                className="px-4 py-2 text-xs font-bold text-navy hover:underline sm:text-sm"
-              >
-                Batal
-              </button>
-              <button type="submit" disabled={busy} className="btn-danger h-10 px-5 text-xs font-bold sm:text-sm">
-                Tolak pembayaran
-              </button>
-            </div>
-          </form>
+            </>
+          ) : (
+            <>
+              {nextOrder && (
+                <button type="button" onClick={() => onOpenOrder?.(nextOrder.id)} className="btn-primary w-full">
+                  Periksa berikutnya: {nextOrder.code}
+                </button>
+              )}
+              {nextAction && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleNextStage(nextAction.status)}
+                  className={`${stageClass} w-full`}
+                >
+                  {nextAction.label}
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
 
-      {zoomProof && order.payment_proof && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy/70 p-4"
-          onClick={() => setZoomProof(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg rounded-3xl bg-white p-5"
-          >
-            <button
-              type="button"
-              onClick={() => setZoomProof(false)}
-              className="absolute top-4 right-4 rounded-full bg-slate-100 p-2 text-navy"
-            >
-              <X size={18} />
-            </button>
-            <p className="mb-3 text-sm font-bold text-navy">Bukti Bayar {order.code}</p>
-            <img
-              src={order.payment_proof.image_url}
-              alt={`Bukti bayar ${order.code}`}
-              className="max-h-[70dvh] w-full rounded-2xl bg-cream object-contain"
+      <Dialog
+        open={rejectOpen}
+        onClose={() => setRejectOpen(false)}
+        label={`Tolak pembayaran pesanan ${order.code}`}
+        className={`${SHEET} lg:max-w-md`}
+      >
+        <form onSubmit={handleConfirmReject} className="p-6">
+          <h2 className="text-heading font-bold text-navy">Tolak pembayaran pesanan {order.code}?</h2>
+          <p className="mt-1 text-meta lg:text-meta-d">
+            Pesanan akan dibatalkan dan stoknya kembali. Pembeli melihat alasannya dan perlu membuat pesanan baru.
+          </p>
+
+          <fieldset className="mt-4">
+            <legend className="mb-2.5 font-bold text-navy">Alasan</legend>
+            <div className="space-y-1">
+              {REJECT_REASONS.map((item) => (
+                <label key={item.code} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-navy lg:min-h-8">
+                  <input
+                    type="radio"
+                    name="rejectReason"
+                    checked={reason === item.code}
+                    required
+                    onChange={() => setReason(item.code)}
+                    className="size-5 accent-navy"
+                  />
+                  <span>{item.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <label className="mt-4 block">
+            <span className="mb-1.5 block font-bold text-navy">
+              Pesan untuk pembeli{" "}
+              <span className="font-medium text-meta">{reason === "other" ? "(wajib untuk Lainnya)" : "(opsional)"}</span>
+            </span>
+            <textarea
+              rows={2}
+              required={reason === "other"}
+              maxLength={500}
+              value={customNote}
+              onChange={(e) => setCustomNote(e.target.value)}
+              placeholder="Contoh: nominal yang masuk kurang Rp 5.000"
+              className="w-full rounded-field border border-line p-3 text-base placeholder:text-meta focus:outline-2 focus:outline-navy lg:text-body-d"
             />
+          </label>
+
+          <p className="mt-3 rounded-field bg-cream p-3 text-meta lg:text-meta-d">
+            {reason ? (
+              <>
+                Pembeli akan melihat: “{REJECT_REASONS.find((r) => r.code === reason)?.label}
+                {customNote.trim() ? `. ${customNote.trim()}` : ""}”
+              </>
+            ) : (
+              "Pilih alasan. Pembeli akan membaca alasan ini."
+            )}
+          </p>
+
+          <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
+            <button type="button" onClick={() => setRejectOpen(false)} className="btn-secondary">
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={busy || !reason || (reason === "other" && !customNote.trim())}
+              className="btn-danger font-bold"
+            >
+              Tolak pembayaran
+            </button>
           </div>
+        </form>
+      </Dialog>
+
+      <Dialog
+        open={zoomProof && !!order.payment_proof}
+        onClose={() => setZoomProof(false)}
+        label={`Bukti bayar ${order.code}`}
+        className="m-auto h-[calc(100dvh-2rem)] max-h-none w-[calc(100%-2rem)] max-w-3xl rounded-card"
+      >
+        <div className="flex h-full flex-col p-4 lg:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="font-bold text-navy">Bukti bayar {order.code}</p>
+            <CloseButton onClick={() => setZoomProof(false)} />
+          </div>
+          <img
+            src={order.payment_proof?.image_url}
+            alt={`Bukti bayar ${order.code}`}
+            className="min-h-0 w-full flex-1 rounded-photo bg-cream object-contain"
+          />
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }

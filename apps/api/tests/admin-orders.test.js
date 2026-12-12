@@ -39,20 +39,17 @@ beforeEach(async () => {
 })
 
 describe('POST /admin/orders/{id}/verify', () => {
-  test('stok dipotong, status processing, aksi berikutnya diantar, notifikasi terbaca', async () => {
+  test('stok sudah ditahan sejak checkout; verifikasi hanya ubah status; notifikasi terbaca', async () => {
+    expect([await stockOf(gula), await stockOf(mie)]).toEqual([8, 2])
     const r = await verify()
     expect(r.status).toBe(200)
     expect(r.body).toMatchObject({ status: 'processing', next_action: 'mark_out_for_delivery', customer: { id: buyer.id, name: 'Siti', price_tier: 'retail' } })
-    expect(r.body.items).toMatchObject([
-      { name: 'Gula', qty: 2, current_stock: 8, stock_sufficient: true },
-      { name: 'Mie', qty: 3, current_stock: 2, stock_sufficient: false }, // sisa stok setelah dipotong
-    ])
     expect([await stockOf(gula), await stockOf(mie)]).toEqual([8, 2])
     expect(r.body.timeline.slice(0, 4).map((s) => s.state)).toEqual(['done', 'done', 'done', 'current'])
     expect((await query('select count(*)::int n from notifications where read_at is null and order_id is not null')).rows[0].n).toBe(0)
   })
 
-  test('diverifikasi dua kali → 409 INVALID_STATUS, stok tidak dipotong lagi', async () => {
+  test('diverifikasi dua kali → 409 INVALID_STATUS, stok tidak berubah', async () => {
     await verify()
     const again = await verify()
     expect(again.status).toBe(409)
@@ -60,20 +57,29 @@ describe('POST /admin/orders/{id}/verify', () => {
     expect(await stockOf(gula)).toBe(8)
   })
 
-  test('verifikasi bersamaan hanya satu yang memotong stok', async () => {
+  test('verifikasi bersamaan hanya satu yang berhasil', async () => {
     const results = await Promise.all([verify(), verify(), verify()])
     expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409])
     expect(await stockOf(gula)).toBe(8)
   })
 
-  test('stok sekarang kurang → 409 INSUFFICIENT_STOCK dengan barangnya; tidak ada stok yang dipotong', async () => {
+  test('verifikasi tetap berhasil walau stok produk sekarang 0', async () => {
+    await query('update products set stock = 0')
+    expect((await verify()).status).toBe(200)
+    expect(await stockOf(gula)).toBe(0)
+  })
+
+  test('pesanan menunggu verifikasi tidak ditandai stok kurang walau stok produk 0', async () => {
+    await query('update products set stock = 0')
+    const r = await api().get(`/api/v1/admin/orders/${orderId}`).set(as(owner))
+    expect(r.body.items.map((i) => i.stock_sufficient)).toEqual([true, true])
+  })
+
+  test('pesanan ditolak yang stoknya kini kurang → stock_sufficient false', async () => {
+    await reject({ reason: 'other' })
     await query('update products set stock = 1 where id = $1', [mie.id])
-    const detail = await api().get(`/api/v1/admin/orders/${orderId}`).set(as(owner))
-    expect(detail.body).toMatchObject({ next_action: 'verify', items: [{ stock_sufficient: true }, { stock_sufficient: false, current_stock: 1 }] })
-    const r = await verify()
-    expect(r.status).toBe(409)
-    expect(r.body.error).toMatchObject({ code: 'INSUFFICIENT_STOCK', details: [{ product_id: mie.id, name: 'Mie', qty: 3, current_stock: 1 }] })
-    expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 1])
+    const r = await api().get(`/api/v1/admin/orders/${orderId}`).set(as(owner))
+    expect(r.body.items).toMatchObject([{ stock_sufficient: true }, { stock_sufficient: false, current_stock: 1 }])
   })
 
   test('pesanan tidak ada → 404; pembeli → 403', async () => {
@@ -83,15 +89,19 @@ describe('POST /admin/orders/{id}/verify', () => {
 })
 
 describe('POST /admin/orders/{id}/reject', () => {
-  test('payment_rejected dengan alasan; pembeli melihatnya dan bisa unggah ulang; stok utuh', async () => {
+  test('ditolak = pesanan berakhir: alasan tampil, stok kembali, masuk grup done, tidak bisa unggah ulang atau dibatalkan', async () => {
     const r = await reject({ reason: 'amount_mismatch', message: 'Transfer kurang Rp 1.000' })
     expect(r.status).toBe(200)
     expect(r.body).toMatchObject({ status: 'payment_rejected', next_action: null, rejection: { reason: 'amount_mismatch', message: 'Transfer kurang Rp 1.000' } })
-    expect(await stockOf(gula)).toBe(10)
+    expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 5])
     const mine = await api().get(`/api/v1/orders/${orderId}`).set(as(buyer))
     expect(mine.body.rejection.reason).toBe('amount_mismatch')
     const again = await api().post(`/api/v1/orders/${orderId}/payment-proof`).set(as(buyer)).attach('image', PNG, 'b.png')
-    expect(again.body).toMatchObject({ status: 'awaiting_verification', rejection: null })
+    expect(again.body.error.code).toBe('INVALID_STATUS')
+    expect((await api().post(`/api/v1/orders/${orderId}/cancel`).set(as(buyer))).body.error.code).toBe('INVALID_STATUS')
+    expect((await api().get('/api/v1/orders').set(as(buyer))).body.total).toBe(0)
+    expect((await api().get('/api/v1/orders?group=done').set(as(buyer))).body.items).toMatchObject([{ id: orderId, status: 'payment_rejected' }])
+    expect([await stockOf(gula), await stockOf(mie)]).toEqual([10, 5])
   })
 
   test('alasan tidak dikenal → 422; bukan menunggu verifikasi → 409', async () => {
@@ -108,7 +118,7 @@ describe('GET /admin/orders & POST /admin/orders/{id}/status', () => {
     expect(r.body).toMatchObject({
       page: 1,
       total: 1,
-      counts: { all: 1, awaiting_verification: 1, processing: 0, completed: 0, rejected: 0 },
+      counts: { all: 1, awaiting_verification: 1, processing: 0, completed: 0, rejected: 0, cancelled: 0 },
     })
     expect(r.body.items[0]).toMatchObject({ id: orderId, customer_name: 'Siti', items_preview: 'Gula, Mie' })
   })
@@ -124,4 +134,13 @@ describe('GET /admin/orders & POST /admin/orders/{id}/status', () => {
     expect(done.status).toBe(200)
     expect(done.body).toMatchObject({ status: 'completed', next_action: null })
   })
+})
+
+test('filter cancelled: hanya pesanan yang dibatalkan pembeli, counts.cancelled ikut', async () => {
+  await query(`update orders set status = 'cancelled' where id = $1`, [orderId])
+  const r = await api().get('/api/v1/admin/orders?status=cancelled').set(as(owner))
+  expect(r.status).toBe(200)
+  expect(r.body.items.map((o) => o.id)).toEqual([orderId])
+  expect(r.body.counts.cancelled).toBe(1)
+  expect((await api().get('/api/v1/admin/orders?status=rejected').set(as(owner))).body.total).toBe(0)
 })

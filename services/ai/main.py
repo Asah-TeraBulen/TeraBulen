@@ -6,10 +6,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from .chatbot import muat_chatbot
-from .telegram_bot import buat_router as buat_router_telegram
-# from .whatsapp import buat_router  # dinonaktifkan sementara: whatsapp.py tidak ada
-
+if __package__:
+    from .chatbot import muat_chatbot
+    from .telegram_bot import buat_router as buat_router_telegram
+else:
+    from chatbot import muat_chatbot
+    from telegram_bot import buat_router as buat_router_telegram
 
 app = FastAPI(
     title="Chatbot Grosir Tera Bulen",

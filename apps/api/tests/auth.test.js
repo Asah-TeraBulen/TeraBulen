@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
 import request from 'supertest'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
 import { toStoreTime } from '../src/lib/time.js'
@@ -302,6 +302,25 @@ describe('sesi: refresh token di cookie', () => {
     expect((await refresh('tb_refresh=asal')).status).toBe(401)
     await query(`update refresh_tokens set session_expires_at = now() - interval '1 second'`)
     expect((await refresh(cookie)).status).toBe(401)
+  })
+
+  test('login sesekali menghapus sesi dan tautan konfirmasi yang habis lebih dari sehari', async () => {
+    await register({})
+    const user = (await query('select id from users')).rows[0]
+    await query(`update refresh_tokens set session_expires_at = now() - interval '2 days'`)
+    await query(
+      `insert into email_verifications (user_id, email, token_hash, expires_at) values
+         ($1, 'lama@contoh.com', 'lama', now() - interval '2 days'), ($1, 'baru@contoh.com', 'baru', now() + interval '1 hour')`,
+      [user.id],
+    )
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    try {
+      await login('081234567890', 'gudang-beras-7')
+    } finally {
+      vi.restoreAllMocks()
+    }
+    expect((await query('select count(*)::int n from refresh_tokens')).rows[0].n).toBe(1)
+    expect((await query('select token_hash from email_verifications')).rows.map((r) => r.token_hash)).toEqual(['baru'])
   })
 
   test('logout mencabut sesi dan menghapus cookie; tanpa cookie tetap 204', async () => {

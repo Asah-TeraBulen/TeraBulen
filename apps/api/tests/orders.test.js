@@ -13,12 +13,22 @@ const FAR = { lat: -6.95, lng: 107.7 } // 5,56 km
 const pickup = (items) => ({ items, fulfillment: 'pickup', recipient_name: 'Siti', recipient_phone: '081234567890' })
 const delivery = (items, at = NEAR) => ({ ...pickup(items), fulfillment: 'delivery', address: 'Jl. Manisi 1', ...at })
 const create = (user, body) => api().post('/api/v1/orders').set(as(user)).send(body)
+const stockOf = async (id) => (await query('select stock from products where id = $1', [id])).rows[0].stock
 
 beforeEach(() =>
   query(`insert into store (id, name, address, lat, lng, whatsapp, opening_hours) values (1, 'Toko', 'Jl. Test', -6.9, 107.7, '628100', '[]')`),
 )
 
 describe('POST /orders', () => {
+  test('antar saat toko belum diisi → 404 NOT_FOUND, pesanan tidak dibuat', async () => {
+    await query('delete from store')
+    const p = await makeProduct()
+    const r = await create(await makeUser(), delivery([{ product_id: p.id, qty: 1 }]))
+    expect(r.status).toBe(404)
+    expect(r.body.error).toMatchObject({ code: 'NOT_FOUND', message: 'Data toko belum diisi.' })
+    expect((await query('select count(*)::int as n from orders')).rows[0].n).toBe(0)
+  })
+
   test('pemilik ditolak 403 FORBIDDEN dan tidak ada pesanan dibuat', async () => {
     const owner = await makeUser({ role: 'owner' })
     const p = await makeProduct({ stock: 10 })
@@ -29,7 +39,7 @@ describe('POST /orders', () => {
     expect(rows[0].n).toBe(0)
   })
 
-  test('antar: harga dari database, ongkir 10.000 di bawah 50.000, kode TB-xxxx, batas bayar 1 jam, stok belum dipotong', async () => {
+  test('antar: harga dari database, ongkir 10.000 di bawah 50.000, kode TB-xxxx, batas bayar 1 jam, stok langsung ditahan', async () => {
     const user = await makeUser()
     const a = await makeProduct({ retail_price: 5000, stock: 10, name: 'Gula' })
     const b = await makeProduct({ retail_price: 3000, stock: 10, name: 'Indomie', unit: 'BKS' })
@@ -64,7 +74,7 @@ describe('POST /orders', () => {
       ['completed', 'upcoming'],
     ])
     const { rows } = await query('select (select stock from products where id = $1) stock, (select type from notifications) n', [a.id])
-    expect(rows[0]).toEqual({ stock: 10, n: 'new_order' })
+    expect(rows[0]).toEqual({ stock: 8, n: 'new_order' })
   })
 
   test('ambil di toko: tanpa ongkir dan tanpa alamat; akun warung memakai harga warung', async () => {
@@ -105,12 +115,43 @@ describe('POST /orders', () => {
 })
 
 describe('membaca pesanan', () => {
+  test('halaman setelah halaman terakhir: items kosong, total tetap jumlah pesanan di grup itu', async () => {
+    const user = await makeUser()
+    const p = await makeProduct()
+    await create(user, pickup([{ product_id: p.id, qty: 1 }]))
+    const done = await create(user, pickup([{ product_id: p.id, qty: 1 }]))
+    await query(`update orders set status = 'completed' where id = $1`, [done.body.id])
+    const r = await api().get('/api/v1/orders?group=active&page=2&limit=1').set(as(user))
+    expect(r.body).toMatchObject({ items: [], page: 2, limit: 1, total: 1 })
+  })
+
   test('pesanan orang lain → 404; tamu → 401', async () => {
     const p = await makeProduct()
     const r = await create(await makeUser(), pickup([{ product_id: p.id, qty: 1 }]))
     const other = await makeUser()
     expect((await api().get(`/api/v1/orders/${r.body.id}`).set(as(other))).status).toBe(404)
     expect((await api().get(`/api/v1/orders/${r.body.id}`)).status).toBe(401)
+  })
+
+  test('checkout menahan stok; dua checkout bersamaan untuk stok terakhir → satu 201, satu 409', async () => {
+    const p = await makeProduct({ stock: 1 })
+    const body = pickup([{ product_id: p.id, qty: 1 }])
+    const [a, b] = [await makeUser(), await makeUser()]
+    const results = await Promise.all([create(a, body), create(b, body)])
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(results.find((r) => r.status === 409).body.error.code).toBe('INSUFFICIENT_STOCK')
+    expect(await stockOf(p.id)).toBe(0)
+  })
+
+  test('lewat 1 jam → expired dan stok kembali, dipicu dari /cart/validate; ekspirasi bersamaan tidak menggandakan', async () => {
+    const p = await makeProduct({ stock: 5 })
+    await create(await makeUser(), pickup([{ product_id: p.id, qty: 2 }]))
+    expect(await stockOf(p.id)).toBe(3)
+    await query(`update orders set pay_before = now() - interval '1 minute'`)
+    const validate = () => api().post('/api/v1/cart/validate').send({ items: [{ product_id: p.id, qty: 1 }] })
+    await Promise.all([validate(), validate()])
+    expect(await stockOf(p.id)).toBe(5)
+    expect((await query('select status from orders')).rows[0].status).toBe('expired')
   })
 
   test('lewat 1 jam belum bayar → expired dan pindah ke grup done', async () => {
@@ -127,7 +168,7 @@ describe('membaca pesanan', () => {
     expect(done.body.items).toMatchObject([{ id: r.body.id, status: 'expired', item_count: 1 }])
   })
 
-  test('bukti ditolak → rejection tampil di detail dan daftar; timeline mengikuti order_events', async () => {
+  test('bukti ditolak → rejection tampil di detail dan daftar selesai; linimasa berhenti', async () => {
     const user = await makeUser()
     const p = await makeProduct()
     const r = await create(user, pickup([{ product_id: p.id, qty: 1 }]))
@@ -136,8 +177,8 @@ describe('membaca pesanan', () => {
     await query(`insert into order_events (order_id, status, reason, message) values ($1, 'payment_rejected', 'amount_mismatch', 'Kurang Rp 1.000')`, [r.body.id])
     const got = await api().get(`/api/v1/orders/${r.body.id}`).set(as(user))
     expect(got.body.rejection).toMatchObject({ reason: 'amount_mismatch', message: 'Kurang Rp 1.000' })
-    expect(got.body.timeline[1]).toMatchObject({ step: 'proof_uploaded', state: 'current', at: null })
-    const list = await api().get('/api/v1/orders').set(as(user))
+    expect(got.body.timeline.map((s) => s.state)).toEqual(['done', 'upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming'])
+    const list = await api().get('/api/v1/orders?group=done').set(as(user))
     expect(list.body.items[0].rejection.reason).toBe('amount_mismatch')
   })
 
@@ -153,5 +194,41 @@ describe('membaca pesanan', () => {
     const last = await api().get('/api/v1/orders/last').set(as(user))
     expect(last.body).toMatchObject({ id: r.body.id, code: r.body.code })
     expect(last.body.items).toMatchObject([{ product: { id: keep.id, price: 6000 }, qty: 2 }])
+  })
+})
+
+describe('batas pesanan belum dibayar', () => {
+  test('pesanan ke-4 yang belum dibayar → 409 TOO_MANY_UNPAID_ORDERS; stok tidak berubah; jumlah barang tidak dibatasi', async () => {
+    const user = await makeUser()
+    const p = await makeProduct({ stock: 100 })
+    for (const qty of [1, 1, 40]) expect((await create(user, pickup([{ product_id: p.id, qty }]))).status).toBe(201)
+    const r = await create(user, pickup([{ product_id: p.id, qty: 1 }]))
+    expect(r.status).toBe(409)
+    expect(r.body.error).toMatchObject({
+      code: 'TOO_MANY_UNPAID_ORDERS',
+      message: 'Kamu masih punya 3 pesanan yang belum dibayar. Bayar atau batalkan salah satunya dulu di Pesanan saya.',
+    })
+    expect(await stockOf(p.id)).toBe(58)
+    expect((await query('select count(*)::int n from orders where user_id = $1', [user.id])).rows[0].n).toBe(3)
+  })
+
+  test('kuota kembali setelah batal atau kedaluwarsa; akun lain tidak terpengaruh', async () => {
+    const user = await makeUser()
+    const p = await makeProduct({ stock: 100 })
+    const ids = []
+    for (let i = 0; i < 3; i++) ids.push((await create(user, pickup([{ product_id: p.id, qty: 1 }]))).body.id)
+    expect((await create(await makeUser(), pickup([{ product_id: p.id, qty: 1 }]))).status).toBe(201)
+    await api().post(`/api/v1/orders/${ids[0]}/cancel`).set(as(user))
+    expect((await create(user, pickup([{ product_id: p.id, qty: 1 }]))).status).toBe(201)
+    await query(`update orders set pay_before = now() - interval '1 minute' where id = $1`, [ids[1]])
+    expect((await create(user, pickup([{ product_id: p.id, qty: 1 }]))).status).toBe(201)
+  })
+
+  test('4 checkout bersamaan dari akun yang sudah punya 2 pesanan belum dibayar → hanya 1 yang 201', async () => {
+    const user = await makeUser()
+    const p = await makeProduct({ stock: 100 })
+    for (let i = 0; i < 2; i++) await create(user, pickup([{ product_id: p.id, qty: 1 }]))
+    const results = await Promise.all(Array.from({ length: 4 }, () => create(user, pickup([{ product_id: p.id, qty: 1 }]))))
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409])
   })
 })

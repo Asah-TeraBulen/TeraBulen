@@ -14,7 +14,7 @@ export default function Home() {
 
   return (
     <div className="page space-y-6 py-4 lg:space-y-10 lg:py-8">
-      <Hero />
+      <Hero imageUrl={store?.hero_image_url} />
 
       {store && !store.is_open_now && (
         <p className="flex items-center gap-2 rounded-field border border-line bg-white px-4 py-3 text-meta">
@@ -82,19 +82,21 @@ export default function Home() {
   )
 }
 
-function Hero() {
+function Hero({ imageUrl }) {
   return (
     <section className="relative overflow-hidden rounded-hero bg-pink-soft p-5 md:flex md:flex-row-reverse md:items-center md:gap-6 md:px-8 md:py-8 lg:gap-8 lg:rounded-hero-lg lg:px-12 lg:py-10">
       <span className="absolute -top-6 -right-6 size-28 rounded-full bg-pink lg:size-40" aria-hidden />
       <span className="absolute top-10 -left-8 size-28 rounded-full bg-pink md:top-auto md:bottom-10 md:left-auto md:right-[36%] md:size-20" aria-hidden />
-      <img
-        src="/hero-belanjaan.svg"
-        alt=""
-        width="152"
-        height="104"
-        className="relative mx-auto h-auto w-full max-w-[320px] motion-safe:animate-[float_6s_ease-in-out_infinite] md:w-[44%] md:max-w-[440px]"
-      />
-      <div className="relative mt-6 md:mt-0 md:flex-1">
+      {imageUrl && (
+        <img
+          src={imageUrl}
+          alt=""
+          width="152"
+          height="104"
+          className="relative mx-auto mb-6 h-auto w-full max-w-[320px] motion-safe:animate-[float_6s_ease-in-out_infinite] md:mb-0 md:w-[44%] md:max-w-[440px]"
+        />
+      )}
+      <div className="relative md:flex-1">
         <h1 className="text-[28px] leading-[34px] tracking-tight lg:text-[44px] lg:leading-[52px]">Kebutuhan harian, tinggal klik.</h1>
         <p className="mt-3 text-meta lg:text-body lg:max-w-md">
           Sembako, camilan, minuman, dan kebutuhan rumah diantar sampai depan pintu.

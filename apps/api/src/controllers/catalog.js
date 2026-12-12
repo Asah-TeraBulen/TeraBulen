@@ -1,4 +1,4 @@
-import { query } from '../config/db.js'
+import { likePattern, query } from '../config/db.js'
 import {
   DELIVERY_RADIUS_KM,
   FREE_SHIPPING_MIN,
@@ -24,6 +24,7 @@ export async function getStore(req, res) {
     is_open_now: isOpenNow(s.opening_hours, new Date()),
     qris_image_url: s.qris_image_url,
     qris_merchant_name: s.qris_merchant_name,
+    hero_image_url: s.hero_image_url,
     delivery_radius_km: DELIVERY_RADIUS_KM,
     free_shipping_min: FREE_SHIPPING_MIN,
     shipping_fee: SHIPPING_FEE,
@@ -68,8 +69,7 @@ export async function listProducts(req, res) {
     and ($1::text is null or p.name ilike $1 or p.ipos_name ilike $1)
     and ($2::bigint is null or p.category_id = $2)
     and (not $3 or p.stock > 0)`
-  // % dan _ dari pembeli di-escape supaya dicari sebagai huruf biasa, bukan wildcard ILIKE.
-  const params = [q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null, category ?? null, available ?? false]
+  const params = [likePattern(q), category ?? null, available ?? false]
   // p.id di akhir ORDER BY: urutan tetap antarhalaman bila nilai sort sama.
   const [items, count] = await Promise.all([
     query(

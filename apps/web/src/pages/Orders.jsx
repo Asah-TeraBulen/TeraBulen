@@ -3,7 +3,7 @@ import { Link, Navigate } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { useAuth } from "../lib/auth.jsx";
 import { useApi } from "../lib/useApi.js";
-import { formatRupiah } from "../lib/format.js";
+import { formatRupiah, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
 
 const STATUS_BADGE = {
@@ -15,14 +15,7 @@ const STATUS_BADGE = {
   ready_for_pickup: { cls: "bg-sky-100 text-sky-800", label: "Siap diambil" },
   completed: { cls: "bg-ok-tint text-ok", label: "Selesai" },
   expired: { cls: "bg-slate-100 text-meta", label: "Kedaluwarsa" },
-};
-
-const REJECT_TEXT = {
-  amount_mismatch: "Nominal transfer tidak sesuai",
-  unreadable: "Foto bukti tidak terbaca",
-  not_received: "Pembayaran belum masuk",
-  insufficient_stock: "Stok barang tidak mencukupi",
-  other: "Ditolak oleh toko",
+  cancelled: { cls: "bg-slate-100 text-meta", label: "Dibatalkan" },
 };
 
 function formatDate(iso) {
@@ -101,7 +94,7 @@ export default function Orders() {
           <div className="space-y-3.5">
             {items.map((order) => {
               const badge = STATUS_BADGE[order.status] ?? { cls: "bg-slate-100 text-navy", label: order.status };
-              const needsPayment = order.status === "awaiting_payment" || order.status === "payment_rejected";
+              const needsPayment = order.status === "awaiting_payment";
               return (
                 <div
                   key={order.id}
@@ -129,18 +122,18 @@ export default function Orders() {
                     </div>
                   </Link>
 
+                  {order.rejection && (
+                    <p className="mt-3 border-t border-line pt-3 text-xs text-bad">
+                      Alasan: {order.rejection.message || REJECT_TEXT[order.rejection.reason] || order.rejection.reason}
+                    </p>
+                  )}
                   {needsPayment && (
                     <div className="mt-3 border-t border-line pt-3">
-                      {order.rejection && (
-                        <p className="mb-2.5 text-xs text-bad">
-                          Alasan: {order.rejection.message || REJECT_TEXT[order.rejection.reason] || order.rejection.reason}
-                        </p>
-                      )}
                       <Link
                         to={`/pembayaran/${order.id}`}
                         className="flex h-10 w-full items-center justify-center rounded-full border border-line bg-white text-xs font-bold text-navy hover:bg-slate-50"
                       >
-                        {order.status === "payment_rejected" ? "Unggah ulang bukti bayar" : "Bayar sekarang"}
+                        Bayar sekarang
                       </Link>
                     </div>
                   )}

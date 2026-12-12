@@ -1,8 +1,15 @@
 import { query } from '../config/db.js'
+import { AppError } from '../lib/errors.js'
 import { PRODUCT_COLUMNS, toProduct } from './products.js'
 
+export async function storeLocation(db = { query }) {
+  const { rows } = await db.query('select lat, lng from store where id = 1')
+  if (!rows[0]) throw new AppError(404, 'NOT_FOUND', 'Data toko belum diisi.')
+  return rows[0]
+}
+
 // Harga dan stok dari database untuk isi keranjang klien. Dipakai /cart/validate dan /orders.
-// Stok tidak dipesan; qty hanya dipotong ke stok saat ini dan perubahannya dilaporkan di adjusted.
+// Stok tidak dipesan di sini (pesanan menahannya lewat reserveStock); qty hanya dipotong ke stok saat ini dan perubahannya dilaporkan di adjusted.
 export async function priceCart(inputItems, user, db = { query }) {
   // Baris ganda untuk produk yang sama digabung qty-nya.
   const wanted = new Map()

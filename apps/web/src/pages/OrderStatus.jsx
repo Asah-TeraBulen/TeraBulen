@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Link, Navigate, useOutletContext, useParams } from "react-router";
 import { Check, Image as ImageIcon, MessageCircle, Store } from "lucide-react";
 import { useAuth } from "../lib/auth.jsx";
 import { useApi } from "../lib/useApi.js";
-import { formatRupiah, hoursToday } from "../lib/format.js";
+import { formatRupiah, hoursToday, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
 
 const STEP_LABELS = {
@@ -18,12 +19,16 @@ const STEP_LABELS = {
 const STATUS_BANNER = {
   awaiting_payment: { label: "Menunggu pembayaran", msg: "Segera selesaikan pembayaran QRIS dan unggah buktinya." },
   awaiting_verification: { label: "Menunggu verifikasi", msg: "Bukti bayar sudah diterima. Pemilik toko sedang mengeceknya." },
-  payment_rejected: { label: "Bukti bayar ditolak", msg: "Silakan unggah ulang bukti transfer yang sesuai." },
+  payment_rejected: {
+    label: "Bukti bayar ditolak",
+    msg: "Pesanan ini dibatalkan. Untuk memesan lagi, masukkan barang ke keranjang. Kalau sudah transfer, hubungi toko lewat WhatsApp.",
+  },
   processing: { label: "Disiapkan", msg: "Toko sedang menyiapkan barangmu." },
   out_for_delivery: { label: "Sedang diantar", msg: "Pesanan sedang dalam perjalanan ke alamatmu." },
   ready_for_pickup: { label: "Siap diambil", msg: "Pesanan siap diambil di toko." },
   completed: { label: "Selesai", msg: "Pesanan telah selesai diterima." },
   expired: { label: "Kedaluwarsa", msg: "Batas waktu pembayaran 1 jam sudah lewat." },
+  cancelled: { label: "Dibatalkan", msg: "Pesanan ini sudah kamu batalkan." },
 };
 
 function formatDateTime(iso) {
@@ -42,6 +47,8 @@ export default function OrderStatus() {
   const { user } = useAuth();
   const { store } = useOutletContext() ?? {};
   const { data: order, loading, error, reload } = useApi(`/orders/${id}`);
+  // Disimpan per URL: setelah muat ulang, signed URL baru dicoba lagi.
+  const [failedProofUrl, setFailedProofUrl] = useState(null);
 
   if (!user) return <Navigate to="/masuk" replace />;
 
@@ -79,7 +86,9 @@ export default function OrderStatus() {
   const isPickup = order.fulfillment === "pickup";
   const banner = STATUS_BANNER[order.status] ?? { label: order.status, msg: "" };
   const hours = hoursToday(store?.opening_hours);
-  const needsProof = order.status === "awaiting_payment" || order.status === "payment_rejected";
+  const needsProof = order.status === "awaiting_payment";
+  const proofUrl = order.payment_proof?.image_url;
+  const proofShown = Boolean(proofUrl) && proofUrl !== failedProofUrl;
 
   return (
     <div className="min-h-dvh bg-gradient-to-b from-[#FBE4E8]/40 via-white to-white py-6 lg:py-10">
@@ -101,20 +110,32 @@ export default function OrderStatus() {
                 {banner.label}
               </span>
               <p className="mt-2.5 text-sm font-bold text-navy">{banner.msg}</p>
-              {order.rejection && (
-                <p className="mt-2 text-xs text-bad">
-                  Alasan penolakan: {order.rejection.message || order.rejection.reason}
-                </p>
-              )}
               {needsProof && (
                 <Link
                   to={`/pembayaran/${order.id}`}
                   className="btn-primary mt-4 inline-flex h-10 items-center justify-center rounded-full px-5 text-xs font-bold"
                 >
-                  {order.status === "payment_rejected" ? "Unggah ulang bukti bayar" : "Bayar & unggah bukti"}
+                  Bayar & unggah bukti
                 </Link>
               )}
             </section>
+
+            {order.rejection && (
+              <section aria-labelledby="alasan-tolak" className="rounded-3xl bg-bad-tint p-5 sm:p-6">
+                <h2 id="alasan-tolak" className="text-base font-bold text-bad">
+                  Alasan penolakan
+                </h2>
+                <p className="mt-2 text-sm font-bold text-navy">
+                  {REJECT_TEXT[order.rejection.reason] ?? order.rejection.reason}
+                </p>
+                {order.rejection.message && (
+                  <p className="mt-1 text-sm text-navy">Catatan toko: {order.rejection.message}</p>
+                )}
+                <p className="mt-2 text-xs text-meta">
+                  Ditolak {formatDateTime(order.rejection.rejected_at)}
+                </p>
+              </section>
+            )}
 
             <section className="rounded-3xl bg-white p-6 shadow-xs">
               <h2 className="mb-5 text-base font-bold text-navy">Status pesanan</h2>
@@ -229,23 +250,35 @@ export default function OrderStatus() {
 
             {order.payment_proof && (
               <section className="flex items-center gap-3.5 rounded-3xl bg-white p-5 shadow-xs">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE4E8] text-navy">
-                  <ImageIcon size={20} />
-                </span>
+                {proofShown ? (
+                  <a
+                    href={proofUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Lihat bukti bayar ${order.code} ukuran penuh`}
+                    className="shrink-0 rounded-photo"
+                  >
+                    <img
+                      src={proofUrl}
+                      alt={`Bukti bayar ${order.code}`}
+                      onError={() => setFailedProofUrl(proofUrl)}
+                      className="size-16 rounded-photo bg-cream object-cover"
+                    />
+                  </a>
+                ) : (
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FBE4E8] text-navy">
+                    <ImageIcon size={20} />
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-navy">Bukti bayar terkirim</p>
                   <p className="text-xs text-meta">
                     {formatDateTime(order.payment_proof.uploaded_at)}
                   </p>
+                  {!proofShown && (
+                    <p className="mt-1 text-xs text-meta">Foto bukti belum bisa dimuat. Muat ulang halaman.</p>
+                  )}
                 </div>
-                <a
-                  href={order.payment_proof.image_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-bold text-navy underline"
-                >
-                  Lihat
-                </a>
               </section>
             )}
 

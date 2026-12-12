@@ -2,6 +2,7 @@ import request from 'supertest'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
+import { signedUrl } from '../src/lib/storage.js'
 import { makeProduct, makeUser, tokenFor } from './helpers.js'
 
 // Storage asli tidak dipanggil di tes; parsing multipart dan cek jenis file tetap kode asli.
@@ -20,15 +21,17 @@ const upload = (user, id, file = PNG, name = 'bukti.png') =>
   api().post(`/api/v1/orders/${id}/payment-proof`).set(as(user)).attach('image', file, name)
 
 let user
+let product
 let orderId
+const stockOf = async (id) => (await query('select stock from products where id = $1', [id])).rows[0].stock
 beforeEach(async () => {
   uploads.length = 0
   user = await makeUser()
-  const p = await makeProduct()
+  product = await makeProduct({ stock: 1 })
   const r = await api()
     .post('/api/v1/orders')
     .set(as(user))
-    .send({ items: [{ product_id: p.id, qty: 1 }], fulfillment: 'pickup', recipient_name: 'Siti', recipient_phone: '081234567890' })
+    .send({ items: [{ product_id: product.id, qty: 1 }], fulfillment: 'pickup', recipient_name: 'Siti', recipient_phone: '081234567890' })
   orderId = r.body.id
 })
 
@@ -43,14 +46,18 @@ describe('POST /orders/{id}/payment-proof', () => {
     expect(r.body.timeline[1].at).not.toBeNull()
   })
 
-  test('unggah ulang setelah ditolak memakai bukti terbaru; saat menunggu verifikasi → 409 INVALID_STATUS', async () => {
+  test('unggah bukti tidak mengubah stok (sudah ditahan saat checkout)', async () => {
+    expect(await stockOf(product.id)).toBe(0)
+    await upload(user, orderId)
+    expect(await stockOf(product.id)).toBe(0)
+  })
+
+  test('saat menunggu verifikasi atau sudah ditolak → 409 INVALID_STATUS', async () => {
     await upload(user, orderId)
     expect((await upload(user, orderId, JPG, 'lagi.jpg')).body.error.code).toBe('INVALID_STATUS')
     await query(`update orders set status = 'payment_rejected'`)
-    const again = await upload(user, orderId, JPG, 'lagi.jpg')
-    expect(again.body.status).toBe('awaiting_verification')
-    expect(again.body.payment_proof.image_url).toContain('.jpg')
-    expect((await query('select count(*)::int n from payment_proofs')).rows[0].n).toBe(2)
+    expect((await upload(user, orderId, JPG, 'lagi.jpg')).body.error.code).toBe('INVALID_STATUS')
+    expect((await query('select count(*)::int n from payment_proofs')).rows[0].n).toBe(1)
   })
 
   test('lewat batas bayar → 409 ORDER_EXPIRED, tidak ada file terunggah', async () => {
@@ -77,5 +84,48 @@ describe('POST /orders/{id}/payment-proof', () => {
   test('pesanan orang lain → 404; tamu → 401', async () => {
     expect((await upload(await makeUser(), orderId)).status).toBe(404)
     expect((await api().post(`/api/v1/orders/${orderId}/payment-proof`).attach('image', PNG, 'b.png')).status).toBe(401)
+  })
+
+  test('URL bukti gagal dibuat → detail pembeli dan pemilik tetap 200 dengan image_url null', async () => {
+    await upload(user, orderId)
+    signedUrl.mockRejectedValueOnce(new Error('Supabase Storage 503'))
+    const r = await api().get(`/api/v1/orders/${orderId}`).set(as(user))
+    expect(r.status).toBe(200)
+    expect(r.body.status).toBe('awaiting_verification')
+    expect(r.body.payment_proof).toMatchObject({ image_url: null, uploaded_at: expect.any(String) })
+
+    const owner = await makeUser({ role: 'owner', phone: '6281299999999' })
+    signedUrl.mockRejectedValueOnce(new Error('Supabase Storage 503'))
+    const admin = await api().get(`/api/v1/admin/orders/${orderId}`).set(as(owner))
+    expect(admin.status).toBe(200)
+    expect(admin.body.payment_proof.image_url).toBeNull()
+    expect(admin.body.next_action).toBe('verify')
+  })
+})
+
+describe('POST /orders/{id}/cancel', () => {
+  const cancel = (u, id) => api().post(`/api/v1/orders/${id}/cancel`).set(as(u))
+
+  test('menunggu bayar → cancelled, masuk grup done, notifikasi pemilik terbaca', async () => {
+    const r = await cancel(user, orderId)
+    expect(r.status).toBe(200)
+    expect(r.body.status).toBe('cancelled')
+    expect(r.body.timeline.map((s) => s.state)).toEqual(['done', 'upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming'])
+    expect((await api().get('/api/v1/orders?group=done').set(as(user))).body.total).toBe(1)
+    expect((await query('select count(*)::int n from notifications where read_at is null')).rows[0].n).toBe(0)
+    expect((await upload(user, orderId)).body.error.code).toBe('INVALID_STATUS')
+  })
+
+  test('pembeli membatalkan pesanan menunggu bayar → stok kembali', async () => {
+    await cancel(user, orderId)
+    expect(await stockOf(product.id)).toBe(1)
+  })
+
+  test('sudah kirim bukti → 409; pesanan orang lain → 404', async () => {
+    expect((await cancel(await makeUser(), orderId)).status).toBe(404)
+    await upload(user, orderId)
+    const r = await cancel(user, orderId)
+    expect(r.status).toBe(409)
+    expect(r.body.error.code).toBe('INVALID_STATUS')
   })
 })
