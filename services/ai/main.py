@@ -8,8 +8,10 @@ from pydantic import BaseModel, Field
 
 if __package__:
     from .chatbot import muat_chatbot
+    from .telegram_bot import buat_router as buat_router_telegram
 else:
     from chatbot import muat_chatbot
+    from telegram_bot import buat_router as buat_router_telegram
 
 app = FastAPI(
     title="Chatbot Grosir Tera Bulen",
@@ -63,6 +65,13 @@ def _ambil_bot():
         _bot = muat_chatbot(llm="auto")
 
     return _bot
+
+
+# Webhook WhatsApp Cloud API (dinonaktifkan sementara, whatsapp.py tidak ada).
+# app.include_router(buat_router(_ambil_bot))
+
+# Webhook Telegram memakai chatbot yang sama dengan /api/v1/chat.
+app.include_router(buat_router_telegram(_ambil_bot))
 
 
 class ChatMessage(BaseModel):
