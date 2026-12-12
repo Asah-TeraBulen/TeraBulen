@@ -1,20 +1,3 @@
-"""
-Peningkatan model klasifikasi intent - Chatbot Grosir Tera Bulen (Tim A26-CS075)
-
-Teknik yang diuji:
-  1. Penyetelan hyperparameter (GridSearchCV) pada TF-IDF dan Logistic Regression / Naive Bayes.
-  2. Augmentasi data teks (random deletion, random swap, synonym replacement).
-
-Prinsip evaluasi (agar hasil tidak bias):
-  - Penyetelan dan pemilihan teknik HANYA memakai data training (validasi silang).
-  - Augmentasi hanya diterapkan pada data latih di tiap fold; data validasi tetap asli.
-  - Estimasi performa konfigurasi hasil tuning memakai nested cross-validation.
-  - Data uji resmi (intent_test.csv) hanya dipakai sekali di akhir, jika tersedia.
-
-Cara menjalankan (dari folder services/ai):
-    python experiments/peningkatan_model_intent.py
-    python experiments/peningkatan_model_intent.py --test path/ke/intent_test.csv
-"""
 import argparse
 import random
 import sys
