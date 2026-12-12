@@ -6,7 +6,7 @@ Grosir Tera Bulen merupakan UMKM yang bergerak di bidang perdagangan grosir dan 
 
 Pelanggan membutuhkan informasi mengenai nama dan kategori produk, harga eceran, harga grosir, serta ketersediaan stok. Selain itu, pesan pelanggan dapat berupa pertanyaan produk, pemesanan, keluhan, maupun pertanyaan umum.
 
-Untuk membantu proses pelayanan tersebut, tim A26-CS075 mengembangkan website e-commerce yang dilengkapi chatbot layanan pelanggan berbasis AI. Chatbot dirancang untuk membantu memahami pesan pelanggan, mencari informasi produk, dan memberikan jawaban berdasarkan konteks data toko.
+Untuk membantu proses pelayanan tersebut, tim A26-CS075 mengembangkan website e-commerce yang dilengkapi chatbot layanan pelanggan berbasis AI. Chatbot dirancang untuk mengklasifikasikan pesan pelanggan, mencari informasi produk, membantu menafsirkan pesanan, dan memberikan respons sesuai konteks layanan Grosir Tera Bulen.
 
 ## 2. Tujuan Pengembangan AI
 
@@ -14,8 +14,9 @@ Komponen AI dikembangkan untuk mendukung beberapa kebutuhan berikut:
 
 - Mengklasifikasikan pesan pelanggan ke dalam empat kategori intent: `produk`, `pemesanan`, `keluhan`, dan `lainnya`.
 - Mencari produk berdasarkan nama atau kata kunci menggunakan TF-IDF dan Cosine Similarity.
-- Menyediakan jawaban generatif menggunakan Groq API dengan konteks informasi toko dan produk.
-- Menggunakan data PostgreSQL sebagai sumber informasi produk, harga, dan stok agar jawaban mengikuti data aplikasi.
+- Membantu menafsirkan pesan pesanan yang ambigu menggunakan LLM melalui Groq API apabila tersedia.
+- Menyediakan pencarian tambahan menggunakan kombinasi pencocokan kata kunci dan TF-IDF untuk kueri produk tertentu.
+- Menggunakan PostgreSQL sebagai sumber data produk, harga, dan stok pada implementasi aplikasi.
 
 ## 3. Sumber Data dan Penggunaannya
 
@@ -39,6 +40,10 @@ Data katalog berasal dari laporan penjualan IPOS 4.0 Grosir Tera Bulen periode 1
 - Rokok.
 
 File katalog CSV dan JSON digunakan untuk kebutuhan pengembangan dan pengujian. Pada implementasi aplikasi, PostgreSQL/Supabase menjadi sumber data produk, harga, dan stok.
+
+Layanan AI mengambil data produk aktif dari PostgreSQL melalui `database.py`. Data yang digunakan mencakup ID produk, kode produk, nama produk, nama alternatif dari IPOS, kategori, satuan, harga eceran, harga grosir, dan stok.
+
+Data katalog dimuat ketika chatbot diinisialisasi. Dengan demikian, perubahan data di database tidak otomatis dimuat ulang pada setiap pesan, melainkan mengikuti proses pemuatan ulang chatbot.
 
 ### 3.2 Dataset Klasifikasi Intent
 
@@ -67,13 +72,15 @@ Pembagian data menggunakan dataset training dan testing yang telah disiapkan ole
 
 Preprocessing dilakukan untuk menyeragamkan teks sebelum digunakan dalam proses klasifikasi intent dan pencarian produk.
 
-Tahapan preprocessing meliputi:
+Tahapan normalisasi teks yang digunakan dalam implementasi meliputi:
 
-- Membersihkan dan menormalisasi teks.
-- Menyeragamkan format huruf.
-- Mengolah teks agar dapat digunakan oleh TF-IDF.
-- Membersihkan dan memvalidasi data katalog produk.
-- Memastikan data yang digunakan memiliki kolom dan nilai yang diperlukan.
+- Mengubah teks menjadi huruf kecil.
+- Menghapus tanda baca dan karakter yang tidak diperlukan, termasuk emoji.
+- Mengurangi karakter berulang pada kata.
+- Menyeragamkan beberapa kata tidak baku menggunakan kamus normalisasi.
+- Menghapus kata sapaan tertentu agar teks lebih terfokus pada maksud pesan.
+
+Selain preprocessing teks, data katalog juga dibersihkan dan divalidasi, antara lain dengan memeriksa kolom yang diperlukan, menghapus kode produk duplikat, mengonversi nilai harga dan stok ke format numerik, serta menghapus data yang tidak memenuhi ketentuan.
 
 Fungsi preprocessing digunakan bersama oleh proses eksperimen dan implementasi chatbot agar pengolahan teks tetap konsisten.
 
@@ -89,19 +96,64 @@ Konfigurasi model yang digunakan:
 - Logistic Regression dengan `max_iter=2000`.
 - Empat kelas intent: `produk`, `pemesanan`, `keluhan`, dan `lainnya`.
 
+Model dilatih menggunakan `intent_train.csv` ketika objek chatbot diinisialisasi. Pada implementasi saat ini, model klasifikasi dibentuk saat aplikasi memuat chatbot, bukan menggunakan file model hasil penyimpanan seperti `.pkl` atau `.joblib`.
+
 ### 5.2 Pencarian Produk
 
-Pencarian produk menggunakan TF-IDF dan Cosine Similarity untuk menghitung kemiripan antara kata kunci pelanggan dengan informasi nama produk.
+Pencarian produk utama menggunakan TF-IDF berbasis karakter dan Cosine Similarity untuk menghitung kemiripan antara kueri pelanggan dengan informasi produk.
 
-Hasil pencarian digunakan untuk membantu menemukan produk yang sesuai dengan pertanyaan pelanggan.
+Konfigurasi pencarian produk meliputi:
 
-### 5.3 Generative AI dan Konteks Produk
+- `TfidfVectorizer` dengan `analyzer="char_wb"`.
+- Rentang karakter n-gram `(2, 4)`.
+- Cosine Similarity untuk menghitung skor kemiripan.
+- Ambang batas pencarian default sebesar `0.30`.
+- Penyaringan kata umum yang tidak banyak membantu pencarian produk.
 
-Fitur generative AI menggunakan Groq API untuk menghasilkan jawaban chatbot berdasarkan instruksi dan konteks yang diberikan.
+Pencarian juga dilengkapi pencocokan kata untuk membantu menangani variasi penulisan, salah ketik, dan singkatan. Mekanisme ini menggunakan pencocokan kata, perbandingan kemiripan karakter, serta kerangka konsonan untuk membantu menemukan nama produk yang dimaksud.
 
-Pengembangan chatbot menerapkan pendekatan retrieval-augmented generation (RAG), yaitu mengambil informasi yang relevan terlebih dahulu sebelum informasi tersebut digunakan sebagai konteks oleh model bahasa.
+Hasil pencarian kemudian digunakan untuk menampilkan informasi produk yang sesuai dengan data katalog yang dimuat dari PostgreSQL.
 
-Informasi produk, harga, dan stok mengacu pada sumber data aplikasi, yaitu PostgreSQL/Supabase. Prompt dirancang agar chatbot menjawab sesuai konteks Grosir Tera Bulen dan tidak mengarang informasi yang tidak tersedia.
+### 5.3 Pencarian Tambahan Berbasis Hybrid Retrieval
+
+Selain pencarian produk utama, chatbot menggunakan fungsi `hybrid_search()` dari `rag.py` sebagai pencarian tambahan untuk kueri tertentu, terutama pencarian beberapa produk sekaligus dan pencarian kategori atau subkategori.
+
+Pendekatan ini menggabungkan dua metode:
+
+- Pencocokan kata kunci.
+- Kemiripan TF-IDF menggunakan Cosine Similarity.
+
+Perhitungan skor gabungan menggunakan bobot 45% untuk pencocokan kata kunci dan 55% untuk skor TF-IDF.
+
+Hasil pencarian tambahan dipetakan kembali ke data produk yang dimuat oleh chatbot agar identitas produk, harga, dan stok tetap mengacu pada sumber data aplikasi.
+
+**Catatan implementasi:** pendekatan yang aktif saat ini merupakan hybrid retrieval untuk membantu pencarian produk, bukan RAG generatif yang mengirim konteks hasil retrieval kepada LLM untuk menghasilkan seluruh jawaban chatbot. Fungsi `rag_chat()` dan `siapkan_konteks()` pada `rag.py` belum digunakan dalam alur chatbot FastAPI yang aktif.
+
+### 5.4 Generative AI dan Interpretasi Pesanan
+
+Integrasi LLM menggunakan client OpenAI-compatible dengan provider Groq API. LLM tidak digunakan untuk menghasilkan seluruh jawaban chatbot.
+
+Penggunaan LLM difokuskan untuk membantu menafsirkan pesan pesanan yang masih ambigu, misalnya ketika parser lokal belum dapat memastikan produk atau jumlah yang dimaksud pelanggan.
+
+Alur pemrosesan pesanan:
+
+1. Chatbot mencoba memproses pesan menggunakan parser pesanan lokal.
+2. Hasil parser diperiksa untuk mengetahui apakah terdapat produk atau jumlah yang masih ambigu.
+3. Jika hasilnya masih meragukan dan LLM tersedia, chatbot meminta bantuan LLM untuk menafsirkan pesanan.
+4. Hasil interpretasi diproses kembali menggunakan mekanisme penyusunan pesanan chatbot.
+5. Jika LLM tidak tersedia atau mengalami kegagalan, chatbot tetap menggunakan hasil parser lokal yang tersedia.
+
+LLM membantu interpretasi pesan, sedangkan pencocokan produk dan informasi harga serta stok tetap mengacu pada data produk aplikasi.
+
+Provider dan model LLM ditentukan melalui konfigurasi environment variable yang dibaca oleh `llm.py`. Jika LLM tidak tersedia, chatbot tetap dapat berjalan menggunakan mekanisme lokal.
+
+### 5.5 Aturan Respons dan Penanganan Pertanyaan di Luar Konteks
+
+Chatbot dilengkapi aturan respons untuk menangani salam, informasi layanan toko, keluhan, serta pertanyaan yang tidak sesuai dengan konteks Grosir Tera Bulen.
+
+Jika pesan tidak dapat ditangani sebagai pertanyaan produk, pesanan, atau layanan toko, chatbot memberikan respons penolakan secara sopan dan mengarahkan pelanggan kembali ke topik layanan toko.
+
+Mekanisme ini digunakan sebagai pembatas agar chatbot tidak memberikan jawaban yang tidak berkaitan dengan kebutuhan pelanggan.
 
 ## 6. Perbandingan Model Klasifikasi Intent
 
@@ -125,7 +177,7 @@ Pengujian menggunakan 192 data training dan 48 data testing. Evaluasi dilakukan 
 
 Berdasarkan hasil pengujian, TF-IDF + Logistic Regression memperoleh nilai tertinggi pada keempat metrik evaluasi dibandingkan Multinomial Naive Bayes.
 
-Oleh karena itu, Logistic Regression dipilih sebagai model klasifikasi intent yang digunakan pada implementasi chatbot terstruktur.
+Oleh karena itu, Logistic Regression dipilih sebagai model klasifikasi intent yang digunakan pada implementasi chatbot.
 
 Hasil pengujian menunjukkan bahwa model mampu mengklasifikasikan sebagian besar pesan pada dataset testing dengan baik. Namun, dataset masih relatif kecil dan bersifat sintetis sehingga evaluasi menggunakan percakapan pelanggan nyata tetap diperlukan untuk mengetahui performa model dalam penggunaan sebenarnya.
 
@@ -136,48 +188,94 @@ Hasil eksperimen disimpan dalam direktori `services/ai/experiments/hasil/`:
 - `perbandingan_model_intent.csv`: hasil perbandingan metrik kedua model.
 - `classification_report.csv`: hasil evaluasi setiap kelas intent.
 
+Kode eksperimen perbandingan model terdapat pada `services/ai/experiments/perbandingan_intent.py`.
+
 ## 7. Implementasi dan Integrasi REST API
 
-Layanan AI dikembangkan menggunakan FastAPI dan dideploy agar dapat diakses oleh backend aplikasi melalui REST API.
+Layanan AI dikembangkan menggunakan FastAPI dan menyediakan REST API yang digunakan oleh backend aplikasi.
 
-Layanan AI telah diintegrasikan dengan backend Full-Stack dan diuji melalui website e-commerce Grosir Tera Bulen.
+Endpoint utama chatbot:
 
-Informasi layanan AI:
+`POST /api/v1/chat`
+
+Alamat layanan yang tercantum dalam konfigurasi integrasi:
 
 | Komponen | URL |
 |---|---|
 | URL Service | https://ai-zeta-lovat-61.vercel.app |
 | Dokumentasi Swagger | https://ai-zeta-lovat-61.vercel.app/docs |
-| Endpoint Chatbot | `POST https://ai-zeta-lovat-61.vercel.app/api/v1/chat` |
+| Endpoint Chatbot | `POST /api/v1/chat` |
 
-Backend Full-Stack menggunakan endpoint tersebut untuk meneruskan pesan pelanggan ke layanan AI dan menerima balasan chatbot yang ditampilkan melalui website.
+Backend Full-Stack menggunakan `AI_SERVICE_URL` untuk meneruskan pesan pelanggan ke layanan AI.
 
-Dokumentasi Swagger digunakan untuk melihat spesifikasi endpoint dan mencoba request API.
+### 7.1 Format Request
 
-Struktur layanan AI berada di direktori `services/ai/`.
+Request chatbot menerima beberapa field berikut:
 
-### 7.1 Konfigurasi Deployment
-
-Layanan AI dideploy menggunakan Vercel dengan konfigurasi berikut:
-
-| Konfigurasi | Nilai |
+| Field | Keterangan |
 |---|---|
-| Framework Preset | FastAPI |
-| Root Directory | `services/ai` |
-| Build Command | `pip install -r requirements.txt` |
-| Production Branch | `main` |
+| `message` | Pesan pelanggan, wajib diisi, maksimal 500 karakter |
+| `chat_history` | Daftar pesan sebelumnya dengan role `user` atau `assistant` |
+| `tipe_pembeli` | Jenis pembeli: `eceran`, `warung`, atau `owner`; default `eceran` |
 
-Environment variable yang perlu disiapkan pada pengaturan project Vercel:
+Contoh request:
 
-| Variabel | Fungsi |
+```json
+{
+  "message": "Berapa harga Teh Pucuk?",
+  "chat_history": [],
+  "tipe_pembeli": "eceran"
+}
+```
+
+### 7.2 Format Response
+
+Response berhasil memiliki struktur berikut:
+
+| Field | Keterangan |
 |---|---|
-| `GROQ_API_KEY` | Menyimpan API key untuk mengakses layanan Groq |
-| `GROQ_MODEL` | Menentukan model generatif yang digunakan |
-| `DATABASE_URL` | Menyimpan URL koneksi database PostgreSQL |
+| `status` | Status pemrosesan |
+| `message` | Pesan yang dikirim pelanggan |
+| `reply` | Balasan chatbot |
+| `intent` | Kategori intent hasil pemetaan API |
+| `products` | Daftar referensi ID produk |
+| `parsed_order` | Daftar produk dan jumlah hasil interpretasi pesanan |
 
-Nilai environment variable disimpan melalui pengaturan Vercel dan tidak dicantumkan dalam repository untuk menjaga keamanan kredensial.
+Pemetaan intent internal ke intent API:
 
-Setiap pembaruan kode pada branch `main` dapat memicu proses deployment baru melalui integrasi Git Vercel.
+| Intent Internal | Intent API |
+|---|---|
+| `produk` | `product_info` |
+| `pemesanan` | `order_parse` |
+| `keluhan` | `out_of_scope` |
+| Salam tertentu | `greeting` |
+| Selain itu | `out_of_scope` |
+
+API juga menangani input tidak valid melalui respons HTTP 422. Jika terjadi gangguan saat pemrosesan chatbot, layanan mengembalikan respons dengan `status: error`.
+
+**Catatan implementasi:**
+
+- Field `chat_history` sudah diterima oleh FastAPI, tetapi belum digunakan dalam proses pemrosesan jawaban chatbot.
+- Backend mengirim header `X-Internal-Key` jika `AI_INTERNAL_KEY` tersedia. Namun, validasi header tersebut belum diterapkan pada FastAPI, sehingga belum dapat dianggap sebagai mekanisme autentikasi yang aktif.
+- Penanganan error internal pada FastAPI saat ini dapat mengembalikan `status: error` dengan HTTP 200. Backend memeriksa isi respons dan mengubah kegagalan layanan menjadi `503 CHAT_UNAVAILABLE`.
+- Backend memvalidasi kembali referensi produk dan pesanan serta mengambil data produk dari database. Harga dan stok tidak hanya mengandalkan isi respons AI.
+
+### 7.3 Dokumentasi Pengujian Chatbot
+
+Pengujian fungsional awal dilakukan melalui Swagger UI pada layanan FastAPI.
+
+Skenario pengujian mencakup:
+
+- Pencarian produk berdasarkan kategori.
+- Pencarian informasi harga dan stok produk.
+- Interpretasi pesan pemesanan beberapa produk.
+- Penanganan pertanyaan di luar konteks layanan toko.
+
+Dokumentasi skenario dan hasil pengujian dapat dilihat pada:
+
+[`experiments/pengujian_chatbot.md`](experiments/pengujian_chatbot.md)
+
+Pengujian tersebut merupakan pengujian awal berdasarkan skenario yang didokumentasikan. Pengujian dengan variasi pesan pelanggan yang lebih luas masih diperlukan.
 
 ## 8. Teknologi dan Library
 
@@ -189,13 +287,31 @@ Setiap pembaruan kode pada branch `main` dapat memicu proses deployment baru mel
 | Scikit-learn | TF-IDF, Logistic Regression, Multinomial Naive Bayes, Cosine Similarity, dan evaluasi model |
 | FastAPI | Pembuatan REST API layanan AI |
 | Uvicorn | Menjalankan aplikasi FastAPI |
-| Groq Python SDK | Integrasi dengan Groq API |
-| OpenAI Python SDK | Client untuk API yang kompatibel dengan format OpenAI |
+| OpenAI Python SDK | Client API dengan format OpenAI-compatible untuk mengakses provider LLM |
+| Groq | Provider LLM yang digunakan melalui API |
 | Pydantic | Validasi skema request dan data API |
 | psycopg2-binary | Koneksi Python ke PostgreSQL |
 | python-dotenv | Membaca konfigurasi dari file environment |
 
-## 9. Sumber Referensi
+Dependensi yang digunakan tercantum dalam `requirements.txt`.
+
+## 9. Konfigurasi Environment
+
+Layanan AI menggunakan environment variable untuk menyimpan konfigurasi koneksi database dan akses LLM.
+
+| Variabel | Fungsi |
+|---|---|
+| `DATABASE_URL` | URL koneksi database PostgreSQL |
+| `GROQ_API_KEY` | API key untuk mengakses Groq |
+| `LLM_PROVIDER` | Menentukan provider LLM, misalnya `groq` |
+| `LLM_MODEL_GROQ` | Menentukan model yang digunakan ketika provider Groq dipilih |
+| `LLM_MODEL` | Konfigurasi model umum jika tidak menggunakan konfigurasi model khusus provider |
+
+Nilai environment variable disimpan pada konfigurasi lokal atau pengaturan layanan deployment dan tidak dicantumkan dalam repository untuk menjaga keamanan kredensial.
+
+Nama variabel harus mengikuti yang dibaca oleh implementasi `llm.py`. Variabel `GROQ_MODEL` yang terdapat pada konfigurasi lokal saat ini belum dibaca oleh kode tersebut.
+
+## 10. Sumber Referensi
 
 ### Sumber Data Internal Proyek
 
@@ -213,7 +329,6 @@ Setiap pembaruan kode pada branch `main` dapat memicu proses deployment baru mel
 - [Uvicorn](https://www.uvicorn.org/)
 - [Psycopg](https://www.psycopg.org/docs/)
 - [Python-dotenv](https://pypi.org/project/python-dotenv/)
-- [Groq Python SDK](https://github.com/groq/groq-python)
 - [OpenAI Python SDK](https://github.com/openai/openai-python)
 - [Pydantic](https://docs.pydantic.dev/)
 - [Groq API Documentation](https://console.groq.com/docs)

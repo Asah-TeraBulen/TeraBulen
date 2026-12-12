@@ -22,13 +22,13 @@ MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-if not GROQ_API_KEY:
-    raise ValueError("GROQ_API_KEY tidak ditemukan di file .env")
-
 if not DATABASE_URL:
     raise ValueError("DATABASE_URL tidak ditemukan di file .env")
 
-client = Groq(api_key=GROQ_API_KEY)
+def get_groq_client():
+    if not GROQ_API_KEY:
+        raise ValueError("GROQ_API_KEY tidak ditemukan di file .env")
+    return Groq(api_key=GROQ_API_KEY)
 
 # ==================================================
 # 2. SYSTEM PROMPT
@@ -229,10 +229,23 @@ def tentukan_subkategori(nama):
 
 
 # 4.3 Menentukan subkategori seluruh produk
+def tentukan_subkategori_makanan(nama):
+    nama = normalisasi_teks(nama)
+
+    if "indomie" in nama or "sukses" in nama:
+        return "Mi Instan"
+    elif "nabati" in nama or "tanggo" in nama:
+        return "Wafer & Camilan"
+    else:
+        return "Makanan Lainnya"
+
+
 df_rag["subkategori"] = df_rag.apply(
     lambda row: (
         tentukan_subkategori(row["nama_item"])
         if row["kategori"] == "Minuman & Kopi Sachet"
+        else tentukan_subkategori_makanan(row["nama_item"])
+        if row["kategori"] == "Makanan & Mie Instan"
         else row["kategori"]
     ),
     axis=1
@@ -316,7 +329,7 @@ df_rag["dokumen_semantik"] = (
 
 
 # ==================================================
-# 5. TF-IDF SEARCH (TANPA EMBEDDING DAN CHROMADB)
+# 5. TF-IDF SEARCH
 # ==================================================
 
 def hitung_skor_tfidf(query, dokumen):
@@ -416,7 +429,10 @@ PEMETAAN_SUBKATEGORI = {
     "air mineral": ["Air Mineral"],
     "minuman rasa buah": ["Minuman Rasa Buah"],
     "minuman jelly": ["Minuman Jelly"],
-    "teh": ["Teh"]
+    "teh": ["Teh"],
+    "mi instan": ["Mi Instan"],
+    "mie instan": ["Mi Instan"],
+    "makanan lainnya" : ["Makanan Lainnya"],
 }
 
 
@@ -758,7 +774,7 @@ dan system prompt.
         "content": user_prompt
     })
 
-    response = client.chat.completions.create(
+    response = get_groq_client().chat.completions.create(
         model=MODEL_NAME,
         messages=messages,
         max_completion_tokens=1024,

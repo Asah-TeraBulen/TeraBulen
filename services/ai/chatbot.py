@@ -7,10 +7,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
 if __package__:
-    if __package__:
-        from . import preprocessing as P
-    else:
-        import preprocessing as P
+    from . import preprocessing as P
     from .pencarian import PencarianProduk
     from . import llm as L
     from .database import load_catalog_records, load_store_whatsapp
@@ -30,8 +27,15 @@ STOP_PESAN = {"sy", "gue", "gua", "aja", "saja", "nih", "deh", "sih", "dulu", "o
 
 KATEGORI = {"minuman": "MNM", "rokok": "RKK", "sigaret": "RKK", "makanan": "MKN", "snack": "MKN", "jajanan": "MKN",
             "sembako": "CAM", "sabun": "DET", "deterjen": "DET"}
-KATA_TANYA = {"berapa", "berapaan", "harga", "stok", "ada", "tersedia", "tidak", "apakah", "kapan", "dimana", "apa", "bagaimana", "kenapa", "mengapa"}
-KATA_PESAN = {"pesan", "order", "beli", "catat", "mau", "checkout"}
+KATA_TANYA = {
+    "berapa", "berapaan", "harga", "stok", "ada", "tersedia",
+    "tidak", "apakah", "kapan", "dimana", "apa", "bagaimana",
+    "kenapa", "mengapa", "gimana", "bisakah", "bisa"
+}
+
+KATA_PESAN = {
+    "pesan", "order", "beli", "belikan", "catat"
+}
 BATAS_ATURAN_PENDEK = 0.40   # skor pencarian minimum agar kueri pendek dianggap pencarian produk
 
 
@@ -62,41 +66,69 @@ class Chatbot:
 
     # ------------------------------------------------------- order parser ----
     def _cocok(self, nama_q, ambang=0.6):
+        kata_q = nama_q.split()
+
+        if not kata_q:
+            return None, []
+
         def skor(a, b):
-            qa, qb = a.split(), b.split()
-            seq = SequenceMatcher(None, a, b).ratio()
+            kata_a = a.split()
+            kata_b = b.split()
+
+            if not kata_a or not kata_b:
+                return 0
+
+            # Cocokkan kata secara utuh atau berdasarkan kemiripan tinggi.
             cocok = sum(
-                1 for t in qa
-                if any(SequenceMatcher(None, t, u).ratio() >= 0.8 for u in qb)
+                1 for t in kata_a
+                if any(
+                    t == u or SequenceMatcher(None, t, u).ratio() >= 0.85
+                    for u in kata_b
+                )
             )
-            return max(
-                seq,
-                cocok / len(qa) * (0.6 + 0.4 * cocok / max(len(qb), 1))
+
+            # Nilai kemiripan berdasarkan kata yang cocok.
+            rasio_query = cocok / len(kata_a)
+            rasio_produk = cocok / len(kata_b)
+
+            return (
+                0.7 * rasio_query
+                + 0.3 * rasio_produk
             )
 
         hasil = []
+
         for p in self.produk:
-            nama_utama = P.normalisasi_teks(p["nama_item"], False)
+            nama_utama = P.normalisasi_teks(
+                p["nama_item"], False
+            )
             nama_alternatif = P.normalisasi_teks(
                 p.get("nama_ipos", ""), False
             )
 
             nilai = max(
                 skor(nama_q, nama_utama),
-                skor(nama_q, nama_alternatif) if nama_alternatif else 0
+                skor(nama_q, nama_alternatif)
+                if nama_alternatif else 0
             )
+
             hasil.append((nilai, p))
 
-        r = sorted(hasil, key=lambda x: -x[0])
+        hasil.sort(key=lambda x: -x[0])
 
-        s1, p1 = r[0]
-        s2, p2 = r[1] if len(r) > 1 else (0, None)
+        s1, p1 = hasil[0]
+        s2, p2 = hasil[1] if len(hasil) > 1 else (0, None)
 
         if s1 < ambang:
             return None, []
 
-        if p2 and s2 >= s1 - 0.05 and s2 >= ambang and s1 < 0.99:
-            return None, [p1["nama_item"], p2["nama_item"]]
+        # Jika ada dua produk dengan skor berdekatan,
+        # minta pengguna memperjelas nama produk.
+        if p2 and s2 >= s1 - 0.05 and s2 >= ambang:
+            return None, [
+                p1["nama_item"],
+                p2["nama_item"]
+            ]
 
         return p1, []
 
@@ -211,7 +243,7 @@ class Chatbot:
         tier = self._tier(tipe)
         return f"{rp(h['harga_' + tier])} ({tier})"
 
-    
+
     def _daftar_kelompok_produk(self, teks, tipe=None):
         """Menampilkan semua produk dalam kelompok atau merek tertentu."""
         kata = set(self.cari._bersihkan(teks).split())
@@ -322,7 +354,94 @@ class Chatbot:
             self._info_produk(p, tipe) for p in tampil
         ]
 
+    def _jawab_produk_rag(self, teks, tipe=None):
+        """Pencarian tambahan menggunakan hybrid search RAG."""
 
+        query = P.normalisasi_teks(teks, False)
+
+        # RAG dipakai untuk pencarian multi-produk
+        # dan pencarian kategori/subkategori.
+        kata_kategori = [
+            "mi instan",
+            "mie instan",
+            "makanan",
+            "minuman",
+            "rokok",
+            "sabun",
+            "rumah tangga",
+            "sembako",
+            "kebutuhan pokok",
+            "kopi sachet",
+            "kopi botol",
+            "kopi",
+            "air mineral",
+            "minuman rasa buah",
+            "minuman jelly",
+            "teh",
+        ]
+
+        perlu_rag = (
+            " dan " in f" {query} "
+            or any(kata in query for kata in kata_kategori)
+        )
+
+        if not perlu_rag:
+            return None
+
+        try:
+            if __package__:
+                from . import rag
+            else:
+                import rag
+
+            hasil_rag = rag.hybrid_search(teks, n_results=20)
+
+            if hasil_rag.empty:
+                return None
+
+            # Gunakan kembali data produk chatbot agar harga,
+            # stok, dan product_id tetap konsisten.
+            kode_ditemukan = hasil_rag["kode_item"].tolist()
+            produk_by_kode = {
+                p["kode_item"]: p for p in self.produk
+            }
+
+            hasil = [
+                produk_by_kode[kode]
+                for kode in kode_ditemukan
+                if kode in produk_by_kode
+            ]
+
+            if not hasil:
+                return None
+
+            baris = []
+
+            for p in hasil:
+                stok = (
+                    f"stok {p['stok_tersedia']} {p['satuan']}"
+                    if p["stok_tersedia"] > 0
+                    else "stok habis"
+                )
+
+                baris.append(
+                    f"- {p['nama_item']}: "
+                    f"{self._teks_harga(p, tipe)} per {p['satuan']} "
+                    f"({stok})"
+                )
+
+            jawaban = (
+                "Ini yang saya temukan:\n"
+                + "\n".join(baris)
+            )
+
+            return jawaban, [
+                self._info_produk(p, tipe) for p in hasil
+            ]
+
+        except Exception as e:
+            print(f"RAG search tidak tersedia, memakai pencarian lama: {e}")
+            return None
 
     def _jawab_produk(self, teks, tipe=None):
         """Mengembalikan (teks jawaban, daftar produk terstruktur)."""
@@ -333,6 +452,10 @@ class Chatbot:
         kelompok = self._daftar_kelompok_produk(teks, tipe)
         if kelompok:
             return kelompok
+
+        hasil_rag = self._jawab_produk_rag(teks, tipe)
+        if hasil_rag is not None:
+            return hasil_rag
 
         hit = self.cari.cari(teks, k=3)
         lemah = False
@@ -364,7 +487,11 @@ class Chatbot:
         out, struktur = [], []
         perlu = bool(ambigu or tak)
         if items:
-            out.append("Pesanan yang saya catat:" if any(i["jumlah"] for i in items) else "Produk yang Anda maksud:")
+            out.append(
+                "Berikut produk dan jumlah yang Anda maksud:"
+                if any(i["jumlah"] for i in items)
+                else "Produk yang Anda maksud:"
+            )
             tot_e = tot_w = 0
             for it in items:
                 p, j = it["produk"], it["jumlah"]
@@ -419,15 +546,34 @@ class Chatbot:
         return "\n".join(out), struktur, perlu
 
     def _calon_pesanan_llm(self, teks):
-        """Hanya bila LLM aktif: kalimat tanpa kata tanya yang memuat angka/kata jumlah dan nama produk, tetapi
-        tidak terurai aturan (mis. 'apel d76 sama intra line masing masing 4'), diserahkan ke penafsir LLM."""
+        """Mendeteksi permintaan pesanan yang perlu dibantu LLM."""
         if not self.llm or "?" in teks:
             return False
-        kata = set(P.normalisasi_teks(teks).split())
+
+        t = P.normalisasi_teks(teks)
+        kata = set(t.split())
+
         if kata & KATA_TANYA:
             return False
-        ada_jumlah = bool(re.search(r"\d", teks)) or bool(kata & (set(KATA_ANGKA) | {"belas", "puluh", "ratus", "lusin", "masing"}))
-        return ada_jumlah and bool(self.cari.cari(teks, k=1, ambang=0.2))
+
+        # Jangan menganggap panduan proses checkout sebagai permintaan pesanan.
+        pola_faq = (
+            r"\b(cara|bagaimana|gimana|langkah|proses|"
+            r"metode|upload|unggah|pembayaran|pengiriman)\b"
+        )
+        if re.search(pola_faq, t):
+            return False
+
+        ada_jumlah = (
+            bool(re.search(r"\d", t))
+            or bool(kata & (set(KATA_ANGKA) | {
+                "belas", "puluh", "ratus", "lusin", "masing"
+            }))
+        )
+
+        return ada_jumlah and bool(
+            self.cari.cari(teks, k=1, ambang=0.2)
+        )
 
     def _pesanan_implisit(self, teks):
         """Kalimat tanpa kata tanya yang menyebut produk + (jumlah atau kata kerja pesan) dianggap pesanan."""
@@ -440,14 +586,169 @@ class Chatbot:
             return False
         return any(i["jumlah"] for i in items) or bool(kata & KATA_PESAN)
 
+
+
+    def _jawab_info_toko(self, teks):
+        """Menjawab FAQ toko berdasarkan aturan bisnis yang tersedia."""
+        t = P.normalisasi_teks(teks)
+        jawaban = []
+
+        # Jam operasional
+        if re.search(r"\b(jam|buka|tutup|operasional|beroperasi)\b", t):
+            jawaban.append(
+                "Grosir Tera Bulen buka setiap hari pukul 07.00–18.00 WIB "
+                "dan libur pada hari raya."
+            )
+
+        # Alamat toko
+        if re.search(r"\b(alamat|lokasi|letak|dimana|maps)\b", t):
+            jawaban.append(
+                "Alamat Grosir Tera Bulen: Samping Cluster, Jl. Manisi No.40, "
+                "Pasir Biru, Kec. Cibiru, Kota Bandung, Jawa Barat 40615."
+            )
+
+        # Radius pengiriman
+        if re.search(
+            r"\b(radius|jarak|jangkauan|pengiriman|pengantaran)\b|"
+            r"\b(antar|kirim).*(km|kilometer)\b|"
+            r"\b(maksimal|maksimum).*(km|kilometer)\b",
+            t
+        ):
+            jawaban.append(
+                "Pengiriman tersedia untuk alamat dengan jarak maksimal "
+                "5 km dari toko. Jika di luar radius tersebut, silakan "
+                "pilih ambil langsung di toko."
+            )
+
+        # Ongkir dan gratis ongkir
+        if re.search(
+            r"\b(ongkir|ongkos kirim|biaya kirim|biaya pengiriman|"
+            r"gratis ongkir|biaya antar)\b",
+            t
+        ):
+            jawaban.append(
+                "Ongkir pengiriman sebesar Rp10.000 untuk belanja di bawah "
+                "Rp50.000. Jika belanja minimal Rp50.000, pengiriman gratis."
+            )
+
+        # Minimal pembelian
+        if re.search(
+            r"\b(minimal|minimumnya|minimum|min belanja|minimal pembelian)\b",
+            t
+        ):
+            jawaban.append(
+                "Tidak ada minimal pembelian di Grosir Tera Bulen. "
+                "Namun, gratis ongkir berlaku untuk pembelian minimal Rp50.000."
+            )
+
+        # Ambil di toko
+        if re.search(
+            r"\b(pick.?up|ambil di toko|ambil sendiri|pengambilan di toko)\b",
+            t
+        ):
+            jawaban.append(
+                "Anda dapat memilih opsi ambil di toko saat checkout. "
+                "Untuk pilihan ini tidak dikenakan ongkos kirim."
+            )
+
+        # Pembayaran
+        if re.search(
+            r"\b(qris|pembayaran|bayar|transfer|metode pembayaran)\b",
+            t
+        ) and not re.search(
+            r"\b(verifikasi|diverifikasi|validasi|status pesanan|"
+            r"status pembayaran|bukti pembayaran|bukti transfer)\b",
+            t
+        ):
+            jawaban.append(
+                "Pembayaran dilakukan menggunakan QRIS. Setelah checkout, "
+                "silakan bayar sesuai total transaksi dan unggah bukti "
+                "pembayaran pada halaman checkout."
+            )
+
+        # Verifikasi pesanan
+        pola_verifikasi = re.search(
+            r"\b(verifikasi|diverifikasi|validasi|status pesanan|"
+            r"status pembayaran|bukti pembayaran|bukti transfer)\b",
+            t
+        )
+
+        if pola_verifikasi:
+            if re.search(r"\b(berapa lama|lama|kapan)\b", t):
+                jawaban.append(
+                    "Saat ini belum ada informasi durasi pasti untuk "
+                    "verifikasi pembayaran. Bukti pembayaran akan diperiksa "
+                    "oleh pemilik toko sebelum pesanan dilanjutkan."
+                )
+            elif re.search(r"\b(ditolak|penolakan)\b", t):
+                jawaban.append(
+                    "Jika bukti pembayaran ditolak, pesanan tidak dilanjutkan "
+                    "ke tahap diproses. Silakan periksa keterangan dan "
+                    "instruksi tindak lanjut yang diberikan pada website."
+                )
+            else:
+                jawaban.append(
+                    "Setelah Anda mengunggah bukti pembayaran QRIS, status "
+                    "pesanan menjadi menunggu verifikasi. Pemilik toko akan "
+                    "memeriksa bukti pembayaran tersebut. Jika diterima, "
+                    "pesanan dilanjutkan ke tahap diproses."
+                )
+
+        # Panduan checkout
+        if re.search(
+            r"\b(checkout|keranjang|cara pesan|cara order|cara memesan|"
+            r"cara membeli|cara belanja)\b",
+            t
+        ):
+            jawaban.append(
+                "Untuk melakukan pemesanan, silakan login ke website, pilih "
+                "produk dari katalog, masukkan ke keranjang, lalu lanjutkan "
+                "ke checkout. Pilih pengiriman atau ambil di toko, kemudian "
+                "selesaikan pembayaran QRIS dan unggah bukti pembayarannya."
+            )
+
+        # Refund
+        if re.search(r"\b(refund|pengembalian dana|uang kembali)\b", t):
+            jawaban.append(
+                "Untuk pengajuan refund atau pengembalian dana, silakan "
+                "menghubungi layanan toko melalui WhatsApp: "
+                "https://wa.me/6281234567890. "
+                "Pengajuan akan diperiksa terlebih dahulu oleh pihak toko."
+            )
+
+        # Kredit atau bon
+        if re.search(r"\b(kredit|bon|hutang|utang|tempo)\b", t):
+            jawaban.append(
+                "Saat ini Grosir Tera Bulen tidak menyediakan pembayaran "
+                "secara kredit atau bon."
+            )
+
+        # Informasi kategori produk
+        if re.search(
+            r"\b(jual|menjual|menyediakan|produk apa|kategori|jenis produk)\b",
+            t
+        ):
+            jawaban.append(
+                "Grosir Tera Bulen menyediakan berbagai kebutuhan seperti "
+                "sembako, minuman, makanan ringan, rokok, produk perawatan "
+                "diri, serta kebutuhan rumah tangga."
+            )
+
+        if jawaban:
+            return "\n\n".join(jawaban)
+
+        return None
+
+
     def balas(self, teks, tipe=None):
         t = P.normalisasi_teks(teks)
         kata = set(t.split())
 
-        # Pelanggan eceran yang menanyakan harga khusus warung/grosir.
+        # Pertanyaan harga grosir dari akun eceran tetap diarahkan
+        # menggunakan nomor WhatsApp yang tersimpan di database.
         tanya_harga_warung = (
             tipe == "eceran"
-            and bool(kata & {"warung", "grosir"})
+            and bool(re.search(r"\b(warung|grosir)(?:nya)?\b", t))
             and bool(kata & {"harga", "berapa", "beli"})
         )
 
@@ -456,14 +757,13 @@ class Chatbot:
                 nomor = re.sub(r"\D", "", self.whatsapp)
                 jawab = (
                     "Untuk informasi harga khusus warung/grosir, "
-                    "silakan hubungi pemilik Grosir Tera Bulen melalui WhatsApp: "
-                    f"+{nomor}\n"
-                    f"https://wa.me/{nomor}"
+                    "silakan hubungi toko melalui WhatsApp:\n"
+                    f"+{nomor}\nhttps://wa.me/{nomor}"
                 )
             else:
                 jawab = (
                     "Untuk informasi harga khusus warung/grosir, "
-                    "silakan hubungi pemilik toko melalui WhatsApp."
+                    "silakan hubungi toko melalui WhatsApp."
                 )
 
             return {
@@ -476,45 +776,184 @@ class Chatbot:
                 "sumber": "aturan",
             }
 
-        intent, yakin = self.intent(teks)
-        if intent == "lainnya":   # kueri pendek yang jelas menyebut produk -> pencarian produk
-            kata = self.cari._bersihkan(teks).split()
-            hit = self.cari.cari(teks, k=1)
-            ada_kata_produk = any(self.cari.kata_cocok(t, nt) for t in kata for nt in self.cari.nama_tok)   # ada kata yang persis di nama produk
-            if (0 < len(kata) <= 3 and ((hit and hit[0]["skor"] >= BATAS_ATURAN_PENDEK) or ada_kata_produk)) \
-                    or self._daftar_kategori(teks) is not None:
-                intent = "produk"
-        if intent in ("produk", "lainnya") and (self._pesanan_implisit(teks) or self._calon_pesanan_llm(teks)):
-            intent = "pemesanan"   # mis. 'indomie goreng 2' atau 'pesan nabati 2000'
-        pesanan, produk, perlu, sumber = [], [], False, "aturan"
-        if intent == "pemesanan":
-            items, ambigu, tak = self.parse_pesanan(teks)
-            jawab, pesanan, perlu = self._rakit_pesanan(teks, items, ambigu, tak, tipe)
-            ragu = (not items) or bool(ambigu) or bool(tak) or any(i["jumlah"] is None for i in items)
-            if self.llm and ragu:
-                try:
-                    tafsir = L.ekstrak_pesanan(self.llm, teks, self.produk)
-                except L.LLMError as error:
-                    self.status_llm = error.kategori
-                    jawab += "\n\nCatatan: " + str(error)
-                    tafsir = None
-
-                if tafsir:
-                    itm = [{"produk": p, "jumlah": j, "satuan": p["satuan"]} for p, j in tafsir]
-                    teks_tafsir, struktur, _ = self._rakit_pesanan(teks, itm, [], [], tipe)
-                    isi = teks_tafsir.split("\n", 1)[-1] if teks_tafsir.startswith("Pesanan") else teks_tafsir
-                    jawab = "Saya menafsirkan pesan Anda seperti ini, mohon dicek dulu:\n" + isi
-                    pesanan, perlu, sumber = struktur, True, "llm-ekstraksi"   # tafsiran LLM selalu perlu konfirmasi
-        elif intent == "produk":
-            jawab, produk = self._jawab_produk(teks, tipe)
-        elif intent == "keluhan":
-            jawab = "Mohon maaf atas ketidaknyamanannya. Ceritakan masalah dan nomor pesanan Anda, nanti pemilik toko menindaklanjuti."
-        elif re.search(r"\b(makasih|terima kasih|thanks|trims)\b", t):
+        # Sapaan dan ucapan terima kasih ditangani langsung.
+        if re.search(r"\b(makasih|terima kasih|thanks|trims)\b", t):
+            intent = "lainnya"
+            yakin = 1.0
             jawab = "Sama-sama! Kabari saja jika perlu bantuan lagi."
-        elif re.search(r"\b(halo|hai|hallo|selamat (pagi|siang|sore|malam))\b", t):
-            jawab = "Halo! Ada yang bisa dibantu soal produk, harga, stok, atau pesanan di Grosir Tera Bulen?"
+            sumber = "aturan"
+
+        elif re.search(
+            r"\b(halo|hai|hallo|selamat (pagi|siang|sore|malam))\b", t
+        ):
+            intent = "lainnya"
+            yakin = 1.0
+            jawab = (
+                "Halo! Ada yang bisa dibantu seputar produk atau layanan "
+                "Grosir Tera Bulen?"
+            )
+            sumber = "aturan"
+
         else:
-            jawab = "Maaf, saya hanya bisa membantu seputar produk, harga, stok, dan pesanan di Grosir Tera Bulen."
+            intent, yakin = self.intent(teks)
+            jawab = None
+            sumber = "aturan"
+
+            # Pertanyaan penolakan bukti pembayaran termasuk FAQ verifikasi,
+            # bukan otomatis keluhan.
+            pola_penolakan_bukti = re.search(
+                r"\b(bukti pembayaran|bukti transfer)\b.*\b(ditolak|diterima)\b|"
+                r"\b(ditolak|diterima)\b.*\b(bukti pembayaran|bukti transfer)\b",
+                t
+            )
+
+            pola_keluhan = (
+                r"\b(komplain|keluhan|kecewa|rusak|pecah|sobek|"
+                r"kedaluwarsa|kadaluarsa|salah kirim|barang kurang|"
+                r"tidak sesuai|gagal|error|bermasalah|terlambat|"
+                r"belum sampai|belum diterima|ditolak|tidak bisa|"
+                r"tidak dapat|nyangkut|hilang|terpotong|"
+                r"saldo.*(potong|berkurang))\b"
+            )
+
+            if re.search(pola_keluhan, t) and not pola_penolakan_bukti:
+                intent = "keluhan"
+                yakin = 1.0
+                jawab = (
+                    "Mohon maaf atas kendala yang Anda alami. "
+                    "Silakan ceritakan masalahnya dan sertakan nomor "
+                    "pesanan jika ada. Untuk tindak lanjut, Anda juga "
+                    "dapat menghubungi layanan toko melalui WhatsApp: "
+                    "https://wa.me/6281234567890. Pengajuan akan diperiksa terlebih dahulu."
+                )
+
+            else:
+                # Pesan dengan produk dan jumlah yang jelas tetap menjadi
+                # pemesanan, bukan FAQ cara checkout.
+                pesanan_jelas = (
+                    self._pesanan_implisit(teks)
+                    or self._calon_pesanan_llm(teks)
+                )
+
+                if pesanan_jelas:
+                    intent = "pemesanan"
+                    yakin = max(yakin, 0.9)
+
+                else:
+                    # FAQ toko dijawab berdasarkan aturan tetap,
+                    # bukan diserahkan ke tebakan classifier.
+                    info_toko = self._jawab_info_toko(teks)
+
+                    if info_toko:
+                        intent = "lainnya"
+                        yakin = 1.0
+                        jawab = info_toko
+
+                    elif intent == "lainnya":
+                        kata_produk = self.cari._bersihkan(teks).split()
+                        hit = self.cari.cari(teks, k=1)
+
+                        ada_kata_produk = any(
+                            self.cari.kata_cocok(k, nt)
+                            for k in kata_produk
+                            for nt in self.cari.nama_tok
+                        )
+
+                        ada_kategori = any(
+                            kata in kata_produk
+                            for kata in KATEGORI
+                        )
+
+                        if (
+                            (
+                                0 < len(kata_produk) <= 3
+                                and (
+                                    (hit and hit[0]["skor"] >= BATAS_ATURAN_PENDEK)
+                                    or ada_kata_produk
+                                )
+                            )
+                            or ada_kategori
+                        ):
+                            intent = "produk"
+
+            pesanan, produk, perlu = [], [], False
+
+            if jawab is None and intent == "pemesanan":
+                items, ambigu, tak = self.parse_pesanan(teks)
+                jawab, pesanan, perlu = self._rakit_pesanan(
+                    teks, items, ambigu, tak, tipe
+                )
+
+                ragu = (
+                    not items
+                    or bool(ambigu)
+                    or bool(tak)
+                    or any(i["jumlah"] is None for i in items)
+                )
+
+                if self.llm and ragu:
+                    try:
+                        tafsir = L.ekstrak_pesanan(
+                            self.llm, teks, self.produk
+                        )
+                    except L.LLMError as error:
+                        self.status_llm = error.kategori
+                        tafsir = None
+
+                    if tafsir:
+                        itm = [
+                            {"produk": p, "jumlah": j, "satuan": p["satuan"]}
+                            for p, j in tafsir
+                        ]
+                        teks_tafsir, struktur, _ = self._rakit_pesanan(
+                            teks, itm, [], [], tipe
+                        )
+                        isi = teks_tafsir.split("\n", 1)[-1]
+                        jawab = (
+                            "Saya memahami produk dan jumlah yang Anda maksud:\n"
+                            + isi
+                            + "\n\nUntuk menyelesaikan pembelian, silakan "
+                            "lanjutkan melalui keranjang dan halaman Checkout "
+                            "di website."
+                        )
+                        pesanan = struktur
+                        perlu = True
+                        sumber = "llm-ekstraksi"
+
+                elif items:
+                    jawab += (
+                        "\n\nUntuk menyelesaikan pembelian, silakan "
+                        "masukkan produk ke keranjang dan lanjutkan ke "
+                        "halaman Checkout di website."
+                    )
+
+            elif jawab is None and intent == "produk":
+                jawab, produk = self._jawab_produk(teks, tipe)
+
+            elif jawab is None and intent == "keluhan":
+                jawab = (
+                    "Mohon maaf atas ketidaknyamanannya. Silakan ceritakan "
+                    "masalah yang Anda alami dan sertakan nomor pesanan "
+                    "jika ada. Anda juga dapat menghubungi layanan toko "
+                    "melalui WhatsApp: https://wa.me/6281234567890."
+                )
+
+            elif jawab is None:
+                intent = "lainnya"
+                jawab = (
+                    "Maaf, saya hanya dapat membantu pertanyaan seputar "
+                    "produk dan layanan Grosir Tera Bulen. Ada yang ingin "
+                    "ditanyakan mengenai produk, harga, stok, atau layanan toko?"
+                )
+
+        # Pastikan variabel keluaran tersedia untuk semua cabang.
+        if "pesanan" not in locals():
+            pesanan = []
+        if "produk" not in locals():
+            produk = []
+        if "perlu" not in locals():
+            perlu = False
+
         return {
             "intent": intent,
             "keyakinan": round(yakin, 2),
@@ -524,7 +963,7 @@ class Chatbot:
             "perlu_konfirmasi": perlu,
             "sumber": sumber,
         }
-    
+
 BASE_DIR = Path(__file__).resolve().parent
 
 
@@ -542,7 +981,7 @@ def muat_chatbot(train_csv=BASE_DIR / "intent_train.csv", llm=None):
         llm = L.buat_llm_dari_env()
 
     train_df = pd.read_csv(train_csv)
-        
+
     return Chatbot(
         produk.to_dict("records"),
         train_df,
