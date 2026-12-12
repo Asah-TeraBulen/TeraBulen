@@ -14,7 +14,7 @@ Komponen AI dikembangkan untuk mendukung beberapa kebutuhan berikut:
 
 - Mengklasifikasikan pesan pelanggan ke dalam empat kategori intent: `produk`, `pemesanan`, `keluhan`, dan `lainnya`.
 - Mencari produk berdasarkan nama atau kata kunci menggunakan TF-IDF dan Cosine Similarity.
-- Membantu menafsirkan pesan pesanan yang ambigu menggunakan LLM melalui Groq API apabila tersedia.
+- Membantu menafsirkan pesan pesanan yang ambigu menggunakan LLM melalui Gemini API apabila tersedia.
 - Menyediakan pencarian tambahan menggunakan kombinasi pencocokan kata kunci dan TF-IDF untuk kueri produk tertentu.
 - Menggunakan PostgreSQL sebagai sumber data produk, harga, dan stok pada implementasi aplikasi.
 
@@ -131,7 +131,7 @@ Hasil pencarian tambahan dipetakan kembali ke data produk yang dimuat oleh chatb
 
 ### 5.4 Generative AI dan Interpretasi Pesanan
 
-Integrasi LLM menggunakan client OpenAI-compatible dengan provider Groq API. LLM tidak digunakan untuk menghasilkan seluruh jawaban chatbot.
+Integrasi Large Language Model (LLM) menggunakan Gemini API melalui client OpenAI-compatible. LLM tidak digunakan untuk menghasilkan seluruh jawaban chatbot.
 
 Penggunaan LLM difokuskan untuk membantu menafsirkan pesan pesanan yang masih ambigu, misalnya ketika parser lokal belum dapat memastikan produk atau jumlah yang dimaksud pelanggan.
 
@@ -145,7 +145,7 @@ Alur pemrosesan pesanan:
 
 LLM membantu interpretasi pesan, sedangkan pencocokan produk dan informasi harga serta stok tetap mengacu pada data produk aplikasi.
 
-Provider dan model LLM ditentukan melalui konfigurasi environment variable yang dibaca oleh `llm.py`. Jika LLM tidak tersedia, chatbot tetap dapat berjalan menggunakan mekanisme lokal.
+Provider dan model LLM ditentukan melalui konfigurasi environment variable yang dibaca oleh `llm.py`. Gemini digunakan sebagai provider utama. Jika LLM tidak tersedia, chatbot tetap dapat berjalan menggunakan mekanisme lokal.
 
 ### 5.5 Aturan Respons dan Penanganan Pertanyaan di Luar Konteks
 
@@ -189,6 +189,9 @@ Hasil eksperimen disimpan dalam direktori `services/ai/experiments/hasil/`:
 - `classification_report.csv`: hasil evaluasi setiap kelas intent.
 
 Kode eksperimen perbandingan model terdapat pada `services/ai/experiments/perbandingan_intent.py`.
+Dokumentasi peningkatan kinerja model klasifikasi intent dapat dilihat pada:
+
+[`experiments/peningkatan_kinerja_model.md`](experiments/peningkatan_kinerja_model.md)
 
 ## 7. Implementasi dan Integrasi REST API
 
@@ -287,8 +290,8 @@ Pengujian tersebut merupakan pengujian awal berdasarkan skenario yang didokument
 | Scikit-learn | TF-IDF, Logistic Regression, Multinomial Naive Bayes, Cosine Similarity, dan evaluasi model |
 | FastAPI | Pembuatan REST API layanan AI |
 | Uvicorn | Menjalankan aplikasi FastAPI |
-| OpenAI Python SDK | Client API dengan format OpenAI-compatible untuk mengakses provider LLM |
-| Groq | Provider LLM yang digunakan melalui API |
+| OpenAI Python SDK | Client API dengan format OpenAI-compatible untuk mengakses Gemini API |
+| Google Gemini API | Provider LLM untuk membantu interpretasi pesan pesanan |
 | Pydantic | Validasi skema request dan data API |
 | psycopg2-binary | Koneksi Python ke PostgreSQL |
 | python-dotenv | Membaca konfigurasi dari file environment |
@@ -302,14 +305,23 @@ Layanan AI menggunakan environment variable untuk menyimpan konfigurasi koneksi 
 | Variabel | Fungsi |
 |---|---|
 | `DATABASE_URL` | URL koneksi database PostgreSQL |
-| `GROQ_API_KEY` | API key untuk mengakses Groq |
-| `LLM_PROVIDER` | Menentukan provider LLM, misalnya `groq` |
-| `LLM_MODEL_GROQ` | Menentukan model yang digunakan ketika provider Groq dipilih |
-| `LLM_MODEL` | Konfigurasi model umum jika tidak menggunakan konfigurasi model khusus provider |
+| `LLM_PROVIDER` | Menentukan provider LLM yang digunakan, yaitu `gemini` |
+| `GEMINI_API_KEY` | API key untuk mengakses Gemini API |
+| `LLM_MODEL_GEMINI` | Menentukan model Gemini yang digunakan |
+
+Contoh konfigurasi environment:
+
+```env
+LLM_PROVIDER=gemini
+LLM_MODEL_GEMINI=gemini-3.5-flash-lite
+GEMINI_API_KEY=
+
+DATABASE_URL=
+```
 
 Nilai environment variable disimpan pada konfigurasi lokal atau pengaturan layanan deployment dan tidak dicantumkan dalam repository untuk menjaga keamanan kredensial.
 
-Nama variabel harus mengikuti yang dibaca oleh implementasi `llm.py`. Variabel `GROQ_MODEL` yang terdapat pada konfigurasi lokal saat ini belum dibaca oleh kode tersebut.
+Nama variabel harus mengikuti konfigurasi yang dibaca oleh implementasi `llm.py`. API key asli tidak boleh dimasukkan ke dalam repository.
 
 ## 10. Sumber Referensi
 
@@ -331,104 +343,8 @@ Nama variabel harus mengikuti yang dibaca oleh implementasi `llm.py`. Variabel `
 - [Python-dotenv](https://pypi.org/project/python-dotenv/)
 - [OpenAI Python SDK](https://github.com/openai/openai-python)
 - [Pydantic](https://docs.pydantic.dev/)
-- [Groq API Documentation](https://console.groq.com/docs)
+- [Google AI for Developers](https://ai.google.dev/gemini-api)
 
 ---
-
-Peningkatan Model Klasifikasi Intent
-
-1. Metode Evaluasi
-
-Dataset training hanya berisi 192 data (48 per kelas), sehingga hasil pada satu pembagian data mudah berubah. Agar kesimpulan tidak bias:
-
-Penyetelan dan pemilihan teknik hanya memakai data training melalui validasi silang. Data testing tidak dipakai untuk memilih konfigurasi.
-Validasi silang: Stratified K-Fold 5 lipatan diulang 5 kali (25 fold). Hasil dilaporkan sebagai rata-rata ± simpangan baku.
-Augmentasi hanya diterapkan pada data latih di tiap fold. Data validasi tetap data asli, sehingga tidak ada salinan hasil augmentasi yang bocor ke data validasi.
-Estimasi untuk model hasil penyetelan memakai nested cross-validation, karena skor terbaik dari pencarian parameter cenderung terlalu optimis jika dilaporkan langsung.
-Metrik utama: F1-Score Macro.
-2. Penyetelan Hyperparameter
-
-Pencarian memakai GridSearchCV pada pipeline TF-IDF + Logistic Regression dengan 108 kombinasi:
-
-Parameter	Nilai yang diuji
-Jenis TF-IDF	kata (word) dan karakter (char_wb)
-ngram_range	kata: (1,1), (1,2), (1,3); karakter: (2,4), (2,5), (3,5)
-sublinear_tf	False, True
-min_df	1, 2 (khusus kata)
-C	0,1; 1; 3; 10; 30; 100
-
-Konfigurasi terbaik: TF-IDF kata, ngram_range=(1, 1), sublinear_tf=True, C=30, dengan F1 Macro validasi silang 90,55%.
-
-Selisihnya sangat tipis dengan konfigurasi lain: peringkat 2 dan 3 (TF-IDF karakter) mencapai 90,49%, sedangkan simpangan baku antar fold sekitar 3–5%. Perbedaan antar konfigurasi teratas berada dalam rentang noise.
-
-Untuk Multinomial Naive Bayes, konfigurasi terbaik (alpha=0,3, ngram_range=(1, 2), sublinear_tf=True) memberi F1 Macro validasi silang 81,23%, dibanding 80,54% pada konfigurasi awal.
-
-Pengaruh terhadap model (nested cross-validation, fold identik)
-Model	Accuracy	Precision Macro	Recall Macro	F1-Score Macro
-LR konfigurasi awal (ngram_range=(1,2), C=1)	90,13%	91,14%	90,06%	90,07% ± 4,04%
-LR hasil penyetelan hyperparameter	88,80%	89,67%	88,83%	88,75% ± 4,06%
-
-Pada estimasi tanpa bias, model hasil penyetelan tidak lebih baik dari konfigurasi awal (selisih F1 Macro −1,32 poin persentase, masih dalam satu simpangan baku). Konfigurasi terbaik tidak konsisten dipilih di setiap fold, sehingga keunggulan 0,75 poin pada validasi silang biasa (90,55% vs 89,80%) tidak dapat dianggap peningkatan nyata.
-
-3. Augmentasi Data
-
-Tiga teknik augmentasi teks diuji pada data yang sudah dinormalisasi:
-
-Teknik	Cara kerja
-Random deletion	Menghapus kata secara acak dengan peluang 12% (minimal 3 kata tersisa)
-Random swap	Menukar posisi dua kata secara acak
-Synonym replacement	Mengganti hingga 2 kata dengan sinonim dari kamus domain (mis. pesan ↔ order, kirim ↔ antar, rusak ↔ cacat)
-
-Augmentasi slang (mis. tidak → gak) tidak dipakai, karena normalisasi di preprocessing.py mengembalikan kata-kata tersebut ke bentuk baku sehingga tidak menghasilkan data baru.
-
-Hasil (F1 Macro validasi silang, 25 fold; Δ = selisih terhadap skenario tanpa augmentasi pada konfigurasi yang sama):
-
-Konfigurasi	Skenario	Accuracy	F1 Macro	Δ F1 (poin)
-LR awal	Tanpa augmentasi	89,88%	89,80%	–
-LR awal	Random deletion ×2	88,33%	88,20%	−1,59
-LR awal	Random swap ×2	89,37%	89,29%	−0,51
-LR awal	Synonym replacement ×2	88,86%	88,72%	−1,08
-LR awal	Gabungan 3 teknik ×1	89,37%	89,22%	−0,58
-LR awal	Gabungan 3 teknik ×3	89,26%	89,17%	−0,63
-LR hasil penyetelan	Tanpa augmentasi	90,61%	90,55%	–
-LR hasil penyetelan	Random deletion ×2	89,04%	88,85%	−1,70
-LR hasil penyetelan	Random swap ×2	90,19%	90,14%	−0,41
-LR hasil penyetelan	Synonym replacement ×2	90,20%	90,14%	−0,41
-LR hasil penyetelan	Gabungan 3 teknik ×1	89,89%	89,81%	−0,74
-LR hasil penyetelan	Gabungan 3 teknik ×3	90,30%	90,21%	−0,34
-
-Seluruh skenario augmentasi menghasilkan F1 Macro yang sama atau sedikit lebih rendah dibanding tanpa augmentasi, baik pada konfigurasi awal maupun hasil penyetelan. Random deletion memberi penurunan terbesar. Rincian per skenario (termasuk jumlah fold yang lebih baik/sama/lebih buruk) ada di hasil/hasil_augmentasi.csv.
-
-4. Kesimpulan
-Tidak ada teknik yang terbukti meningkatkan model pada data ini. Penyetelan hyperparameter dan augmentasi tidak mengungguli konfigurasi awal secara konsisten, dan semua perbedaan berada dalam kisaran noise antar fold (±4%).
-Konfigurasi chatbot tidak diubah. Tetap TF-IDF ngram_range=(1, 2) + Logistic Regression C=1 tanpa augmentasi, karena sama baiknya dan lebih sederhana. Mengganti konfigurasi tanpa bukti peningkatan juga berisiko mengubah sebaran probabilitas (predict_proba) yang dipakai chatbot.
-Dugaan penyebab (belum diuji langsung): dataset sintetis dibuat dari pola kalimat yang relatif seragam sehingga model awal sudah mencapai batas yang bisa dipelajari. Augmentasi hanya membuat variasi dari kalimat yang sama, bukan ragam bahasa pelanggan yang sebenarnya. Pada kalimat pendek (rata-rata ±9 kata), menghapus atau menukar kata juga bisa menghilangkan kata kunci pembeda seperti pesan, harga, atau rusak.
-Langkah lanjutan yang lebih menjanjikan: menambah data nyata (riwayat percakapan pelanggan lewat WhatsApp atau website), bukan menambah parameter atau augmentasi sintetis.
-5. Cara Menjalankan Ulang
-
-Dari folder services/ai:
-
-powershell
-pip install -r requirements.txt
-py experiments\peningkatan_model_intent.py
-
-Skrip mencari intent_test.csv otomatis di beberapa lokasi umum. Kalau lokasinya berbeda, tentukan manual:
-
-powershell
-py experiments\peningkatan_model_intent.py --test <lokasi>\intent_test.csv
-
-Waktu jalan sekitar 2 menit.
-
-6. Berkas Terkait
-Berkas	Isi
-experiments/peningkatan_model_intent.py	Skrip eksperimen (tuning + augmentasi)
-experiments/hasil/baseline_cv_train.csv	Skor validasi silang model awal (LR dan NB)
-experiments/hasil/hyperparameter_search_lr.csv	Seluruh 108 kombinasi parameter beserta skornya
-experiments/hasil/nested_cv_tuning.csv	Perbandingan model awal vs hasil penyetelan (nested CV)
-experiments/hasil/hasil_augmentasi.csv	Hasil setiap skenario augmentasi
-experiments/hasil/peningkatan_model_intent.csv	Evaluasi pada data testing resmi (hanya dibuat jika intent_test.csv ditemukan)
-Catatan
-
-Angka pada dokumen ini berasal dari validasi silang pada 192 data training. Evaluasi pada 48 data testing resmi dihasilkan oleh skrip saat intent_test.csv tersedia, dan sebaiknya hanya dijalankan sekali di akhir agar data testing tidak ikut memengaruhi pemilihan konfigurasi.
 
 **Tim Capstone A26-CS075 — Asah 2026**
