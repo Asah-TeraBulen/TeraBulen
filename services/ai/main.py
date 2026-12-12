@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .chatbot import muat_chatbot
+from .telegram_bot import buat_router as buat_router_telegram
+from .whatsapp import buat_router
 
 
 app = FastAPI(
@@ -61,6 +63,12 @@ def _ambil_bot():
         _bot = muat_chatbot(llm="auto")
 
     return _bot
+
+
+# Webhook WhatsApp Cloud API memakai chatbot yang sama dengan /api/v1/chat.
+app.include_router(buat_router(_ambil_bot))
+# Webhook Telegram juga memakai chatbot yang sama.
+app.include_router(buat_router_telegram(_ambil_bot))
 
 
 class ChatMessage(BaseModel):
