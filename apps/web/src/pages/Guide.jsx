@@ -104,7 +104,7 @@ const OWNER = [
         Cocokkan foto bukti bayar dengan <b>Total</b> dan uang yang masuk ke rekening QRIS.
       </>,
       <>
-        Sesuai: tekan <b>Terima pembayaran</b>. Stok sudah ditahan sejak pesanan dibuat.
+        Sesuai: tekan <b>Terima Rp [total]</b> (tombolnya menyebut nominal pesanan). Stok sudah ditahan sejak pesanan dibuat.
       </>,
       <>
         Tidak sesuai: tekan <b>Tolak</b>, pilih alasan, lalu <b>Tolak pembayaran</b>. Pesanan dibatalkan dan stoknya kembali.

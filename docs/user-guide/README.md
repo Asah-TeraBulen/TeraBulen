@@ -93,7 +93,7 @@ Dasbor punya empat menu: **Dasbor**, **Pesanan**, **Produk**, dan **Akun warung*
 
 1. Buka **Pesanan**, pilih pesanan berstatus **Perlu diverifikasi**.
 2. Cocokkan foto bukti bayar dengan **Total** pesanan dan uang yang masuk ke rekening QRIS.
-3. Kalau sesuai, tekan **Terima pembayaran**. Stok barang sudah berkurang sejak pembeli checkout.
+3. Kalau sesuai, tekan **Terima Rp [total]** (tombolnya menyebut nominal pesanan). Stok barang sudah berkurang sejak pembeli checkout.
 4. Kalau tidak sesuai, tekan **Tolak**, pilih alasan (**Nominal tidak sesuai**, **Bukti tidak terbaca**, **Pembayaran belum masuk ke rekening**, **Stok barang tidak mencukupi**, atau **Lainnya**), tulis pesan bila perlu, lalu tekan **Tolak pembayaran**. Pesanan itu dibatalkan dan stok barangnya kembali seperti semula. Pembeli perlu membuat pesanan baru.
 
 ### 4. Memproses pesanan

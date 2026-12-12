@@ -21,7 +21,7 @@
   --color-ok-tint: #e9f6e9;
   --color-ok: #2a7e3b;
   --color-warn-tint: #fff7c2;
-  --color-warn: #ab6400;
+  --color-warn: #8f5300; /* digelapkan dari #ab6400 (12-12-2026): 4,25:1 di warn-tint gagal AA, kini 5,68:1 */
   --color-bad-tint: #fde2e1;
   --color-bad: #b42318;
 

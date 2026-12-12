@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { api } from "../../lib/api.js";
 import { formatRupiah } from "../../lib/format.js";
 import OwnerOrderDetail from "./OwnerOrderDetail.jsx";
+import {
+  FULFILLMENT_LABELS,
+  LoadError,
+  Pager,
+  SearchInput,
+  Segmented,
+  StatusBadge,
+  useListParams,
+  useSearchParam,
+} from "./shared.jsx";
 
 const PAGE_SIZE = 10;
-
-const STATUS_LABELS = {
-  awaiting_payment: "Menunggu bayar",
-  awaiting_verification: "Perlu diverifikasi",
-  payment_rejected: "Ditolak",
-  processing: "Disiapkan",
-  out_for_delivery: "Diantar",
-  ready_for_pickup: "Siap diambil",
-  completed: "Selesai",
-  expired: "Kedaluwarsa",
-  cancelled: "Dibatalkan",
-};
 
 function formatTime(iso) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -27,44 +25,46 @@ function formatTime(iso) {
   }).format(new Date(iso));
 }
 
-export default function OwnerOrdersTab({
-  initialSelectedOrderId = null,
-  onClearInitialOrder,
-  onChanged,
-}) {
-  const [filterTab, setFilterTab] = useState("all");
-  const [search, setSearch] = useState("");
-  const [selectedOrderId, setSelectedOrderId] = useState(initialSelectedOrderId);
-  const [page, setPage] = useState(1);
+// Pesanan yang dibuka disimpan di URL oleh induknya (?order=), jadi tombol kembali HP dan muat ulang tetap di tempat.
+export default function OwnerOrdersTab({ orderId = null, backLabel = "Pesanan", onOpenOrder, onCloseOrder, onChanged }) {
+  const [params, update] = useListParams({ status: "all", q: "" });
+  const [search, setSearch] = useSearchParam(params.q, update);
+  const filterTab = params.status;
+  const query = params.q;
+  const page = Math.max(1, Number(params.hal) || 1);
   const [data, setData] = useState({ items: [], total: 0, counts: {} });
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setSelectedOrderId(initialSelectedOrderId);
-  }, [initialSelectedOrderId]);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setFailed(false);
     try {
-      const qs = new URLSearchParams({ status: filterTab, page: String(page), limit: String(PAGE_SIZE) });
-      if (search.trim()) qs.set("q", search.trim());
+      const qs = new URLSearchParams({
+        status: filterTab,
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      });
+      if (query) qs.set("q", query);
       setData(await api(`/admin/orders?${qs}`));
-    } catch {}
+    } catch {
+      setFailed(true);
+    }
     setLoading(false);
-  }, [filterTab, page, search]);
+  }, [filterTab, page, query]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  if (selectedOrderId) {
+  if (orderId) {
     return (
       <OwnerOrderDetail
-        orderId={selectedOrderId}
-        onBack={() => {
-          setSelectedOrderId(null);
-          onClearInitialOrder?.();
-        }}
+        key={orderId}
+        orderId={orderId}
+        backLabel={backLabel}
+        onBack={onCloseOrder}
+        onOpenOrder={onOpenOrder}
         onUpdated={() => {
           load();
           onChanged?.();
@@ -80,152 +80,116 @@ export default function OwnerOrdersTab({
       id: "awaiting_verification",
       label: counts.awaiting_verification > 0 ? `Perlu diverifikasi · ${counts.awaiting_verification}` : "Perlu diverifikasi",
     },
-    { id: "processing", label: "Diproses" },
+    { id: "processing", label: "Berjalan" },
     { id: "completed", label: "Selesai" },
     { id: "rejected", label: "Ditolak" },
     { id: "cancelled", label: "Dibatalkan" },
   ];
 
-  const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
-  const startIdx = (page - 1) * PAGE_SIZE;
-
-  function renderStatusDot(status) {
-    const dotColor =
-      status === "awaiting_verification"
-        ? "bg-warn"
-        : status === "completed"
-          ? "bg-ok"
-          : status === "payment_rejected" || status === "expired" || status === "cancelled"
-            ? "bg-bad"
-            : "bg-navy";
-
-    return (
-      <span className="inline-flex items-center gap-2 font-medium text-navy">
-        <span className={`size-2 rounded-full ${dotColor}`} />
-        {STATUS_LABELS[status] ?? status}
-      </span>
-    );
-  }
+  let empty = "Belum ada pesanan dari website.";
+  if (query) empty = `Tidak ada pesanan dengan nomor atau nama “${query}”.`;
+  else if (filterTab === "awaiting_verification") empty = "Semua bukti bayar sudah diperiksa.";
+  else if (filterTab !== "all") empty = "Tidak ada pesanan dengan status ini.";
 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-navy">Pesanan</h1>
-        <p className="mt-0.5 text-xs text-meta sm:text-sm">
-          Semua pesanan yang masuk dari website.
-        </p>
+        <h1 tabIndex={-1} className="text-heading font-bold text-navy focus:outline-none lg:text-2xl">
+          Pesanan
+        </h1>
+        <p className="mt-0.5 text-meta lg:text-meta-d">Semua pesanan yang masuk dari website.</p>
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-line bg-white p-1">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setFilterTab(t.id);
-                setPage(1);
-              }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                filterTab === t.id
-                  ? "bg-rose-tint font-bold text-navy"
-                  : "text-meta hover:text-navy"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <Search
-            size={16}
-            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-meta"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Cari no. pesanan atau nama"
-            className="h-10 w-full rounded-full border border-line bg-white pr-4 pl-9 text-xs placeholder:text-meta focus:outline-2 focus:outline-navy"
-          />
-        </div>
+      <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <Segmented label="Filter status pesanan" options={tabs} value={filterTab} onChange={(id) => update({ status: id })} />
+        <SearchInput label="Cari no. pesanan atau nama" value={search} onChange={setSearch} className="w-full sm:w-72" />
       </div>
 
-      <div className="overflow-x-auto rounded-3xl bg-white p-4 shadow-soft sm:p-5">
-        {loading && data.items.length === 0 ? (
-          <p className="py-8 text-center text-xs text-meta sm:text-sm">Memuat pesanan…</p>
+      <div
+        aria-busy={loading}
+        className={`card p-4 transition-opacity lg:p-5 ${loading && data.items.length ? "opacity-60" : ""}`}
+      >
+        {failed ? (
+          <LoadError text="Daftar pesanan gagal dimuat. Periksa koneksi, lalu coba lagi." onRetry={load} />
+        ) : loading && data.items.length === 0 ? (
+          <p className="py-8 text-center text-meta">Memuat pesanan…</p>
         ) : data.items.length === 0 ? (
-          <p className="py-8 text-center text-xs text-meta sm:text-sm">
-            Tidak ada pesanan yang cocok.
-          </p>
+          <p className="py-8 text-center text-meta">{empty}</p>
         ) : (
-          <table className="w-full min-w-[680px] text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="border-b border-line text-xs font-medium text-meta">
-                <th className="pb-3">No. pesanan</th>
-                <th className="pb-3">Pembeli</th>
-                <th className="pb-3">Barang</th>
-                <th className="pb-3">Total</th>
-                <th className="pb-3">Cara terima</th>
-                <th className="pb-3">Status</th>
-                <th className="pb-3 text-right">Masuk</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
+          <>
+            <ul className="divide-y divide-line lg:hidden">
               {data.items.map((order) => (
-                <tr
-                  key={order.id}
-                  onClick={() => setSelectedOrderId(order.id)}
-                  className="cursor-pointer transition hover:bg-rose-tint/30"
-                >
-                  <td className="py-3.5 font-bold text-navy">{order.code}</td>
-                  <td className="py-3.5 font-medium text-navy">{order.customer_name}</td>
-                  <td className="py-3.5 text-meta">{order.item_count} barang</td>
-                  <td className="py-3.5 font-bold text-navy">{formatRupiah(order.total)}</td>
-                  <td className="py-3.5 text-navy">
-                    {order.fulfillment === "delivery" ? "Antar" : "Ambil di toko"}
-                  </td>
-                  <td className="py-3.5">{renderStatusDot(order.status)}</td>
-                  <td className="py-3.5 text-right text-meta">{formatTime(order.created_at)}</td>
-                </tr>
+                <li key={order.id}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenOrder(order.id)}
+                    className="flex w-full items-center gap-3 py-3.5 text-left"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-navy">{order.code}</span>
+                        <StatusBadge status={order.status} />
+                      </div>
+                      <p className="truncate text-navy">{order.customer_name}</p>
+                      <p className="text-meta">
+                        {order.item_count} barang · {FULFILLMENT_LABELS[order.fulfillment]} · {formatTime(order.created_at)}
+                      </p>
+                    </div>
+                    <span className="font-bold text-navy tabular-nums">{formatRupiah(order.total)}</span>
+                    <ChevronRight size={18} aria-hidden className="shrink-0 text-meta" />
+                  </button>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+
+            <table className="hidden w-full text-left lg:table">
+              <thead>
+                <tr className="border-b border-line text-meta-d text-meta">
+                  <th className="pb-3 font-medium">No. pesanan</th>
+                  <th className="pb-3 font-medium">Pembeli</th>
+                  <th className="pb-3 font-medium">Barang</th>
+                  <th className="pb-3 font-medium">Total</th>
+                  <th className="pb-3 font-medium">Cara terima</th>
+                  <th className="pb-3 font-medium">Status</th>
+                  <th className="pb-3 text-right font-medium">Masuk</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {data.items.map((order) => (
+                  <tr
+                    key={order.id}
+                    onClick={() => onOpenOrder(order.id)}
+                    className="cursor-pointer transition hover:bg-rose-tint/40"
+                  >
+                    <td className="py-3.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenOrder(order.id);
+                        }}
+                        className="min-h-6 font-bold text-navy underline-offset-4 hover:underline"
+                      >
+                        {order.code}
+                      </button>
+                    </td>
+                    <td className="py-3.5 text-navy">{order.customer_name}</td>
+                    <td className="py-3.5 text-meta">{order.item_count} barang</td>
+                    <td className="py-3.5 font-bold text-navy tabular-nums">{formatRupiah(order.total)}</td>
+                    <td className="py-3.5 text-navy">{FULFILLMENT_LABELS[order.fulfillment]}</td>
+                    <td className="py-3.5">
+                      <StatusBadge status={order.status} />
+                    </td>
+                    <td className="py-3.5 text-right text-meta">{formatTime(order.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-meta">
-        <span>
-          {data.total === 0
-            ? "Menampilkan 0 pesanan"
-            : `Menampilkan ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, data.total)} dari ${data.total} pesanan`}
-        </span>
-
-        {totalPages > 1 && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
-            >
-              Sebelumnya
-            </button>
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="btn-secondary h-9 px-4 text-xs font-bold text-navy"
-            >
-              Berikutnya
-            </button>
-          </div>
-        )}
-      </div>
+      <Pager page={page} total={data.total} pageSize={PAGE_SIZE} noun="pesanan" onPage={(n) => update({ hal: n })} />
     </div>
   );
 }
