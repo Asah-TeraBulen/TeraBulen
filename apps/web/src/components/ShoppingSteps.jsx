@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { formatRupiah } from '../lib/format.js'
+import { reveal } from '../lib/motion.js'
 
 // Ringkasan BUYER di pages/Guide.jsx; kalau langkah di panduan berubah, ubah juga di sini.
 export default function ShoppingSteps({ store }) {
@@ -16,7 +17,7 @@ export default function ShoppingSteps({ store }) {
   ]
 
   return (
-    <section id="cara-belanja" className="scroll-mt-36">
+    <section ref={reveal} id="cara-belanja" className="scroll-mt-36">
       <div className="mb-3 flex items-center justify-between lg:mb-4">
         <h2 className="text-heading">Cara belanja</h2>
         <Link to="/panduan" className="link">

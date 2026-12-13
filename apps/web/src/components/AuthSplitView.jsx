@@ -195,7 +195,7 @@ export default function AuthSplitView({ initialMode = "login" }) {
 
             {/* FORM MASUK */}
             {mode === "login" && (
-              <form onSubmit={handleLogin} className="mt-5 space-y-4">
+              <form onSubmit={handleLogin} className="mt-5 space-y-4 transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0">
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-[#2D2A2E]">
                     Nomor HP atau email
@@ -297,7 +297,7 @@ export default function AuthSplitView({ initialMode = "login" }) {
 
             {/* FORM DAFTAR */}
             {mode === "register" && (
-              <form onSubmit={handleRegister} className="mt-5 space-y-3.5">
+              <form onSubmit={handleRegister} className="mt-5 space-y-3.5 transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#2D2A2E]">
                     Nama

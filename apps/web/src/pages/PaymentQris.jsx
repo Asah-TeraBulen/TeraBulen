@@ -111,7 +111,7 @@ export default function PaymentQris() {
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="space-y-5 lg:col-span-7">
-            <section className="rounded-3xl bg-white p-6 text-center shadow-xs">
+            <section className="step-in rounded-3xl bg-white p-6 text-center shadow-xs">
               <p className="text-xs text-meta">Pesanan {order.code}</p>
               <p className="mt-2 text-3xl font-extrabold text-navy">
                 {formatRupiah(order.total)}
@@ -142,7 +142,7 @@ export default function PaymentQris() {
               )}
             </section>
 
-            <section className="flex flex-col items-center rounded-3xl bg-white p-6 text-center shadow-xs">
+            <section className="step-in flex flex-col items-center rounded-3xl bg-white p-6 text-center shadow-xs" style={{ "--delay": "80ms" }}>
               <div className="flex size-56 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-line bg-slate-50 p-4">
                 {store?.qris_image_url ? (
                   <img

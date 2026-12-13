@@ -147,13 +147,15 @@ export default function OrderStatus() {
                   return (
                     <div
                       key={step.step}
-                      className="relative flex gap-4 pb-6 last:pb-0"
+                      className="step-in relative flex gap-4 pb-6 last:pb-0"
+                      style={{ "--delay": `${idx * 80}ms` }}
                     >
                       {!isLast && (
                         <span
                           className={`absolute top-7 left-3.5 h-full w-0.5 -translate-x-1/2 ${
-                            done ? "bg-emerald-500" : "bg-line"
+                            done ? "line-grow bg-emerald-500" : "bg-line"
                           }`}
+                          style={done ? { "--delay": `${150 + idx * 120}ms` } : undefined}
                         />
                       )}
 

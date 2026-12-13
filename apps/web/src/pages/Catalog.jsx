@@ -163,9 +163,16 @@ function Results({ products, filters, filterCount, onClearFilters }) {
         className={`mt-4 grid grid-cols-2 gap-3 transition-opacity md:grid-cols-3 lg:mt-0 lg:grid-cols-4 lg:gap-4 ${refreshing ? 'opacity-60' : ''}`}
         aria-busy={refreshing}
       >
-        {data.items.map((p, i) => (
-          <ProductCard key={p.id} product={p} eager={i < 4} />
-        ))}
+        {data.items.map((p, i) =>
+          // Hanya kartu dari "Tampilkan lebih banyak" yang memudar; halaman pertama langsung tampil.
+          i < PAGE_SIZE ? (
+            <ProductCard key={p.id} product={p} eager={i < 4} />
+          ) : (
+            <div key={p.id} className="transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0">
+              <ProductCard product={p} />
+            </div>
+          ),
+        )}
       </div>
       {data.items.length < data.total && (
         <div className="mt-6 flex flex-col items-stretch gap-2 text-center lg:items-center">

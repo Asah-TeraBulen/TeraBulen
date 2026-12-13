@@ -11,6 +11,7 @@ import { LoadError } from "../components/owner/shared.jsx";
 import { actionError, FULFILLMENT_LABELS } from "../components/owner/helpers.js";
 import { Badge } from "../components/ui.jsx";
 import { useToast } from "../components/toast.js";
+import { useBump } from "../lib/motion.js";
 
 const BASE_TITLE = "Tera Bulen";
 const TABS = ["dasbor", "pesanan", "produk", "warung"];
@@ -272,11 +273,10 @@ export default function OwnerDashboard() {
                   <Icon size={18} aria-hidden />
                   {label}
                 </span>
-                {badge > 0 && (
-                  <span className="flex min-w-6 items-center justify-center rounded-full bg-navy px-1.5 text-meta-d font-bold text-white">
-                    {badge}
-                  </span>
-                )}
+                <NavBadge
+                  value={badge}
+                  className="flex min-w-6 items-center justify-center rounded-full bg-navy px-1.5 text-meta-d font-bold text-white"
+                />
               </button>
             );
           })}
@@ -687,11 +687,10 @@ export default function OwnerDashboard() {
                 }`}
               >
                 <Icon size={20} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
-                {badge > 0 && (
-                  <span className="absolute -top-1 right-1 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-[12px] leading-4 font-bold text-white">
-                    {badge}
-                  </span>
-                )}
+                <NavBadge
+                  value={badge}
+                  className="absolute -top-1 right-1 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-[12px] leading-4 font-bold text-white"
+                />
               </span>
               <span className={active ? "font-bold text-navy" : "font-medium text-meta"}>{label}</span>
             </button>
@@ -699,5 +698,16 @@ export default function OwnerDashboard() {
         })}
       </nav>
     </div>
+  );
+}
+
+// Badge "perlu ditindak": melompat saat polling menemukan item baru.
+function NavBadge({ value, className }) {
+  const ref = useBump(value);
+  if (value <= 0) return null;
+  return (
+    <span ref={ref} className={className}>
+      {value}
+    </span>
   );
 }

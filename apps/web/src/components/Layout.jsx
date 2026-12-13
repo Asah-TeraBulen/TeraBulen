@@ -26,6 +26,7 @@ import { isOwner, OWNER_SHOP_BLOCKED, useAuth } from "../lib/auth.js";
 import { useToast } from "./toast.js";
 import { formatPhone, hoursToday } from "../lib/format.js";
 import ChatbotWidget from "./ChatbotWidget.jsx";
+import { useBump } from "../lib/motion.js";
 
 export default function Layout() {
   const store = useApi("/store");
@@ -74,6 +75,7 @@ function useCartCount() {
 function Header({ user, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const cartCount = useCartCount();
+  const badgeRef = useBump(cartCount);
   const blockOwnerCart = useBlockOwnerCart(user);
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "A";
 
@@ -123,7 +125,7 @@ function Header({ user, onLogout }) {
         >
           <ShoppingCart size={18} aria-hidden />
           {cartCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
+            <span ref={badgeRef} className="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
               {cartCount}
             </span>
           )}
@@ -320,6 +322,7 @@ function BottomNav({ user }) {
 }
 
 function BottomLink({ to, end, icon: Icon, label, badge = 0, onClick }) {
+  const badgeRef = useBump(badge);
   return (
     <NavLink
       to={to}
@@ -334,7 +337,7 @@ function BottomLink({ to, end, icon: Icon, label, badge = 0, onClick }) {
           <span className={`relative flex h-7 w-12 items-center justify-center rounded-full ${isActive ? "bg-rose-tint" : ""}`}>
             <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
             {badge > 0 && (
-              <span aria-hidden className="absolute -top-1 right-0 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span ref={badgeRef} aria-hidden className="absolute -top-1 right-0 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
                 {badge}
               </span>
             )}

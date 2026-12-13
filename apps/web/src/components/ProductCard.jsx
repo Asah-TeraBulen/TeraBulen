@@ -55,7 +55,7 @@ export default function ProductCard({ product, eager = false, badge }) {
           onClick={ask}
           disabled={out}
           aria-label={`Tambah ${product.name} ke keranjang`}
-          className="absolute right-2 bottom-2 z-10 flex size-11 items-center justify-center rounded-full bg-rose text-white shadow-soft transition-[background-color,scale] hover:bg-rose-pressed active:scale-95 disabled:opacity-40 lg:size-9"
+          className="absolute right-2 bottom-2 z-10 flex size-11 items-center justify-center rounded-full bg-rose text-white shadow-soft transition-[background-color,scale] duration-150 ease-out hover:bg-rose-pressed active:scale-95 disabled:opacity-40 lg:size-9"
         >
           <Plus size={20} strokeWidth={2.5} aria-hidden />
         </button>
