@@ -10,22 +10,21 @@ import {
   updateCartQty,
 } from "../lib/cart.js";
 import EmptyState from "../components/EmptyState.jsx";
-import { isOwner, useAuth } from "../lib/auth.jsx";
-import { useToast } from "../components/ui.jsx";
+import { isOwner, useAuth } from "../lib/auth.js";
+import { useToast } from "../components/toast.js";
 
 export default function Cart() {
-  const [items, setItems] = useState([]);
+  const { user } = useAuth();
+  const owner = isOwner(user);
+  const [items, setItems] = useState(() => (owner ? [] : getCart()));
   const [deliveryMethod, setDeliveryMethod] = useState("antar"); // 'antar' | 'ambil'
   const navigate = useNavigate();
   const toast = useToast();
-  const { user } = useAuth();
   const { store } = useOutletContext() ?? {};
-  const owner = isOwner(user);
 
   useEffect(() => {
     if (owner) return;
     const local = getCart();
-    setItems(local);
     if (!local.length) return;
     api("/cart/validate", {
       method: "POST",

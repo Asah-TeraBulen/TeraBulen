@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from "react-router";
 import { Copy, Download, QrCode, Upload } from "lucide-react";
 import { api } from "../lib/api.js";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 import { useApi } from "../lib/useApi.js";
 import { formatRupiah } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
-import { useToast } from "../components/ui.jsx";
+import { useToast } from "../components/toast.js";
 
 const MAX_PROOF_BYTES = 4 * 1024 * 1024;
 

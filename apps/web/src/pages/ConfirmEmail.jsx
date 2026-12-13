@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../lib/api.js'
-import { useAuth } from '../lib/auth.jsx'
+import { useAuth } from '../lib/auth.js'
 
 const RESULT = {
   ok: {

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { ApiError } from "../../lib/api.js";
-import { actionError, waLink } from "./shared.jsx";
+import { actionError, waLink } from "./helpers.js";
 
 test("waLink menormalkan 08…, 62… dan +62…", () => {
   expect(waLink("081234567890")).toBe("https://wa.me/6281234567890");

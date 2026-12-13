@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { api } from '../lib/api.js'
-import { AuthContext } from '../lib/auth.jsx'
+import { AuthContext } from '../lib/auth.js'
 import OrderStatus from './OrderStatus.jsx'
 
 vi.mock('../lib/api.js', async (orig) => ({ ...(await orig()), api: vi.fn() }))

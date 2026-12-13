@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { ChevronRight } from "lucide-react";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 import { useApi } from "../lib/useApi.js";
 import { formatRupiah, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useAuth } from '../lib/auth.jsx'
+import { useAuth } from '../lib/auth.js'
 import { useApi } from '../lib/useApi.js'
 import { formatPhone, formatRupiah } from '../lib/format.js'
 

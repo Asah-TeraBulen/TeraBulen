@@ -78,13 +78,14 @@ export default function Catalog() {
 // Halaman 1 diganti saat filter berubah; "Tampilkan lebih banyak" menambah halaman berikutnya.
 function useProducts(query) {
   const [state, setState] = useState({ query, page: 1, items: [], total: 0, loaded: false })
-  const [status, setStatus] = useState({ loading: true, error: null })
   const [attempt, setAttempt] = useState(0)
   const page = state.query === query ? state.page : 1
+  // Status dicatat per kunci permintaan; kunci baru berarti sedang memuat.
+  const key = `${query}|${page}|${attempt}`
+  const [status, setStatus] = useState({ key: null, error: null })
 
   useEffect(() => {
     const ac = new AbortController()
-    setStatus({ loading: true, error: null })
     api(`/products?${query}&page=${page}&limit=${PAGE_SIZE}`, { signal: ac.signal }).then(
       (data) => {
         setState((s) => ({
@@ -94,15 +95,17 @@ function useProducts(query) {
           total: data.total,
           loaded: true,
         }))
-        setStatus({ loading: false, error: null })
+        setStatus({ key, error: null })
       },
-      (error) => !ac.signal.aborted && setStatus({ loading: false, error }),
+      (error) => !ac.signal.aborted && setStatus({ key, error }),
     )
     return () => ac.abort()
-  }, [query, page, attempt])
+  }, [query, page, key])
 
+  const loading = status.key !== key
   return {
-    ...status,
+    loading,
+    error: loading ? null : status.error,
     data: state.loaded ? state : null,
     page,
     loadMore: () => setState((s) => ({ ...s, query, page: page + 1 })),

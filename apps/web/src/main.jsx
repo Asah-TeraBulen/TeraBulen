@@ -1,12 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Link, Route, Routes } from "react-router";
+import { BrowserRouter, Route, Routes } from "react-router";
 import "./styles.css";
 import Layout from "./components/Layout.jsx";
-import EmptyState from "./components/EmptyState.jsx";
 import ProtectedOwnerRoute from "./components/ProtectedOwnerRoute.jsx";
 import { ToastProvider } from "./components/ui.jsx";
-import { AuthProvider } from "./lib/auth.jsx";
+import { AuthProvider } from "./lib/AuthProvider.jsx";
 import Home from "./pages/Home.jsx";
 import Catalog from "./pages/Catalog.jsx";
 import ProductDetail from "./pages/ProductDetail.jsx";
@@ -21,21 +20,7 @@ import Register from "./pages/Register.jsx";
 import OwnerDashboard from "./pages/OwnerDashboard.jsx";
 import ConfirmEmail from "./pages/ConfirmEmail.jsx";
 import Guide from "./pages/Guide.jsx";
-
-function NotFound() {
-  return (
-    <div className="page py-10">
-      <EmptyState
-        title="Halaman ini belum tersedia."
-        hint="Kembali ke Beranda untuk mulai belanja."
-      >
-        <Link to="/" className="btn-secondary">
-          Ke Beranda
-        </Link>
-      </EmptyState>
-    </div>
-  );
-}
+import NotFound from "./pages/NotFound.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

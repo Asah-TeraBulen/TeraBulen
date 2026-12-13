@@ -1,17 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { api } from "../../lib/api.js";
-import { Badge, useToast } from "../ui.jsx";
-import {
-  actionError,
-  Dialog,
-  LoadError,
-  Pager,
-  SearchInput,
-  Segmented,
-  SHEET,
-  useListParams,
-  useSearchParam,
-} from "./shared.jsx";
+import { useApi } from "../../lib/useApi.js";
+import { Badge } from "../ui.jsx";
+import { useToast } from "../toast.js";
+import { Dialog, LoadError, Pager, SearchInput, Segmented } from "./shared.jsx";
+import { actionError, SHEET, useListParams, useSearchParam } from "./helpers.js";
 
 const PAGE_SIZE = 10;
 
@@ -29,6 +22,8 @@ function formatDate(iso) {
   }).format(new Date(iso));
 }
 
+const EMPTY_LIST = { items: [], total: 0, counts: { pending: 0, approved: 0, rejected: 0 } };
+
 export default function OwnerShopsTab({ onChanged }) {
   const toast = useToast();
   const [params, update] = useListParams({ status: "pending", q: "" });
@@ -36,40 +31,22 @@ export default function OwnerShopsTab({ onChanged }) {
   const statusTab = params.status in EMPTY ? params.status : "pending";
   const query = params.q;
   const page = Math.max(1, Number(params.hal) || 1);
-  const [data, setData] = useState({
-    items: [],
-    total: 0,
-    counts: { pending: 0, approved: 0, rejected: 0 },
+  const qs = new URLSearchParams({
+    status: statusTab,
+    page: String(page),
+    limit: String(PAGE_SIZE),
   });
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  if (query) qs.set("q", query);
+  const list = useApi(`/admin/wholesale-applications?${qs}`);
+  const data = list.data ?? EMPTY_LIST;
+  const { loading, reload: load } = list;
+  const failed = Boolean(list.error);
   const [busyId, setBusyId] = useState(null);
   // Dialog konfirmasi: { kind: "reject" | "retail", app }.
   const [confirm, setConfirm] = useState(null);
   const [message, setMessage] = useState("");
   // Data pengajuan tidak memuat price_tier, jadi akun yang baru dijadikan eceran dicatat di sesi ini.
   const [demoted, setDemoted] = useState(() => new Set());
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const qs = new URLSearchParams({
-        status: statusTab,
-        page: String(page),
-        limit: String(PAGE_SIZE),
-      });
-      if (query) qs.set("q", query);
-      setData(await api(`/admin/wholesale-applications?${qs}`));
-    } catch {
-      setFailed(true);
-    }
-    setLoading(false);
-  }, [statusTab, page, query]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   async function run(id, request, successText) {
     setBusyId(id);

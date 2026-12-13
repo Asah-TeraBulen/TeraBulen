@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Bell, ChevronRight, CircleHelp, LayoutGrid, LogOut, User, Package, ReceiptText, Store } from "lucide-react";
 import { api } from "../lib/api.js";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 import { formatRupiah } from "../lib/format.js";
 import OwnerOrdersTab from "../components/owner/OwnerOrdersTab.jsx";
 import OwnerProductsTab from "../components/owner/OwnerProductsTab.jsx";
 import OwnerShopsTab from "../components/owner/OwnerShopsTab.jsx";
-import { actionError, FULFILLMENT_LABELS, LoadError } from "../components/owner/shared.jsx";
-import { Badge, useToast } from "../components/ui.jsx";
+import { LoadError } from "../components/owner/shared.jsx";
+import { actionError, FULFILLMENT_LABELS } from "../components/owner/helpers.js";
+import { Badge } from "../components/ui.jsx";
+import { useToast } from "../components/toast.js";
 
 const BASE_TITLE = "Tera Bulen";
 const TABS = ["dasbor", "pesanan", "produk", "warung"];
@@ -76,25 +78,26 @@ export default function OwnerDashboard() {
   });
   const [notifications, setNotifications] = useState([]);
 
-  const loadDashboard = useCallback(async () => {
-    try {
-      const [dash, counts] = await Promise.all([api("/admin/dashboard"), api("/admin/notifications/count")]);
-      setDashboard(dash);
-      setNotifCount(counts);
-      setDashFailed(false);
-      setUpdatedAt(new Date());
-    } catch {
-      setDashFailed(true);
-    }
-  }, []);
+  const loadDashboard = useCallback(
+    () =>
+      Promise.all([api("/admin/dashboard"), api("/admin/notifications/count")]).then(
+        ([dash, counts]) => {
+          setDashboard(dash);
+          setNotifCount(counts);
+          setDashFailed(false);
+          setUpdatedAt(new Date());
+        },
+        () => setDashFailed(true),
+      ),
+    [],
+  );
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      setNotifications(await api("/admin/notifications?limit=10"));
-    } catch {
-      // Daftar lama tetap tampil; lonceng tetap memakai hitungan terakhir.
-    }
-  }, []);
+  // Gagal: daftar lama tetap tampil; lonceng tetap memakai hitungan terakhir.
+  const loadNotifications = useCallback(
+    () =>
+      api("/admin/notifications?limit=10").then(setNotifications, () => {}),
+    [],
+  );
 
   useEffect(() => {
     loadDashboard();

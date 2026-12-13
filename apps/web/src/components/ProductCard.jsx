@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Package, Plus } from "lucide-react";
 import { addToCart } from "../lib/cart.js";
-import { useRequireBuyer } from "../lib/auth.jsx";
-import { Badge, StockBadge, useToast } from "./ui.jsx";
+import { useRequireBuyer } from "../lib/auth.js";
+import { Badge, StockBadge } from "./ui.jsx";
+import { useToast } from "./toast.js";
 import ConfirmAddDialog from "./ConfirmAddDialog.jsx";
 import PriceTag from "./PriceTag.jsx";
 

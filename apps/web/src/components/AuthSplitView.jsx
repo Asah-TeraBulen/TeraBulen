@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   ArrowLeft,
@@ -12,8 +12,8 @@ import {
   Store,
   User,
 } from "lucide-react";
-import { useToast } from "./ui.jsx";
-import { useAuth } from "../lib/auth.jsx";
+import { useToast } from "./toast.js";
+import { useAuth } from "../lib/auth.js";
 import { formatPhone } from "../lib/format.js";
 import { useApi } from "../lib/useApi.js";
 
@@ -51,11 +51,6 @@ export default function AuthSplitView({ initialMode = "login" }) {
 
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    setMode(initialMode);
-    setError(null);
-  }, [initialMode]);
 
   function switchTab(nextMode) {
     setMode(nextMode);

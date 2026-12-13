@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useOutletContext, useParams } from "react-router";
 import { Check, Image as ImageIcon, MessageCircle, Store } from "lucide-react";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 import { useApi } from "../lib/useApi.js";
 import { formatRupiah, hoursToday, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";

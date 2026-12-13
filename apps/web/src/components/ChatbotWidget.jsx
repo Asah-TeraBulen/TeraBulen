@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { MessageCircle, Plus, Send, Sparkles, X } from "lucide-react";
 import { api } from "../lib/api.js";
-import { useAuth, useRequireBuyer } from "../lib/auth.jsx";
+import { useAuth, useRequireBuyer } from "../lib/auth.js";
 import { addToCart } from "../lib/cart.js";
 import { formatRupiah } from "../lib/format.js";
-import { useToast } from "./ui.jsx";
+import { useToast } from "./toast.js";
 
 const QUICK_PROMPTS = [
   "Minyak goreng ready?",

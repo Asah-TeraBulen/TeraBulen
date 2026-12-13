@@ -22,8 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
-import { isOwner, OWNER_SHOP_BLOCKED, useAuth } from "../lib/auth.jsx";
-import { useToast } from "./ui.jsx";
+import { isOwner, OWNER_SHOP_BLOCKED, useAuth } from "../lib/auth.js";
+import { useToast } from "./toast.js";
 import { formatPhone, hoursToday } from "../lib/format.js";
 import ChatbotWidget from "./ChatbotWidget.jsx";
 
@@ -220,9 +220,14 @@ function SearchBox() {
   const onCatalog = pathname === "/katalog";
   const urlQ = onCatalog ? (params.get("q") ?? "") : "";
   const [text, setText] = useState(urlQ);
+  const [syncedQ, setSyncedQ] = useState(urlQ);
   const timer = useRef();
 
-  useEffect(() => setText(urlQ), [urlQ]);
+  // Kata kunci di URL berubah (mis. tombol kembali): kolom ikut, diatur saat render supaya tidak render dua kali.
+  if (syncedQ !== urlQ) {
+    setSyncedQ(urlQ);
+    setText(urlQ);
+  }
 
   function go(value) {
     const next = new URLSearchParams(onCatalog ? params : undefined);

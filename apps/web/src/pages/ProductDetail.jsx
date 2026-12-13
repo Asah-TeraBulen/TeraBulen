@@ -3,12 +3,13 @@ import { Link, useOutletContext, useParams } from "react-router";
 import { ArrowLeft, Minus, Package, Plus, ShoppingBag } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
 import { addToCart } from "../lib/cart.js";
-import { useRequireBuyer } from "../lib/auth.jsx";
+import { useRequireBuyer } from "../lib/auth.js";
 import ConfirmAddDialog from "../components/ConfirmAddDialog.jsx";
 import PriceTag from "../components/PriceTag.jsx";
 import { formatRupiah, hoursToday } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
-import { Badge, StockBadge, useToast } from "../components/ui.jsx";
+import { Badge, StockBadge } from "../components/ui.jsx";
+import { useToast } from "../components/toast.js";
 
 export default function ProductDetail() {
   const { id } = useParams();
