@@ -1,7 +1,9 @@
+import hmac
+import os
 import re
 from typing import Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -109,7 +111,23 @@ def health_check():
 
 
 @app.post("/api/v1/chat")
-def chat(request: ChatRequest):
+def chat(
+    request: ChatRequest,
+    internal_key: str | None = Header(default=None, alias="X-Internal-Key")
+):
+    expected_key = os.getenv("AI_INTERNAL_KEY", "")
+
+    if not expected_key:
+        raise HTTPException(
+            status_code=503,
+            detail="AI_INTERNAL_KEY belum dikonfigurasi."
+        )
+
+    if not internal_key or not hmac.compare_digest(internal_key, expected_key):
+        raise HTTPException(
+            status_code=403,
+            detail="Akses tidak diizinkan."
+        )
     if not request.message.strip():
         return {
             "status": "error",
