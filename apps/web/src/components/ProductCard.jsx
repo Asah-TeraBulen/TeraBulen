@@ -120,12 +120,12 @@ function ProductImage({ src, eager }) {
 export function ProductCardSkeleton() {
   return (
     <div className="card p-2" aria-hidden>
-      <div className="aspect-square rounded-photo bg-pink-soft" />
+      <div className="aspect-square rounded-photo skeleton" />
       <div className="space-y-2 px-1 pt-2 pb-1">
-        <div className="h-5 w-1/2 rounded bg-pink-soft" />
-        <div className="h-4 w-4/5 rounded bg-pink-soft" />
-        <div className="h-3 w-1/3 rounded bg-pink-soft" />
-        <div className="h-5 w-16 rounded-full bg-pink-soft" />
+        <div className="h-5 w-1/2 rounded skeleton" />
+        <div className="h-4 w-4/5 rounded skeleton" />
+        <div className="h-3 w-1/3 rounded skeleton" />
+        <div className="h-5 w-16 rounded-full skeleton" />
       </div>
     </div>
   );

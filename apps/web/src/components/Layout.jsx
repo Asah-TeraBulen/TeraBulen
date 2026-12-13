@@ -145,7 +145,7 @@ function Header({ user, onLogout }) {
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-2xl border border-line bg-white p-2 shadow-lg">
+              <div className="absolute right-0 mt-2 w-48 origin-top-right rounded-2xl border border-line bg-white p-2 shadow-lg transition-[opacity,scale] duration-150 ease-out starting:scale-[.97] starting:opacity-0">
                 <div className="border-b border-line px-3 py-2">
                   <p className="truncate text-xs font-bold text-navy">
                     {user.name}

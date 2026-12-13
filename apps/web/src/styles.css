@@ -33,6 +33,11 @@
 
   --shadow-soft: 0 8px 24px rgb(24 36 61 / 0.08);
 
+  /* Easing gerak UI (rencana 2026-12-13-motion-ui). */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* HP dulu; varian -d dipakai di lg (desktop). */
   --text-body: 15px;
   --text-body--line-height: 22px;
@@ -117,6 +122,32 @@
 
 @utility card {
   @apply rounded-card bg-white shadow-soft;
+}
+
+/* Bidang pemuatan: pink-soft dengan sapuan putih; diam saat reduced motion. */
+@keyframes shimmer {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-pink-soft);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    translate: -100% 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shimmer 1.6s var(--ease-in-out) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      display: none;
+    }
+  }
 }
 
 @utility page {

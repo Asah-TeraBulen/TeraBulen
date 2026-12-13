@@ -161,7 +161,7 @@ export default function ChatbotWidget() {
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
+              className={`flex flex-col transition-[opacity,translate] duration-200 ease-out starting:opacity-0 starting:translate-y-1 ${msg.role === "user" ? "items-end" : "items-start"}`}
             >
               <div
                 className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-line ${

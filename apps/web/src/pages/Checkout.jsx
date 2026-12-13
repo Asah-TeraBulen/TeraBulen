@@ -188,7 +188,7 @@ export default function Checkout() {
             </section>
 
             {deliveryMethod === "antar" && (
-              <section className="rounded-3xl bg-white p-5 shadow-xs sm:p-6">
+              <section className="rounded-3xl bg-white p-5 shadow-xs transition-[opacity,translate] duration-200 ease-out starting:opacity-0 starting:-translate-y-1 sm:p-6">
                 <h2 className="mb-3 text-base font-bold text-navy">
                   Alamat antar
                 </h2>

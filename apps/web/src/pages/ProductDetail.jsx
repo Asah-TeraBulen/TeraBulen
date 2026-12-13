@@ -24,7 +24,7 @@ export default function ProductDetail() {
     return (
       <div className="min-h-dvh bg-buyer py-6 lg:py-10">
         <div className="page">
-          <div className="h-96 animate-pulse rounded-3xl bg-white p-8 shadow-soft" />
+          <div className="h-96 rounded-3xl skeleton p-8 shadow-soft" />
         </div>
       </div>
     );

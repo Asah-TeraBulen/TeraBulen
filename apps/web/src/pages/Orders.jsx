@@ -74,7 +74,7 @@ export default function Orders() {
         ) : loading && !data ? (
           <div className="space-y-3.5">
             {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="h-28 animate-pulse rounded-3xl bg-white p-5 shadow-xs" />
+              <div key={i} className="h-28 rounded-3xl skeleton p-5 shadow-xs" />
             ))}
           </div>
         ) : items.length === 0 ? (

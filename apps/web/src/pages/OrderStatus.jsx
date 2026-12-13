@@ -55,7 +55,7 @@ export default function OrderStatus() {
   if (loading && !order) {
     return (
       <div className="page py-10">
-        <div className="h-96 animate-pulse rounded-3xl bg-white p-6 shadow-xs" />
+        <div className="h-96 rounded-3xl skeleton p-6 shadow-xs" />
       </div>
     );
   }

@@ -32,7 +32,7 @@ export default function ConfirmAddDialog({ product, qty, stock = Infinity, open,
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
-      className="m-0 mt-auto w-full max-w-none rounded-t-2xl bg-white p-0 text-navy shadow-soft backdrop:bg-navy/40 lg:m-auto lg:max-w-[400px] lg:rounded-card"
+      className="m-0 mt-auto w-full max-w-none translate-y-full rounded-t-2xl bg-white p-0 text-navy shadow-soft transition-[translate,scale,opacity,display,overlay] supports-[overlay:auto]:transition-discrete duration-300 ease-drawer open:translate-y-0 starting:open:translate-y-full backdrop:bg-navy/40 backdrop:opacity-0 backdrop:transition-[opacity,display,overlay] supports-[overlay:auto]:backdrop:transition-discrete backdrop:duration-200 open:backdrop:opacity-100 starting:open:backdrop:opacity-0 lg:m-auto lg:max-w-[400px] lg:translate-y-0 lg:scale-[.96] lg:rounded-card lg:opacity-0 lg:duration-200 lg:ease-out lg:open:scale-100 lg:open:opacity-100 lg:starting:open:translate-y-0 lg:starting:open:scale-[.96] lg:starting:open:opacity-0"
     >
       <div className="px-5 pt-5 pb-[max(20px,env(safe-area-inset-bottom))]">
         <h2 id={titleId} className="mb-4 text-title font-bold">

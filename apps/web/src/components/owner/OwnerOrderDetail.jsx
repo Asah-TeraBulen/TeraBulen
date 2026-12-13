@@ -184,7 +184,7 @@ export default function OwnerOrderDetail({ orderId, backLabel = "Pesanan", onBac
   }
 
   if (!order) {
-    return <div aria-busy="true" aria-label="Memuat pesanan" className="card h-80 animate-pulse" />;
+    return <div aria-busy="true" aria-label="Memuat pesanan" className="h-80 rounded-card shadow-soft skeleton" />;
   }
 
   const nextAction = NEXT_ACTION_BUTTON[order.next_action];

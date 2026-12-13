@@ -463,10 +463,10 @@ export default function OwnerDashboard() {
                 </div>
               ) : !dashboard ? (
                 <div aria-busy="true" aria-label="Memuat dasbor" className="space-y-6">
-                  <div className="card h-40 animate-pulse" />
+                  <div className="h-40 rounded-card shadow-soft skeleton" />
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    <div className="card h-56 animate-pulse" />
-                    <div className="card h-56 animate-pulse" />
+                    <div className="h-56 rounded-card shadow-soft skeleton" />
+                    <div className="h-56 rounded-card shadow-soft skeleton" />
                   </div>
                 </div>
               ) : (

@@ -17,6 +17,7 @@ export function StatusBadge({ status }) {
 }
 
 // Native <dialog> + showModal: Esc menutup, latar jadi inert, fokus kembali ke pemicu.
+// Hanya gerak masuk: isi di-unmount saat ditutup, gerak keluar akan memudarkan kotak kosong.
 export function Dialog({ open, onClose, label, className = "", children }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -37,7 +38,7 @@ export function Dialog({ open, onClose, label, className = "", children }) {
       // Hanya penutupan oleh pengguna (Esc); penutupan karena prop open=false tidak memanggil onClose lagi.
       onClose={() => open && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
-      className={`bg-white p-0 text-navy shadow-soft backdrop:bg-navy/50 ${className}`}
+      className={`bg-white p-0 text-navy shadow-soft transition-[opacity,translate] duration-200 ease-out starting:open:translate-y-4 starting:open:opacity-0 backdrop:bg-navy/50 backdrop:transition-opacity backdrop:duration-200 starting:open:backdrop:opacity-0 ${className}`}
     >
       {open && children}
     </dialog>
