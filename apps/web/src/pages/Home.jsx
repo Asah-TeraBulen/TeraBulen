@@ -5,6 +5,7 @@ import { formatRupiah, nextOpening } from '../lib/format.js'
 import ProductCard, { ProductCardSkeleton } from '../components/ProductCard.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import WholesaleHint from '../components/WholesaleHint.jsx'
+import ShoppingSteps from '../components/ShoppingSteps.jsx'
 
 export default function Home() {
   const { store, user } = useOutletContext()
@@ -67,6 +68,8 @@ export default function Home() {
         </>
       )}
 
+      <ShoppingSteps store={store} />
+
       {store && (
         <section className="relative overflow-hidden rounded-card border border-line bg-cream px-5 py-5 lg:px-8 lg:py-6">
           <span className="absolute -top-10 -right-10 size-28 rounded-full bg-pink lg:size-36" aria-hidden />
@@ -109,9 +112,9 @@ function Hero({ imageUrl }) {
             Lihat kategori
           </a>
         </div>
-        <Link to="/panduan" className="link mt-4 inline-block">
+        <a href="#cara-belanja" className="link mt-4 inline-block">
           Baru pertama belanja? Lihat caranya
-        </Link>
+        </a>
       </div>
     </section>
   )

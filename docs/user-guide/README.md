@@ -4,7 +4,7 @@ Panduan ini untuk dua pengguna: **pembeli** yang belanja lewat website, dan **pe
 
 Draf 07-12-2026. Akan diperbarui setelah uji coba bersama pemilik toko.
 
-Ringkasan panduan ini juga ada di website, halaman **Cara belanja** (`/panduan`): dari Beranda, footer, **Akun**, atau tombol **Panduan** di dasbor pemilik.
+Ringkasan panduan ini juga ada di website, halaman **Cara belanja** (`/panduan`): dari footer, **Akun**, tautan **Panduan lengkap** di Beranda, atau tombol **Panduan** di dasbor pemilik. Empat langkah utamanya (pilih barang, checkout, bayar QRIS, pantau pesanan) juga tampil di Beranda, bagian **Cara belanja** di bawah Terlaris.
 
 ## Untuk pembeli
 
