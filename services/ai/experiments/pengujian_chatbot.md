@@ -13,10 +13,11 @@ Pengujian dilakukan melalui dokumentasi Swagger pada layanan FastAPI.
 | Framework API | FastAPI |
 | Dokumentasi API | Swagger UI (`/docs`) |
 | Endpoint | `POST /api/v1/chat` |
+| Antarmuka pengujian | Website E-Commerce Grosir Tera Bulen |
 | Sumber data produk | PostgreSQL |
 | Model klasifikasi intent | TF-IDF + Logistic Regression |
 | Pencarian produk | TF-IDF + Cosine Similarity |
-| LLM | Groq API, jika tersedia dan diperlukan |
+| LLM | Gemini API |
 
 ## 3. Skenario dan Hasil Pengujian
 
@@ -115,4 +116,4 @@ Pengujian ini masih merupakan pengujian fungsional awal dengan beberapa contoh p
 
 ## 5. Catatan
 
-Hasil pengujian ini menggambarkan respons chatbot pada skenario yang dicantumkan. Hasil tersebut tidak dapat dianggap sebagai bukti bahwa seluruh variasi pertanyaan pelanggan telah diuji.
+Pengujian dilakukan melalui Swagger UI pada layanan FastAPI untuk menguji fungsi endpoint chatbot, serta melalui website E-Commerce Grosir Tera Bulen untuk menguji interaksi chatbot dari sisi pengguna.
