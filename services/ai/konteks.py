@@ -1,3 +1,9 @@
+"""
+Memahami pertanyaan lanjutan ("harganya?", "pesan 5", "yang goreng") memakai chat_history.
+
+Sengaja hati-hati: riwayat hanya dipakai bila pesan sekarang tidak bisa berdiri sendiri.
+Bila ragu, fungsi mengembalikan None dan chatbot memproses pesan seperti biasa.
+"""
 import re
 
 if __package__:
@@ -13,14 +19,18 @@ KATA_STOK = {"stok", "stoknya", "ada", "tersedia"}
 KATA_PESAN = {"pesan", "beli", "order", "minta", "catat", "tambah", "mau", "ambil"}
 KATA_GROSIR = {"warung", "warungnya", "grosir", "grosirnya"}
 PENGISI = {"itu", "ini", "yang", "tadi", "nya", "kalau", "masih", "aja", "saja", "dong", "ya",
-           "deh", "sih", "jadi", "saya", "aku", "untuk", "eceran", "satuannya", "apakah"}
+           "deh", "sih", "jadi", "bisa", "boleh", "tolong", "lagi", "nih", "oke", "saya", "aku", "untuk", "eceran", "satuannya", "apakah"}
 KATA_LANJUTAN = KATA_HARGA | KATA_STOK | KATA_PESAN | KATA_GROSIR | PENGISI | SATUAN | set(ANGKA)
 GAGAL_DITEMUKAN = ("belum ditemukan", "tidak ada di katalog")
 
 
 def _kata(teks):
     t = re.sub(r"(\d)([a-z])", r"\1 \2", P.normalisasi_teks(teks))
-    return t.split()
+    kata = t.split()
+    # "bisa ... gak?" hanya penegas; "gak bisa" (keluhan/batal) sengaja dibiarkan.
+    if kata[-1:] == ["tidak"] and {"bisa", "boleh", "ada"} & set(kata):
+        kata = kata[:-1]
+    return kata
 
 
 def _produk_dalam(bot, teks):

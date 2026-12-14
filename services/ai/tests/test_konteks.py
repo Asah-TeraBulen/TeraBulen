@@ -35,7 +35,7 @@ def test_tanya_lanjutan(bot, teks):
     assert hasil["sumber"] == "riwayat" and "TEH PUCUK" in hasil["jawaban"]
 
 
-@pytest.mark.parametrize("teks", ["pesan 5", "mau 5 pcs", "5 aja", "lima"])
+@pytest.mark.parametrize("teks", ["pesan 5", "mau 5 pcs", "5 aja", "lima", "beli 5 bisa?", "bisa beli 5 gak kak?", "boleh pesan 5 lagi?"])
 def test_pesan_lanjutan(bot, teks):
     hasil = bot.balas(teks, tipe="eceran", riwayat=riwayat_produk("TEH PUCUK"))
     assert hasil["pesanan"][0]["jumlah"] == 5 and hasil["pesanan"][0]["nama_item"] == "TEH PUCUK"
@@ -50,7 +50,7 @@ def test_lebih_dari_satu_produk_ditanyakan_lalu_dipilih(bot):
     assert hasil["pesanan"][0]["nama_item"] == "TEH PUCUK" and hasil["pesanan"][0]["jumlah"] == 3
 
 
-@pytest.mark.parametrize("teks", ["jam buka kapan?", "halo", "makasih", "harga ale ale berapa?", "barangnya rusak"])
+@pytest.mark.parametrize("teks", ["jam buka kapan?", "halo", "makasih", "harga ale ale berapa?", "barangnya rusak", "gak jadi beli 5", "gak bisa pesan"])
 def test_pesan_mandiri_tidak_memakai_riwayat(bot, teks):
     assert bot.balas(teks, tipe="eceran", riwayat=riwayat_produk("TEH PUCUK"))["sumber"] != "riwayat"
 
