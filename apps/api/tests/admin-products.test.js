@@ -45,7 +45,7 @@ describe('CRUD /admin/products', () => {
     const patched = await api()
       .patch(`/api/v1/admin/products/${created.body.id}`)
       .set(as(owner))
-      .send({ stock: 20 })
+      .send({ stock: 20, expected_stock: 5 })
     expect(patched.status).toBe(200)
     expect(patched.body).toMatchObject({ stock: 20, is_active: false, low_stock_threshold: 4 })
 
@@ -113,4 +113,42 @@ test('reserved_qty hanya menghitung pesanan yang barangnya masih di toko', async
   const byId = new Map(res.body.items.map((i) => [i.id, i]))
   expect(byId.get(p.id).reserved_qty).toBe(5)
   expect(byId.get(other.id).reserved_qty).toBe(0)
+})
+
+describe('validasi angka besar & konkurensi stok', () => {
+  test('angka terlalu besar pada harga, stok, atau batas menipis → 422 dengan field benar', async () => {
+    for (const [patch, field] of [
+      [{ retail_price: 3_000_000_000 }, 'retail_price'],
+      [{ stock: 3_000_000_000 }, 'stock'],
+      [{ low_stock_threshold: 3_000_000_000 }, 'low_stock_threshold'],
+    ]) {
+      const r = await api()
+        .post('/api/v1/admin/products')
+        .set(as(owner))
+        .send({ code: `BIG-${field}`, name: 'X', category_id: category.id, unit: 'PCS', retail_price: 2000, wholesale_price: 1500, stock: 1, ...patch })
+      expect(r.status).toBe(422)
+      expect(r.body.error).toMatchObject({ code: 'VALIDATION_ERROR', field })
+    }
+  })
+
+  test('edit stok: stock tanpa expected_stock → 422; stok berubah karena checkout → 409 STOCK_CHANGED', async () => {
+    const p = await makeProduct({ category_id: category.id, stock: 10 })
+    const noExpected = await api().patch(`/api/v1/admin/products/${p.id}`).set(as(owner)).send({ stock: 12 })
+    expect(noExpected.status).toBe(422)
+    expect(noExpected.body.error.field).toBe('expected_stock')
+
+    const buyer = await makeUser({ phone: '6281222222222' })
+    await api()
+      .post('/api/v1/orders')
+      .set(as(buyer))
+      .send({ items: [{ product_id: p.id, qty: 4 }], fulfillment: 'pickup', recipient_name: 'B', recipient_phone: '081234567890' })
+
+    const conflict = await api()
+      .patch(`/api/v1/admin/products/${p.id}`)
+      .set(as(owner))
+      .send({ stock: 10, expected_stock: 10 })
+    expect(conflict.status).toBe(409)
+    expect(conflict.body.error).toMatchObject({ code: 'STOCK_CHANGED', field: 'stock', details: { current_stock: 6 } })
+    expect((await query('select stock from products where id = $1', [p.id])).rows[0].stock).toBe(6)
+  })
 })

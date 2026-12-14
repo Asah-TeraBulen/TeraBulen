@@ -143,9 +143,12 @@ async function callAiService(text, user) {
       method: 'POST',
       headers,
       body: JSON.stringify({ message: text, chat_history, tipe_pembeli }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(env.AI_TIMEOUT_MS),
     })
-  } catch {
+  } catch (err) {
+    if (err?.name === 'TimeoutError') {
+      throw new AppError(503, 'CHAT_UNAVAILABLE', 'Asisten toko sedang bangun. Coba kirim lagi dalam setengah menit.')
+    }
     throw new AppError(503, 'CHAT_UNAVAILABLE', 'Layanan asisten toko sedang tidak tersedia. Coba lagi nanti.')
   }
 

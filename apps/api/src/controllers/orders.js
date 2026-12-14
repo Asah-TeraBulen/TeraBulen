@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { query, tx } from '../config/db.js'
 import { env } from '../config/env.js'
-import { DELIVERY_RADIUS_KM, MAX_UNPAID_ORDERS, PAYMENT_WINDOW_MINUTES, shippingFeeFor } from '../config/rules.js'
+import { DELIVERY_RADIUS_KM, MAX_ORDER_TOTAL, MAX_UNPAID_ORDERS, PAYMENT_WINDOW_MINUTES, shippingFeeFor } from '../config/rules.js'
 import { AppError } from '../lib/errors.js'
 import { distanceKm } from '../lib/geo.js'
 import { deleteObject, uploadObject } from '../lib/storage.js'
@@ -15,7 +15,7 @@ import { notifyOwnerProof } from '../services/notify.js'
 // Harga, subtotal, ongkir, dan jarak dihitung ulang di server; klien hanya mengirim product_id dan qty.
 export async function createOrder(req, res) {
   const { items: input, fulfillment, address, lat, lng, recipient_name, recipient_phone, note } = req.body
-  await expireOverdue()
+  await expireOverdue({ force: true })
   const id = await tx(async (db) => {
     // Kunci akun supaya checkout bersamaan dari akun yang sama dihitung satu per satu.
     await db.query('select id from users where id = $1 for no key update', [req.user.id])
@@ -31,6 +31,13 @@ export async function createOrder(req, res) {
       )
     }
     const cart = await priceCart(input, req.user, db)
+    if (cart.subtotal > MAX_ORDER_TOTAL) {
+      throw new AppError(
+        422,
+        'ORDER_TOO_LARGE',
+        'Total pesanan terlalu besar untuk satu kali pesan. Kurangi jumlah barang atau pecah jadi beberapa pesanan.',
+      )
+    }
     const stockIssues = cart.adjusted.filter((a) => a.reason !== 'price_changed')
     if (stockIssues.length) {
       throw new AppError(409, 'INSUFFICIENT_STOCK', 'Stok beberapa barang berubah. Periksa keranjang lagi.', undefined, cart.adjusted)
@@ -78,7 +85,6 @@ export async function createOrder(req, res) {
     )
     await reserveStock(db, orderId)
     await db.query(`insert into order_events (order_id, status) values ($1, 'awaiting_payment')`, [orderId])
-    await db.query(`insert into notifications (type, order_id) values ('new_order', $1)`, [orderId])
     return orderId
   })
   res.status(201).json(await getOrder(id, req.user.id))
@@ -145,7 +151,7 @@ function assertAcceptsProof(order) {
 
 export async function uploadPaymentProof(req, res) {
   const { id } = req.params
-  await expireOverdue()
+  await expireOverdue({ force: true })
   const preCheck = await query('select id, status, pay_before from orders where id = $1 and user_id = $2', [id, req.user.id])
   // Dicek sebelum mengunggah supaya file tidak tersimpan untuk pesanan yang menolak bukti.
   assertAcceptsProof(preCheck.rows[0])
@@ -159,6 +165,7 @@ export async function uploadPaymentProof(req, res) {
       await db.query('insert into payment_proofs (order_id, image_path) values ($1, $2)', [id, path])
       await db.query(`update orders set status = 'awaiting_verification' where id = $1`, [id])
       await db.query(`insert into order_events (order_id, status) values ($1, 'awaiting_verification')`, [id])
+      await db.query(`insert into notifications (type, order_id) values ('new_order', $1)`, [id])
     })
   } catch (err) {
     await deleteObject(env.STORAGE_BUCKET_PROOFS, path).catch(() => {})
@@ -171,7 +178,7 @@ export async function uploadPaymentProof(req, res) {
 // Hanya sebelum bukti dikirim; stoknya dikembalikan.
 export async function cancelMyOrder(req, res) {
   const { id } = req.params
-  await expireOverdue()
+  await expireOverdue({ force: true })
   await tx(async (db) => {
     const { rows } = await db.query('select status from orders where id = $1 and user_id = $2 for update', [id, req.user.id])
     if (!rows[0]) throw new AppError(404, 'NOT_FOUND', 'Pesanan tidak ditemukan.')

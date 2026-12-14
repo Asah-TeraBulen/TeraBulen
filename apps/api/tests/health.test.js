@@ -1,6 +1,6 @@
 import express from 'express'
 import request from 'supertest'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { errorHandler } from '../src/lib/errors.js'
 import { pool, query, tx } from '../src/config/db.js'
@@ -93,4 +93,50 @@ describe('koneksi DB', () => {
     expect(err.code).toBe('57P01') // admin_shutdown dari koneksi yang dimatikan, bukan error rollback
     expect((await query('select 1 as ok')).rows[0].ok).toBe(1)
   })
+})
+
+test('errorHandler memetakan error Postgres 22003 menjadi 422 VALIDATION_ERROR', async () => {
+  const app = express()
+  app.get('/pg22003', () => {
+    const err = new Error('integer out of range')
+    err.code = '22003'
+    throw err
+  })
+  app.use(errorHandler)
+  const r = await request(app).get('/pg22003')
+  expect(r.status).toBe(422)
+  expect(r.body.error.code).toBe('VALIDATION_ERROR')
+})
+
+test('karakter NUL (\\u0000) ditolak 422 di daftar, login, pencarian produk, admin orders, dan chat', async () => {
+  const app = () => request(createApp())
+  const owner = await makeUser({ role: 'owner', phone: '6281288888888' })
+  const buyer = await makeUser({ phone: '6281277777777' })
+
+  const reg = await app().post('/api/v1/auth/register').send({ name: 'Siti\u0000', phone: '081234567890', password: 'gudang-beras-7' })
+  expect(reg.status).toBe(422)
+
+  const login = await app().post('/api/v1/auth/login').send({ identifier: '0812\u0000', password: 'x' })
+  expect(login.status).toBe(422)
+
+  const prod = await app().get('/api/v1/products?q=%00')
+  expect(prod.status).toBe(422)
+
+  const adm = await app().get('/api/v1/admin/orders?q=%00').set('Authorization', `Bearer ${tokenFor(owner)}`)
+  expect(adm.status).toBe(422)
+
+  const chat = await app().post('/api/v1/chat/messages').set('Authorization', `Bearer ${tokenFor(buyer)}`).send({ text: 'hai\u0000' })
+  expect(chat.status).toBe(422)
+})
+
+test('WEB_ORIGIN menghapus garis miring di akhir', async () => {
+  vi.stubEnv('WEB_ORIGIN', 'https://x.app/')
+  vi.resetModules()
+  try {
+    const { env } = await import('../src/config/env.js')
+    expect(env.WEB_ORIGIN).toBe('https://x.app')
+  } finally {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  }
 })

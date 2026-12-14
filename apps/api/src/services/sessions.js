@@ -25,18 +25,24 @@ export async function startSession(userId) {
   return insertToken({ query }, userId, null, null)
 }
 
-// Masa sesi tidak bertambah saat diputar. Token yang sudah dicabut dipakai lagi = kemungkinan dicuri, jadi seluruh family dicabut.
-// shortcut: dua tab yang refresh bersamaan terbaca sebagai pemakaian ulang dan pengguna keluar; tambah masa tenggang bila sering terjadi.
+// Masa sesi tidak bertambah saat diputar. Token yang sudah dicabut dipakai lagi = kemungkinan dicuri, jadi seluruh family dicabut,
+// kecuali masih dalam masa tenggang 15 detik dan family masih aktif (menghindari tab ganda saling mengeluarkan pengguna).
 export function rotateSession(token) {
   return tx(async (db) => {
     const { rows } = await db.query(
-      `select id, user_id, family, session_expires_at, revoked_at, session_expires_at <= now() as expired
+      `select id, user_id, family, session_expires_at, revoked_at,
+              session_expires_at <= now() as expired,
+              (revoked_at is not null and revoked_at > now() - interval '15 seconds') as in_grace,
+              exists(select 1 from refresh_tokens f where f.family = refresh_tokens.family and f.revoked_at is null) as family_active
        from refresh_tokens where token_hash = $1 for update`,
       [sha256(token)],
     )
     const row = rows[0]
     if (!row) return null
     if (row.revoked_at) {
+      if (row.in_grace && row.family_active && !row.expired) {
+        return { userId: row.user_id, ...(await insertToken(db, row.user_id, row.family, row.session_expires_at)) }
+      }
       await db.query('update refresh_tokens set revoked_at = now() where family = $1 and revoked_at is null', [row.family])
       return null
     }

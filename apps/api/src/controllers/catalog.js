@@ -1,50 +1,16 @@
 import { likePattern, query } from '../config/db.js'
-import {
-  DELIVERY_RADIUS_KM,
-  FREE_SHIPPING_MIN,
-  PAYMENT_WINDOW_MINUTES,
-  SHIPPING_FEE,
-  STORE_TIMEZONE,
-} from '../config/rules.js'
 import { AppError } from '../lib/errors.js'
 import { toStoreTime } from '../lib/time.js'
 import { PRODUCT_COLUMNS, tierOf, toProduct } from '../services/products.js'
+import { formatStore, isOpenNow } from '../services/store.js'
+
+export { isOpenNow }
 
 export async function getStore(req, res) {
   const { rows } = await query('select * from store where id = 1')
   const s = rows[0]
   if (!s) throw new AppError(404, 'NOT_FOUND', 'Data toko belum diisi.')
-  const store = {
-    name: s.name,
-    address: s.address,
-    lat: s.lat,
-    lng: s.lng,
-    whatsapp: s.whatsapp,
-    opening_hours: s.opening_hours,
-    is_open_now: isOpenNow(s.opening_hours, new Date()),
-    qris_image_url: s.qris_image_url,
-    qris_merchant_name: s.qris_merchant_name,
-    hero_image_url: s.hero_image_url,
-    delivery_radius_km: DELIVERY_RADIUS_KM,
-    free_shipping_min: FREE_SHIPPING_MIN,
-    shipping_fee: SHIPPING_FEE,
-    payment_window_minutes: PAYMENT_WINDOW_MINUTES,
-  }
-  if (s.tagline) store.tagline = s.tagline
-  res.json(store)
-}
-
-// Jam buka dibaca di zona toko, bukan zona server.
-export function isOpenNow(openingHours, now) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: STORE_TIMEZONE, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value]),
-  )
-  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(parts.weekday)
-  const time = `${parts.hour}:${parts.minute}`
-  const today = openingHours.find((h) => h.day === day)
-  return Boolean(today && !today.closed && today.open <= time && time < today.close)
+  res.json(formatStore(s))
 }
 
 export async function listCategories(req, res) {

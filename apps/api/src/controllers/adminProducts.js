@@ -88,8 +88,24 @@ export async function updateProduct(req, res) {
 
   if (fields.length > 0) {
     fields.push('updated_at = now()')
+    const where = ['id = $1']
+    if (data.stock !== undefined) {
+      values.push(data.expected_stock)
+      where.push(`stock = $${values.length}`)
+    }
     try {
-      await query(`update products set ${fields.join(', ')} where id = $1`, values)
+      const { rowCount } = await query(`update products set ${fields.join(', ')} where ${where.join(' and ')}`, values)
+      if (!rowCount) {
+        const current = await query('select stock from products where id = $1', [id])
+        if (!current.rows[0]) throw notFound()
+        throw new AppError(
+          409,
+          'STOCK_CHANGED',
+          'Stok berubah karena ada pesanan baru. Muat ulang lalu coba lagi.',
+          'stock',
+          { current_stock: current.rows[0].stock },
+        )
+      }
     } catch (err) {
       if (err.code === '23505') throw new AppError(409, 'CODE_TAKEN', 'Kode produk sudah dipakai.', 'code')
       throw err
