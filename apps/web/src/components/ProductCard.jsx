@@ -8,7 +8,7 @@ import { useToast } from "./toast.js";
 import ConfirmAddDialog from "./ConfirmAddDialog.jsx";
 import PriceTag from "./PriceTag.jsx";
 
-// C-04: foto latar putih di dalam kartu, tombol + rose di pojok foto, harga di atas nama.
+// Foto latar putih di dalam kartu, tombol + rose di pojok foto, harga di atas nama.
 export default function ProductCard({ product, eager = false, badge }) {
   const toast = useToast();
   const out = product.stock_status === "out" || product.stock === 0;

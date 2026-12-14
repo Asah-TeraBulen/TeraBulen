@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { api } from '../lib/api.js'
 import { Badge, Button, Field } from './ui.jsx'
 
-// Status akun warung di Akun saya: docs/mockup/03-akun.md "Akun warung".
 export default function WholesaleCard({ user, onChange }) {
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState(null)

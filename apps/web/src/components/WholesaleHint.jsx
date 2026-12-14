@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 
 const CLOSED_KEY = 'tb_wholesale_hint_closed'
 
-// C-13: hanya untuk tamu dan akun eceran yang belum pernah mengajukan; sekali ditutup tidak muncul lagi.
+// Hanya untuk tamu dan akun eceran yang belum pernah mengajukan; sekali ditutup tidak muncul lagi.
 export default function WholesaleHint({ user, className = '' }) {
   const [closed, setClosed] = useState(() => localStorage.getItem(CLOSED_KEY) === '1')
   if (closed || (user && user.wholesale_status !== 'none')) return null

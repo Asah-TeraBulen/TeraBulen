@@ -110,7 +110,7 @@ function toChatMessage(row, hydrated) {
   }
 }
 
-// Layanan AE: POST {AI_SERVICE_URL}/api/v1/chat {message, chat_history} → {status, reply}. Lihat docs/api/internal-ai.md.
+// Layanan AI: POST {AI_SERVICE_URL}/api/v1/chat {message, chat_history} → {status, reply}.
 
 async function callAiService(text, user) {
   if (!env.AI_SERVICE_URL) {

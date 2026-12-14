@@ -3,7 +3,7 @@ import { ToastContext } from './toast.js'
 
 const BUTTON = { primary: 'btn-primary', secondary: 'btn-secondary', danger: 'btn-danger' }
 
-// Aturan tombol: docs/mockup/README.md §4. Satu area hanya punya satu primary.
+// Satu area hanya punya satu primary.
 export function Button({ variant = 'primary', className = '', type = 'button', ...props }) {
   return <button type={type} className={`${BUTTON[variant]} ${className}`} {...props} />
 }
@@ -64,7 +64,7 @@ export function StockBadge({ status, stock }) {
   return <Badge tone={s.tone}>{s.text(stock)}</Badge>
 }
 
-// C-14: satu kalimat hasil aksi, hilang sendiri setelah 2 detik. Error tetap tampil sampai ditutup.
+// Satu kalimat hasil aksi, hilang sendiri setelah 2 detik. Error tetap tampil sampai ditutup.
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null)

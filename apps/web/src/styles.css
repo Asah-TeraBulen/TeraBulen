@@ -2,7 +2,7 @@
 @import "@fontsource/plus-jakarta-sans/latin-500.css";
 @import "@fontsource/plus-jakarta-sans/latin-700.css";
 
-/* Token dari docs/mockup/README.md §3 (variabel Figma "Warna toko"). Medium 500 body, Bold 700 judul/harga. */
+/* Medium 500 body, Bold 700 judul/harga. */
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
 
@@ -17,7 +17,7 @@
   --color-muted: #8b8b95;
   --color-line: #ece6e8;
 
-  /* Status saja (stok, pesanan), selalu disertai teks. Nilai dari page Komponen di Figma. */
+  /* Status saja (stok, pesanan), selalu disertai teks. */
   --color-ok-tint: #e9f6e9;
   --color-ok: #2a7e3b;
   --color-warn-tint: #fff7c2;
@@ -126,7 +126,7 @@
   animation: line-grow 400ms var(--ease-out) var(--delay, 0ms) both;
 }
 
-/* Ilustrasi hero melayang pelan (H-2); dimatikan lewat motion-safe. */
+/* Ilustrasi hero melayang pelan; dimatikan lewat motion-safe. */
 @keyframes float {
   50% {
     transform: translateY(-6px);

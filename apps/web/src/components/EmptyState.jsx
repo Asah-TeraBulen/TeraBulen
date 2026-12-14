@@ -1,6 +1,6 @@
 import { CircleAlert, SearchX } from 'lucide-react'
 
-// C-11: apa yang kosong/gagal, lalu apa yang bisa dilakukan.
+// Apa yang kosong/gagal, lalu apa yang bisa dilakukan.
 export default function EmptyState({ title, hint, error = false, children }) {
   const Icon = error ? CircleAlert : SearchX
   return (

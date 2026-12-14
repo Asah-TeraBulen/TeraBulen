@@ -7,7 +7,7 @@ import { formatPhone } from '../lib/format.js'
 import { Button, Field } from '../components/ui.jsx'
 import WholesaleCard from '../components/WholesaleCard.jsx'
 
-// Akun saya: docs/mockup/03-akun.md. Foto profil belum ada di contract, jadi avatar selalu inisial.
+// Foto profil belum ada di contract, jadi avatar selalu inisial.
 export default function Account() {
   const { user, updateUser, logout } = useAuth()
   const navigate = useNavigate()

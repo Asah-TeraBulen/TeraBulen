@@ -1,5 +1,5 @@
 -- Role untuk apps/api dengan hak minimum: hanya baca/tulis baris, tanpa superuser, tanpa BYPASSRLS, tanpa DDL.
--- Role ini NOLOGIN. Akun login untuk DATABASE_URL dibuat manual dengan kata sandinya sendiri (lihat docs/keamanan.md).
+-- Role ini NOLOGIN. Akun login untuk DATABASE_URL dibuat manual dengan kata sandinya sendiri.
 -- Migrasi tetap dijalankan dengan user postgres.
 do $$
 begin

@@ -45,6 +45,8 @@ npm run migrate -- --baseline 012 --yes
 
 ## Cara Menjalankan Seed
 
+Mulai setiap blok perintah dari root repo. Untuk `psql`, pastikan variabel koneksi yang digunakan sudah tersedia di terminal karena `psql` tidak membaca `.env` secara otomatis. Untuk mengunggah foto atau QRIS, isi `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` sesuai [contoh konfigurasi](../.env.example).
+
 1. **Data toko, kategori, dan katalog awal** (aman dijalankan ulang; produk memakai `on conflict (code) do nothing` agar tidak menimpa stok/harga produksi):
    ```bash
    psql "$DATABASE_URL" -f database/seeds/001_seed.sql
@@ -65,6 +67,7 @@ npm run migrate -- --baseline 012 --yes
 5. **Akun warung contoh (khusus demo)** & **reset stok demo (khusus lokal/demo)**:
    ```bash
    cd apps/api && npm run seed:demo-warung
+   cd ../..
    # HANYA untuk database lokal/demo (MENIMPA STOK):
    psql "$TEST_DATABASE_URL" -f database/seeds/reset-demo-stock.sql
    ```

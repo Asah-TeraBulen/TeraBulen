@@ -130,7 +130,6 @@ export default function OwnerDashboard() {
     };
   }, [loadDashboard, loadNotifications]);
 
-  // F-PEM-2: jumlah yang perlu ditindak tampil di judul tab.
   const pendingTotal = (notifCount.pending_verification ?? 0) + (notifCount.pending_wholesale ?? 0);
   useEffect(() => {
     document.title = pendingTotal > 0 ? `(${pendingTotal}) ${BASE_TITLE}` : BASE_TITLE;
@@ -230,7 +229,7 @@ export default function OwnerDashboard() {
       Icon: Store,
       badge: notifCount.pending_wholesale,
     },
-    // Navigasi bawah HP tetap 4 item (F-PEM-7); di HP tab ini dibuka dari kartu di Dashboard.
+    // Navigasi bawah HP tetap 4 item; di HP tab ini dibuka dari kartu di Dashboard.
     { id: "analitik", label: "Analitik", Icon: ChartColumn, desktopOnly: true },
   ];
 

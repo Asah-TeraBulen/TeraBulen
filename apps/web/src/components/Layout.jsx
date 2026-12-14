@@ -304,7 +304,7 @@ function Footer({ store }) {
   );
 }
 
-// C-03: Beranda, Katalog, Keranjang, Akun. Pesanan saya dan Keluar ada di Akun saya.
+// Beranda, Katalog, Keranjang, Akun. Pesanan saya dan Keluar ada di Akun saya.
 function BottomNav({ user }) {
   const cartCount = useCartCount();
   const blockOwnerCart = useBlockOwnerCart(user);
