@@ -3,6 +3,7 @@ import { z } from 'zod'
 import * as adminDashboard from '../controllers/adminDashboard.js'
 import * as adminOrders from '../controllers/adminOrders.js'
 import * as adminProducts from '../controllers/adminProducts.js'
+import * as adminStore from '../controllers/adminStore.js'
 import * as wholesale from '../controllers/wholesale.js'
 import { imageUpload } from '../lib/storage.js'
 import { idParams, positiveId, validate } from '../lib/validate.js'
@@ -41,10 +42,10 @@ const productFields = z.object({
   ipos_name: z.string().trim().max(200).nullish().transform((v) => v || null),
   category_id: positiveId,
   unit: z.enum(['PCS', 'BKS', 'RCG']),
-  retail_price: z.number().int().min(0),
-  wholesale_price: z.number().int().min(0),
-  stock: z.number().int().min(0),
-  low_stock_threshold: z.number().int().min(0),
+  retail_price: z.number().int().min(0).max(100_000_000),
+  wholesale_price: z.number().int().min(0).max(100_000_000),
+  stock: z.number().int().min(0).max(1_000_000),
+  low_stock_threshold: z.number().int().min(0).max(1_000_000),
   is_active: z.boolean(),
 })
 
@@ -54,7 +55,18 @@ const productCreateBody = productFields.extend({
 })
 
 // Tanpa .default(): field yang tidak dikirim saat PATCH tidak menimpa nilai lama di DB.
-const productUpdateBody = productFields.partial()
+const productUpdateBody = productFields
+  .partial()
+  .extend({ expected_stock: z.number().int().min(0).max(1_000_000).optional() })
+  .superRefine((data, ctx) => {
+    if (data.stock !== undefined && data.expected_stock === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['expected_stock'],
+        message: 'Stok saat ini wajib dikirim saat mengubah stok.',
+      })
+    }
+  })
 
 const notificationsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
@@ -74,6 +86,37 @@ const rejectPaymentBody = z.object({
 })
 
 const priceTierBody = z.object({ price_tier: z.enum(['retail', 'wholesale']) })
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+
+const openingHourItem = z
+  .object({
+    day: z.number().int().min(0).max(6),
+    open: hhmm,
+    close: hhmm,
+    closed: z.boolean(),
+  })
+  .superRefine((item, ctx) => {
+    if (!item.closed && item.open >= item.close) {
+      ctx.addIssue({ code: 'custom', path: ['open'], message: 'Jam buka harus lebih awal dari jam tutup.' })
+    }
+  })
+
+const storeUpdateBody = z.object({
+  whatsapp: z.string().trim().regex(/^62\d{8,13}$/).optional(),
+  qris_merchant_name: z.string().trim().min(1).max(100).optional(),
+  tagline: z.string().trim().max(200).nullable().optional().transform((v) => (v === '' ? null : v)),
+  address: z.string().trim().min(1).max(300).optional(),
+  opening_hours: z
+    .array(openingHourItem)
+    .length(7)
+    .superRefine((list, ctx) => {
+      if (new Set(list.map((h) => h.day)).size !== 7) {
+        ctx.addIssue({ code: 'custom', message: 'Jadwal harus mencakup hari 0 sampai 6 tanpa duplikat.' })
+      }
+    })
+    .optional(),
+})
 
 // Semua rute /admin/* melewati pengecekan ini; tambahkan endpoint pemilik di bawahnya.
 export const adminRoutes = express.Router()
@@ -100,3 +143,6 @@ adminRoutes.post('/products', validate(productCreateBody), adminProducts.createP
 adminRoutes.patch('/products/:id', idParams, validate(productUpdateBody), adminProducts.updateProduct)
 adminRoutes.delete('/products/:id', idParams, adminProducts.deleteProduct)
 adminRoutes.post('/products/:id/image', idParams, imageUpload('image', 2 * 1024 * 1024), adminProducts.uploadProductImage)
+
+adminRoutes.put('/store/qris', imageUpload('image', 2 * 1024 * 1024), adminStore.uploadQris)
+adminRoutes.patch('/store', validate(storeUpdateBody), adminStore.updateStore)

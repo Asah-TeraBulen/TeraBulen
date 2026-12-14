@@ -6,9 +6,11 @@
     "dev": "node --env-file-if-exists=../../.env --watch src/server.js",
     "start": "node --env-file-if-exists=../../.env src/server.js",
     "test": "vitest run",
+    "migrate": "node --env-file-if-exists=../../.env scripts/migrate.js",
     "seed:owner": "node --env-file-if-exists=../../.env scripts/seed-owner.js",
     "seed:demo-warung": "node --env-file-if-exists=../../.env scripts/seed-demo-warung.js",
-    "seed:images": "node --env-file-if-exists=../../.env scripts/upload-seed-images.js"
+    "seed:images": "node --env-file-if-exists=../../.env scripts/upload-seed-images.js",
+    "seed:qris": "node --env-file-if-exists=../../.env scripts/upload-qris.js"
   },
   "engines": {
     "node": ">=22"

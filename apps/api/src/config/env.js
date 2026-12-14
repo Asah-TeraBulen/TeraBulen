@@ -5,7 +5,11 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(16),
   PORT: z.coerce.number().int().default(3000),
-  WEB_ORIGIN: z.string().url().default('http://localhost:5173'),
+  WEB_ORIGIN: z
+    .string()
+    .url()
+    .transform((v) => v.replace(/\/+$/, ''))
+    .default('http://localhost:5173'),
   // Jumlah proxy di depan API. Render = 3 (Cloudflare + 2 proxy internal), diukur 2026-12-09.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(1).default(1),
   // Rahasia bersama dengan Vercel (header x-proxy-secret), lihat clientIp() di lib/rateLimit.js.
@@ -27,6 +31,7 @@ const schema = z.object({
     .transform((v) => v.replace(/\/+$/, ''))
     .optional(),
   AI_INTERNAL_KEY: z.string().min(1).optional(),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
   // Email notifikasi; opsional. Tanpa SMTP_HOST, email dilewati dan hanya dicatat di log.
   SMTP_HOST: z.string().min(1).optional(),
   SMTP_PORT: z.coerce.number().int().default(465),

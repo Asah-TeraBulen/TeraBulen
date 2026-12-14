@@ -1,3 +1,4 @@
+-- PERINGATAN: Migrasi ini TIDAK idempotent, jangan jalankan dua kali.
 -- Sejak 012 stok ditahan saat checkout. Pesanan yang masih terbuka sebelum perubahan ini
 -- belum dipotong stoknya, jadi dipotong sekali di sini. Jalankan sekali, tepat saat API baru dideploy.
 -- Bila stok sudah tidak cukup untuk pesanan terbuka, migrasi berhenti: pemilik menolak atau

@@ -57,12 +57,26 @@ test("ubah harga saja → stok tidak dikirim", async () => {
   expect(patchBody()).not.toHaveProperty("stock");
 });
 
-test("stok diubah pemilik → stok dikirim", async () => {
+test("stok diubah pemilik → stok dan expected_stock dikirim; konflik STOCK_CHANGED memicu toast dan reload", async () => {
   show();
   fireEvent.click((await screen.findAllByRole("button", { name: /Ubah Gula/ }))[0]);
   fireEvent.change(screen.getByDisplayValue("10"), { target: { value: "25" } });
   fireEvent.click(screen.getByRole("button", { name: "Simpan perubahan" }));
-  await waitFor(() => expect(patchBody()).toMatchObject({ stock: 25 }));
+  await waitFor(() => expect(patchBody()).toMatchObject({ stock: 25, expected_stock: 10 }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Simpan perubahan" })).toBeNull());
+
+  const { ApiError } = await import("../../lib/api.js");
+  api.mockImplementation(async (path, opts) => {
+    if (path === "/categories") return [{ id: 1, name: "Sembako" }];
+    if (path.startsWith("/admin/products?")) return { items: [{ ...GULA, stock: 6 }], total: 1 };
+    if (opts?.method === "PATCH") throw new ApiError(409, { code: "STOCK_CHANGED", message: "Stok berubah karena ada pesanan baru." });
+    return GULA;
+  });
+  fireEvent.click((await screen.findAllByRole("button", { name: /Ubah Gula/ }))[0]);
+  fireEvent.change(screen.getByDisplayValue("10"), { target: { value: "30" } });
+  fireEvent.click(screen.getByRole("button", { name: "Simpan perubahan" }));
+  expect(await screen.findByText("Stok berubah karena ada pesanan baru.")).toBeTruthy();
+  await waitFor(() => expect(api.mock.calls.some(([p]) => p.startsWith("/admin/products?"))).toBe(true));
 });
 
 test("harga warung di atas harga eceran → tidak bisa disimpan", async () => {

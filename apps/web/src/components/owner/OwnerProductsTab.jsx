@@ -237,7 +237,10 @@ export default function OwnerProductsTab({ onChanged, initialProduct = null, onI
         is_active: editingProduct.is_active,
       };
       // Checkout mengubah stok selama form terbuka; stok lama yang tidak diubah pemilik tidak boleh menimpanya.
-      if (!editingProduct.isNew && body.stock === editingProduct.loadedStock) delete body.stock;
+      if (!editingProduct.isNew) {
+        if (body.stock === editingProduct.loadedStock) delete body.stock;
+        else body.expected_stock = editingProduct.loadedStock;
+      }
       const saved = editingProduct.isNew
         ? await api("/admin/products", { method: "POST", body })
         : await api(`/admin/products/${editingProduct.id}`, {
@@ -259,6 +262,7 @@ export default function OwnerProductsTab({ onChanged, initialProduct = null, onI
       onChanged?.();
     } catch (err) {
       toast?.(actionError(err), { error: true });
+      if (err?.code === "STOCK_CHANGED") load();
     } finally {
       setSaving(false);
     }

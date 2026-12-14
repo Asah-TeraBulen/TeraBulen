@@ -11,6 +11,7 @@ import { deleteObject, imageType, publicUrl, uploadObject } from '../src/lib/sto
 
 const seeds = new URL('../../../database/seeds/', import.meta.url)
 const bucket = env.STORAGE_BUCKET_PRODUCTS
+const activate = !process.argv.includes('--no-activate')
 
 // Unggah dulu, baru tulis URL; bila tulis gagal, file di bucket dihapus lagi.
 async function uploadAndSave(path, bytes, contentType, save) {
@@ -30,15 +31,18 @@ try {
   for (const file of (await readdir(productDir)).filter((f) => f.endsWith('.webp')).sort()) {
     const code = file.slice(0, -'.webp'.length)
     const { rows } = await pool.query(
-      `select id from products where code = $1 and (image_url is null or image_url like '/products/%')`,
+      `select id, is_active, image_url from products where code = $1 and (image_url is null or image_url like '/products/%')`,
       [code],
     )
     if (!rows[0]) continue
     const bytes = await readFile(new URL(file, productDir))
     const type = imageType(bytes)
     if (!type) throw new Error(`${file} bukan JPG/PNG/WebP.`)
+    const shouldActivate = activate && !rows[0].is_active && rows[0].image_url === null
     await uploadAndSave(`products/${rows[0].id}/${randomUUID()}.${type.ext}`, bytes, type.type, (url) =>
-      pool.query('update products set image_url = $2, updated_at = now() where id = $1', [rows[0].id, url]),
+      shouldActivate
+        ? pool.query('update products set image_url = $2, is_active = true, updated_at = now() where id = $1', [rows[0].id, url])
+        : pool.query('update products set image_url = $2, updated_at = now() where id = $1', [rows[0].id, url]),
     )
     done++
   }

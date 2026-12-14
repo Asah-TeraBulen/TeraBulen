@@ -12,6 +12,13 @@ export function notFound(req, res, next) {
   next(new AppError(404, 'NOT_FOUND', 'Alamat API tidak ditemukan.'))
 }
 
+const PG_VALIDATION = {
+  '22003': 'Angka terlalu besar.',
+  '22021': 'Teks mengandung karakter yang tidak diizinkan.',
+  '22P05': 'Teks mengandung karakter yang tidak diizinkan.',
+  '22P02': 'Format data tidak valid.',
+}
+
 // Envelope {error: {code, message, field?, details?}}. Error tak terduga tidak membocorkan stack.
 export function errorHandler(err, req, res, next) {
   if (err instanceof AppError) {
@@ -25,6 +32,9 @@ export function errorHandler(err, req, res, next) {
   }
   if (err.type === 'entity.too.large') {
     return res.status(413).json({ error: { code: 'VALIDATION_ERROR', message: 'Data yang dikirim terlalu besar.' } })
+  }
+  if (PG_VALIDATION[err.code]) {
+    return res.status(422).json({ error: { code: 'VALIDATION_ERROR', message: PG_VALIDATION[err.code] } })
   }
   console.error(err)
   res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Terjadi gangguan di server. Coba lagi.' } })

@@ -284,16 +284,28 @@ describe('sesi: refresh token di cookie', () => {
     expect((await refresh(valueOf(second))).status).toBe(200)
   })
 
-  test('token lama dipakai ulang → seluruh sesi login itu dicabut, sesi lain tetap', async () => {
+  test('token lama dipakai ulang lewat masa tenggang 15 detik → seluruh sesi login itu dicabut, sesi lain tetap', async () => {
     const first = valueOf(cookieOf(await register({})))
     const other = valueOf(cookieOf(await login('081234567890', 'gudang-beras-7')))
     const second = valueOf(cookieOf(await refresh(first)))
+    await query(`update refresh_tokens set revoked_at = now() - interval '20 seconds' where revoked_at is not null`)
     const reuse = await refresh(first)
     expect(reuse.status).toBe(401)
     expect(reuse.body.error.code).toBe('REFRESH_INVALID')
     expect(cookieOf(reuse)).toMatch(/Expires=Thu, 01 Jan 1970/)
     expect((await refresh(second)).status).toBe(401)
     expect((await refresh(other)).status).toBe(200)
+  })
+
+  test('refresh bersamaan dalam masa tenggang 15 detik tidak mencabut sesi', async () => {
+    const first = valueOf(cookieOf(await register({})))
+    const secondRes = await refresh(first)
+    expect(secondRes.status).toBe(200)
+    const graceRes = await refresh(first)
+    expect(graceRes.status).toBe(200)
+    const graceCookie = valueOf(cookieOf(graceRes))
+    expect(graceCookie).toBeTruthy()
+    expect((await refresh(graceCookie)).status).toBe(200)
   })
 
   test('tanpa cookie, cookie asal, atau sesi lewat 30 hari → 401 REFRESH_INVALID', async () => {

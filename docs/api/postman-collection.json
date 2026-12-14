@@ -3486,7 +3486,7 @@
             },
             {
               "id": "7dca5a16-b8d6-4992-b42d-aeef55fe310a",
-              "name": "Validasi gagal, termasuk di luar radius antar. Kode: VALIDATION_ERROR, OUT_OF_DELIVERY_RANGE",
+              "name": "Validasi gagal, di luar radius antar, atau total melebihi batas. Kode: VALIDATION_ERROR, OUT_OF_DELIVERY_RANGE, ORDER_TOO_LARGE",
               "originalRequest": {
                 "url": {
                   "path": [
@@ -8930,7 +8930,7 @@
                 "method": "PATCH",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
+                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"expected_stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
                   "options": {
                     "raw": {
                       "headerFamily": "json",
@@ -8999,7 +8999,7 @@
                 "method": "PATCH",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
+                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"expected_stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
                   "options": {
                     "raw": {
                       "headerFamily": "json",
@@ -9068,7 +9068,7 @@
                 "method": "PATCH",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
+                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"expected_stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
                   "options": {
                     "raw": {
                       "headerFamily": "json",
@@ -9086,6 +9086,75 @@
                 }
               ],
               "body": "{\n  \"error\": {\n    \"code\": \"<string>\",\n    \"message\": \"<string>\",\n    \"field\": \"<string>\",\n    \"details\": \"<string>\"\n  }\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "e1d2f990-7764-4820-90bb-10c4a8e41f01",
+              "name": "Stok berubah bersamaan sebelum pembaruan disimpan. Kode: STOCK_CHANGED",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "admin",
+                    "products",
+                    ":id"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "type": "any",
+                      "value": "<integer>",
+                      "key": "id",
+                      "disabled": false,
+                      "description": {
+                        "content": "(Required) ",
+                        "type": "text/plain"
+                      }
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  }
+                ],
+                "method": "PATCH",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"stock\": 10,\n  \"expected_stock\": 12\n}",
+                  "options": {
+                    "raw": {
+                      "headerFamily": "json",
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"STOCK_CHANGED\",\n    \"message\": \"Stok berubah saat Anda mengedit produk ini. Muat ulang stok terbaru sebelum menyimpan.\",\n    \"details\": {\n      \"current_stock\": 11\n    }\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
@@ -9137,7 +9206,7 @@
                 "method": "PATCH",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
+                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"expected_stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
                   "options": {
                     "raw": {
                       "headerFamily": "json",
@@ -9206,7 +9275,7 @@
                 "method": "PATCH",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
+                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"expected_stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
                   "options": {
                     "raw": {
                       "headerFamily": "json",
@@ -9275,7 +9344,7 @@
                 "method": "PATCH",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
+                  "raw": "{\n  \"code\": \"<string>\",\n  \"name\": \"<string>\",\n  \"ipos_name\": \"<string>\",\n  \"category_id\": \"<integer>\",\n  \"unit\": \"PCS\",\n  \"retail_price\": \"<integer>\",\n  \"wholesale_price\": \"<integer>\",\n  \"stock\": \"<integer>\",\n  \"expected_stock\": \"<integer>\",\n  \"low_stock_threshold\": \"<integer>\",\n  \"is_active\": \"<boolean>\"\n}",
                   "options": {
                     "raw": {
                       "headerFamily": "json",
@@ -11657,6 +11726,125 @@
               "_postman_previewlanguage": "json"
             }
           ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "9b6f0f21-6f35-4d94-b5c9-2c71a92ef001",
+          "name": "Ubah info toko",
+          "request": {
+            "name": "Ubah info toko",
+            "description": {
+              "content": "Perbarui WhatsApp, nama merchant QRIS, tagline, alamat, atau jam buka toko (minimal satu field).",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "admin",
+                "store"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"whatsapp\": \"6281234567890\",\n  \"qris_merchant_name\": \"Toko Tera Bulen\",\n  \"tagline\": \"Sembako & Kebutuhan Harian\",\n  \"address\": \"Jl. Manisi No. 1, Cibiru\"\n}",
+              "options": {
+                "raw": {
+                  "headerFamily": "json",
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearerToken}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "c740f918-52b0-4b4e-8f8a-60d48a771a02",
+          "name": "Unggah QRIS toko",
+          "request": {
+            "name": "Unggah QRIS toko",
+            "description": {
+              "content": "Unggah atau ganti gambar QRIS toko (JPG/PNG/WebP maks. 2 MB).",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "admin",
+                "store",
+                "qris"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "description": {
+                    "content": "(Required) Gambar QRIS JPG/PNG/WebP maks. 2 MB",
+                    "type": "text/plain"
+                  },
+                  "key": "image",
+                  "value": "<string>",
+                  "type": "text"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{bearerToken}}"
+                }
+              ]
+            }
+          },
+          "response": [],
           "event": [],
           "protocolProfileBehavior": {
             "disableBodyPruning": true

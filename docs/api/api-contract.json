@@ -1201,7 +1201,7 @@
             }
           },
           "422": {
-            "description": "Validasi gagal, termasuk di luar radius antar. Kode: VALIDATION_ERROR, OUT_OF_DELIVERY_RANGE",
+            "description": "Validasi gagal, di luar radius antar, atau total pesanan melebihi batas. Kode: VALIDATION_ERROR, OUT_OF_DELIVERY_RANGE, ORDER_TOO_LARGE",
             "content": {
               "application/json": {
                 "schema": {
@@ -2755,7 +2755,7 @@
             }
           },
           "409": {
-            "description": "Kode sudah dipakai. Kode: CODE_TAKEN",
+            "description": "Kode sudah dipakai atau stok berubah bersamaan sebelum pembaruan disimpan (`details.current_stock`). Kode: CODE_TAKEN, STOCK_CHANGED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2841,7 +2841,7 @@
             }
           },
           "409": {
-            "description": "Kode sudah dipakai. Kode: CODE_TAKEN",
+            "description": "Kode sudah dipakai atau stok berubah bersamaan sebelum pembaruan disimpan (`details.current_stock`). Kode: CODE_TAKEN, STOCK_CHANGED",
             "content": {
               "application/json": {
                 "schema": {
@@ -2901,8 +2901,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProductInput",
-                "description": "Semua field opsional"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductInput"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "expected_stock": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Wajib diisi bila mengirim `stock` untuk optimistic concurrency; memicu 409 STOCK_CHANGED bila stok DB sudah berubah"
+                      }
+                    }
+                  }
+                ],
+                "description": "Semua field opsional (kecuali `expected_stock` yang wajib bila mengubah `stock`)"
               }
             }
           }
@@ -3485,6 +3499,242 @@
                 },
                 "required": [
                   "price_tier"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/store": {
+      "patch": {
+        "tags": [
+          "Pemilik"
+        ],
+        "summary": "Ubah profil toko (WhatsApp, nama merchant QRIS, tagline, alamat, jam buka)",
+        "operationId": "adminUpdateStore",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada atau kedaluwarsa. Kode: UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik. Kode: FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data toko belum ada. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validasi gagal; `field` menunjuk field yang salah. Kode: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Minimal satu field wajib dikirim",
+                "properties": {
+                  "whatsapp": {
+                    "type": "string",
+                    "pattern": "^62\\d{8,13}$",
+                    "description": "Nomor WhatsApp format 62xxxx"
+                  },
+                  "qris_merchant_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "tagline": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "opening_hours": {
+                    "type": "array",
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "description": "7 hari unik (day 0..6); open < close bila closed = false",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "day": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        },
+                        "open": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "close": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "closed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "day",
+                        "open",
+                        "close",
+                        "closed"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/store/qris": {
+      "put": {
+        "tags": [
+          "Pemilik"
+        ],
+        "summary": "Unggah atau ganti gambar QRIS toko",
+        "operationId": "adminUploadStoreQris",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token tidak ada atau kedaluwarsa. Kode: UNAUTHORIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bukan pemilik. Kode: FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Data toko belum ada. Kode: NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Ukuran gambar lebih dari 2 MB. Kode: FILE_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Hanya JPG, PNG, atau WebP. Kode: UNSUPPORTED_FILE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Berkas `image` wajib dikirim. Kode: VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "contentMediaType": "image/*"
+                  }
+                },
+                "required": [
+                  "image"
                 ]
               }
             }
@@ -4760,20 +5010,24 @@
           "retail_price": {
             "type": "integer",
             "description": "Rupiah, tanpa desimal",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000000
           },
           "wholesale_price": {
             "type": "integer",
             "description": "Harus <= retail_price",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 100000000
           },
           "stock": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 1000000
           },
           "low_stock_threshold": {
             "type": "integer",
             "minimum": 0,
+            "maximum": 1000000,
             "default": 10,
             "description": "Data IPOS tidak punya kolom ini; seed memakai 10"
           },
