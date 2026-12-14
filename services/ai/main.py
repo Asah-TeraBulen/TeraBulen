@@ -137,7 +137,8 @@ def chat(
     try:
         hasil = _ambil_bot().balas(
             request.message,
-            tipe=request.tipe_pembeli
+            tipe=request.tipe_pembeli,
+            riwayat=[m.model_dump() for m in request.chat_history]
         )
 
         intent_ai = hasil["intent"]

@@ -11,11 +11,13 @@ if __package__:
     from .pencarian import PencarianProduk
     from . import llm as L
     from .database import load_catalog_records, load_store_whatsapp
+    from .konteks import jawab_lanjutan
 else:
     import preprocessing as P
     from pencarian import PencarianProduk
     import llm as L
     from database import load_catalog_records, load_store_whatsapp
+    from konteks import jawab_lanjutan
 
 rp = lambda x: "Rp" + f"{int(x):,}".replace(",", ".")
 SATUAN_USER = {"pcs": "PCS", "biji": "PCS", "buah": "PCS", "bks": "BKS", "bungkus": "BKS",
@@ -764,7 +766,11 @@ class Chatbot:
         return None
 
 
-    def balas(self, teks, tipe=None):
+    def balas(self, teks, tipe=None, riwayat=None):
+        lanjutan = jawab_lanjutan(self, teks, tipe, riwayat)
+        if lanjutan:
+            return lanjutan
+
         t = P.normalisasi_teks(teks)
         kata = set(t.split())
 
