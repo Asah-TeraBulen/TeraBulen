@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Bell, ChevronRight, CircleHelp, LayoutGrid, LogOut, User, Package, ReceiptText, Store } from "lucide-react";
+import { Bell, ChartColumn, ChevronRight, CircleHelp, LayoutGrid, LogOut, User, Package, ReceiptText, Store } from "lucide-react";
 import { api } from "../lib/api.js";
 import { useAuth } from "../lib/auth.js";
 import { formatRupiah } from "../lib/format.js";
 import OwnerOrdersTab from "../components/owner/OwnerOrdersTab.jsx";
 import OwnerProductsTab from "../components/owner/OwnerProductsTab.jsx";
 import OwnerShopsTab from "../components/owner/OwnerShopsTab.jsx";
+import OwnerAnalyticsTab from "../components/owner/OwnerAnalyticsTab.jsx";
 import { LoadError } from "../components/owner/shared.jsx";
 import { actionError, FULFILLMENT_LABELS } from "../components/owner/helpers.js";
 import { Badge } from "../components/ui.jsx";
@@ -14,7 +15,7 @@ import { useToast } from "../components/toast.js";
 import { useBump } from "../lib/motion.js";
 
 const BASE_TITLE = "Tera Bulen";
-const TABS = ["dasbor", "pesanan", "produk", "warung"];
+const TABS = ["dasbor", "pesanan", "produk", "warung", "analitik"];
 
 function relativeTime(iso) {
   const diffMin = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -229,6 +230,8 @@ export default function OwnerDashboard() {
       Icon: Store,
       badge: notifCount.pending_wholesale,
     },
+    // Navigasi bawah HP tetap 4 item (F-PEM-7); di HP tab ini dibuka dari kartu di Dashboard.
+    { id: "analitik", label: "Analitik", Icon: ChartColumn, desktopOnly: true },
   ];
 
   const todayText = new Intl.DateTimeFormat("id-ID", {
@@ -444,6 +447,8 @@ export default function OwnerDashboard() {
 
           {activeMenu === "warung" && <OwnerShopsTab onChanged={loadDashboard} />}
 
+          {activeMenu === "analitik" && <OwnerAnalyticsTab />}
+
           {activeMenu === "dasbor" && (
             <>
               <div className="mb-6">
@@ -658,6 +663,19 @@ export default function OwnerDashboard() {
                   </div>
                 </>
               )}
+
+              <button
+                type="button"
+                onClick={() => goTo("analitik")}
+                className="card mt-6 flex min-h-11 w-full items-center gap-3 p-4 text-left lg:hidden"
+              >
+                <ChartColumn size={20} className="shrink-0 text-navy" aria-hidden />
+                <span className="flex-1">
+                  <span className="block font-bold text-navy">Analitik penjualan</span>
+                  <span className="block text-meta">Grafik penjualan dari tim data.</span>
+                </span>
+                <ChevronRight size={20} className="shrink-0 text-meta" aria-hidden />
+              </button>
             </>
           )}
         </div>
@@ -669,7 +687,7 @@ export default function OwnerDashboard() {
         hidden={!!orderParam}
         className="fixed inset-x-0 bottom-0 z-20 grid h-[calc(4.5rem+env(safe-area-inset-bottom))] grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {navItems.map(({ id, label, Icon, badge }) => {
+        {navItems.filter((item) => !item.desktopOnly).map(({ id, label, Icon, badge }) => {
           const active = activeMenu === id;
           return (
             <button
