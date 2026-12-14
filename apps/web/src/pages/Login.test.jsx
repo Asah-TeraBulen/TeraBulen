@@ -26,7 +26,8 @@ function show() {
 test('lupa kata sandi menautkan WhatsApp toko dari GET /store', async () => {
   api.mockResolvedValue({ whatsapp: '6281234567890' })
   show()
-  const link = await screen.findByRole('link', { name: /0812-3456-7890/ })
+  const link = await screen.findByRole('link', { name: 'Lupa kata sandi?' })
+  expect(link.getAttribute('title')).toBe('Hubungi toko: 0812-3456-7890')
   expect(link.getAttribute('href')).toBe('https://wa.me/6281234567890')
   expect(api).toHaveBeenCalledWith('/store', expect.anything())
   expect(screen.queryByText(/62812-3456-7890/)).toBeNull()

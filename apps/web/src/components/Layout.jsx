@@ -177,7 +177,7 @@ function Header({ user, onLogout }) {
                     onClick={() => setMenuOpen(false)}
                     className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-navy hover:bg-slate-50"
                   >
-                    <LayoutDashboard size={14} /> Dasbor toko
+                    <LayoutDashboard size={14} /> Dashboard toko
                   </Link>
                 )}
 

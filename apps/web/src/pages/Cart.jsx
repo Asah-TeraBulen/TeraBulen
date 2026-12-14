@@ -84,7 +84,7 @@ export default function Cart() {
           hint="Akun pemilik bisa melihat toko, tapi tidak bisa berbelanja."
         >
           <Link to="/dashboard-pemilik" className="btn-primary rounded-full px-6">
-            Buka dasbor
+            Buka dashboard
           </Link>
         </EmptyState>
       </div>

@@ -66,7 +66,7 @@ export default function Account() {
         )}
         {user.role === 'owner' && (
           <Row to="/dashboard-pemilik" icon={LayoutDashboard}>
-            Dasbor toko
+            Dashboard toko
           </Row>
         )}
         <Row to="/panduan" icon={CircleHelp}>

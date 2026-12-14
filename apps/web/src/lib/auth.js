@@ -8,7 +8,7 @@ export const useAuth = () => useContext(AuthContext)
 
 export const isOwner = (user) => user?.role === 'owner'
 
-export const OWNER_SHOP_BLOCKED = 'Akun pemilik tidak bisa berbelanja. Ubah stok di Dasbor toko → Produk.'
+export const OWNER_SHOP_BLOCKED = 'Akun pemilik tidak bisa berbelanja. Ubah stok di Dashboard toko → Produk.'
 
 // Aksi belanja: tamu diarahkan ke /masuk lalu kembali ke halaman ini; pemilik melihat toko seperti pembeli tapi ditolak.
 export function useRequireBuyer() {

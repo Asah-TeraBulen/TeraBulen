@@ -36,7 +36,7 @@ test('pemilik membuka /keranjang: ditolak, ada tautan ke dasbor, tanpa validasi 
   saveCart([{ id: 1, name: 'Gula', price: 15000, qty: 1 }])
   show({ id: 9, name: 'Pemilik', role: 'owner' })
   expect(screen.getByText('Keranjang hanya untuk pembeli.')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Buka dasbor' }).getAttribute('href')).toBe('/dashboard-pemilik')
+  expect(screen.getByRole('link', { name: 'Buka dashboard' }).getAttribute('href')).toBe('/dashboard-pemilik')
   expect(api).not.toHaveBeenCalled()
 })
 

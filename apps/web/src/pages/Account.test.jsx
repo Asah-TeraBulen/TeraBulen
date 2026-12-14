@@ -109,12 +109,12 @@ test('nama kosong ditolak sebelum dikirim', () => {
   expect(api).not.toHaveBeenCalled()
 })
 
-test('pemilik melihat Dasbor toko; pembeli tidak', () => {
+test('pemilik melihat Dashboard toko; pembeli tidak', () => {
   show(siti)
-  expect(screen.queryByRole('link', { name: 'Dasbor toko' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Dashboard toko' })).toBeNull()
   cleanup()
   show({ ...siti, role: 'owner' })
-  expect(screen.getByRole('link', { name: 'Dasbor toko' }).getAttribute('href')).toBe('/dashboard-pemilik')
+  expect(screen.getByRole('link', { name: 'Dashboard toko' }).getAttribute('href')).toBe('/dashboard-pemilik')
 })
 
 test('Pesanan saya dan Keluar', async () => {
@@ -168,11 +168,11 @@ test('Kirim ulang 429 menampilkan pesan dari API', async () => {
 
 const owner = { ...siti, role: 'owner', email: null }
 
-test('pemilik: tanpa kartu akun warung dan Pesanan saya, ada Dasbor toko', () => {
+test('pemilik: tanpa kartu akun warung dan Pesanan saya, ada Dashboard toko', () => {
   show(owner)
   expect(screen.queryByRole('heading', { name: /Punya warung\?|Akun warung/ })).toBeNull()
   expect(screen.queryByRole('link', { name: /Pesanan saya/ })).toBeNull()
-  expect(screen.getByRole('link', { name: /Dasbor toko/ })).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Dashboard toko/ })).toBeTruthy()
 })
 
 test('pemilik menambah email untuk masuk: PATCH /me tanpa field nama warung', async () => {

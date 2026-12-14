@@ -26,8 +26,7 @@ function relativeTime(iso) {
 }
 
 function topSourceText(top) {
-  if (!top) return "";
-  if (top.source === "ipos_history") return "Sumber: riwayat kasir IPOS.";
+  if (!top || top.source === "ipos_history") return "";
   const period = top.period_days ? `${top.period_days} hari terakhir` : "seluruh riwayat";
   if (top.source === "web_orders") return `Sumber: pesanan website yang selesai, ${period}.`;
   return `Sumber: kasir IPOS dan pesanan website, ${period}.`;
@@ -216,7 +215,7 @@ export default function OwnerDashboard() {
   const maxTopSold = Math.max(1, ...topItems.map((p) => p.sold_qty || 0));
 
   const navItems = [
-    { id: "dasbor", label: "Dasbor", Icon: LayoutGrid },
+    { id: "dasbor", label: "Dashboard", Icon: LayoutGrid },
     {
       id: "pesanan",
       label: "Pesanan",
@@ -428,7 +427,7 @@ export default function OwnerDashboard() {
           {activeMenu === "pesanan" && (
             <OwnerOrdersTab
               orderId={orderParam}
-              backLabel={fromDashboard ? "Dasbor" : "Pesanan"}
+              backLabel={fromDashboard ? "Dashboard" : "Pesanan"}
               onOpenOrder={(id) => handleInspectOrder(id, fromDashboard ? "dasbor" : "pesanan")}
               onCloseOrder={closeOrder}
               onChanged={loadDashboard}
@@ -449,7 +448,7 @@ export default function OwnerDashboard() {
             <>
               <div className="mb-6">
                 <h1 tabIndex={-1} className="text-heading font-bold text-navy focus:outline-none lg:text-2xl">
-                  Dasbor
+                  Dashboard
                 </h1>
                 <p className="mt-0.5 text-meta lg:text-meta-d">{todayText}</p>
               </div>
@@ -457,12 +456,12 @@ export default function OwnerDashboard() {
               {dashFailed && !dashboard ? (
                 <div className="card p-4">
                   <LoadError
-                    text="Data dasbor gagal dimuat, jadi pesanan yang perlu diverifikasi belum bisa ditampilkan."
+                    text="Data dashboard gagal dimuat, jadi pesanan yang perlu diverifikasi belum bisa ditampilkan."
                     onRetry={loadDashboard}
                   />
                 </div>
               ) : !dashboard ? (
-                <div aria-busy="true" aria-label="Memuat dasbor" className="space-y-6">
+                <div aria-busy="true" aria-label="Memuat dashboard" className="space-y-6">
                   <div className="h-40 rounded-card shadow-soft skeleton" />
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <div className="h-56 rounded-card shadow-soft skeleton" />
