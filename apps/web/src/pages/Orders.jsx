@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { ChevronRight } from "lucide-react";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 import { useApi } from "../lib/useApi.js";
 import { formatRupiah, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
@@ -74,7 +74,7 @@ export default function Orders() {
         ) : loading && !data ? (
           <div className="space-y-3.5">
             {Array.from({ length: 3 }, (_, i) => (
-              <div key={i} className="h-28 animate-pulse rounded-3xl bg-white p-5 shadow-xs" />
+              <div key={i} className="h-28 rounded-3xl skeleton p-5 shadow-xs" />
             ))}
           </div>
         ) : items.length === 0 ? (
@@ -92,13 +92,14 @@ export default function Orders() {
           </EmptyState>
         ) : (
           <div className="space-y-3.5">
-            {items.map((order) => {
+            {items.map((order, idx) => {
               const badge = STATUS_BADGE[order.status] ?? { cls: "bg-slate-100 text-navy", label: order.status };
               const needsPayment = order.status === "awaiting_payment";
               return (
                 <div
                   key={order.id}
-                  className="rounded-3xl bg-white p-5 shadow-xs transition hover:shadow-sm"
+                  className="step-in rounded-3xl bg-white p-5 shadow-xs transition hover:shadow-sm"
+                  style={{ "--delay": `${Math.min(idx, 8) * 40}ms` }}
                 >
                   <Link to={`/pesanan/${order.id}`} className="block">
                     <div className="flex items-center justify-between gap-2">

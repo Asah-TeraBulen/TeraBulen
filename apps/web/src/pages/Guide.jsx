@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useAuth } from '../lib/auth.jsx'
+import { useAuth } from '../lib/auth.js'
 import { useApi } from '../lib/useApi.js'
 import { formatPhone, formatRupiah } from '../lib/format.js'
+import { reveal } from '../lib/motion.js'
 
 // Panduan di dalam website, ringkasan dari docs/user-guide/README.md. Ubah keduanya bersamaan.
 const BUYER = [
@@ -175,7 +176,7 @@ export default function Guide() {
         </>
       )}
 
-      <section className="card p-5 lg:p-6">
+      <section ref={reveal} className="card p-5 lg:p-6">
         <h2 className="text-title font-bold">Kalau ada masalah</h2>
         <ul className="mt-3 flex list-disc flex-col gap-2 pl-5">
           <li>
@@ -205,7 +206,7 @@ export default function Guide() {
 
 function Section({ n, title, steps, vars }) {
   return (
-    <section className="card p-5 lg:p-6">
+    <section ref={reveal} className="card p-5 lg:p-6">
       <h2 className="text-title font-bold">
         {n}. {title}
       </h2>

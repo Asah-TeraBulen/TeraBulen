@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useOutletContext, useParams } from "react-router";
 import { Check, Image as ImageIcon, MessageCircle, Store } from "lucide-react";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 import { useApi } from "../lib/useApi.js";
 import { formatRupiah, hoursToday, REJECT_TEXT } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
@@ -55,7 +55,7 @@ export default function OrderStatus() {
   if (loading && !order) {
     return (
       <div className="page py-10">
-        <div className="h-96 animate-pulse rounded-3xl bg-white p-6 shadow-xs" />
+        <div className="h-96 rounded-3xl skeleton p-6 shadow-xs" />
       </div>
     );
   }
@@ -147,13 +147,15 @@ export default function OrderStatus() {
                   return (
                     <div
                       key={step.step}
-                      className="relative flex gap-4 pb-6 last:pb-0"
+                      className="step-in relative flex gap-4 pb-6 last:pb-0"
+                      style={{ "--delay": `${idx * 80}ms` }}
                     >
                       {!isLast && (
                         <span
                           className={`absolute top-7 left-3.5 h-full w-0.5 -translate-x-1/2 ${
-                            done ? "bg-emerald-500" : "bg-line"
+                            done ? "line-grow bg-emerald-500" : "bg-line"
                           }`}
+                          style={done ? { "--delay": `${150 + idx * 120}ms` } : undefined}
                         />
                       )}
 

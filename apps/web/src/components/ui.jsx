@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
+import { ToastContext } from './toast.js'
 
 const BUTTON = { primary: 'btn-primary', secondary: 'btn-secondary', danger: 'btn-danger' }
 
@@ -64,7 +65,6 @@ export function StockBadge({ status, stock }) {
 }
 
 // C-14: satu kalimat hasil aksi, hilang sendiri setelah 2 detik. Error tetap tampil sampai ditutup.
-const ToastContext = createContext(() => {})
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null)
@@ -85,7 +85,7 @@ export function ToastProvider({ children }) {
           <div
             key={toast.key}
             role={toast.error ? 'alert' : undefined}
-            className={`flex w-full max-w-[358px] items-start gap-3 rounded-field px-4 py-3 shadow-soft lg:w-[400px] lg:max-w-none ${toast.error ? 'pointer-events-auto border border-bad bg-bad-tint text-bad' : 'bg-navy text-white'}`}
+            className={`flex w-full max-w-[358px] items-start gap-3 rounded-field px-4 py-3 shadow-soft transition-[opacity,translate] duration-200 ease-out starting:-translate-y-2 starting:opacity-0 lg:w-[400px] lg:starting:translate-y-2 lg:max-w-none ${toast.error ? 'pointer-events-auto border border-bad bg-bad-tint text-bad' : 'bg-navy text-white'}`}
           >
             <p className="flex-1">{toast.text}</p>
             {toast.error && (
@@ -98,8 +98,4 @@ export function ToastProvider({ children }) {
       </div>
     </ToastContext.Provider>
   )
-}
-
-export function useToast() {
-  return useContext(ToastContext)
 }

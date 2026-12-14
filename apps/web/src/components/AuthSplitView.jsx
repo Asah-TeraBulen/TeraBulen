@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   ArrowLeft,
@@ -12,8 +12,8 @@ import {
   Store,
   User,
 } from "lucide-react";
-import { useToast } from "./ui.jsx";
-import { useAuth } from "../lib/auth.jsx";
+import { useToast } from "./toast.js";
+import { useAuth } from "../lib/auth.js";
 import { formatPhone } from "../lib/format.js";
 import { useApi } from "../lib/useApi.js";
 
@@ -51,11 +51,6 @@ export default function AuthSplitView({ initialMode = "login" }) {
 
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    setMode(initialMode);
-    setError(null);
-  }, [initialMode]);
 
   function switchTab(nextMode) {
     setMode(nextMode);
@@ -200,7 +195,7 @@ export default function AuthSplitView({ initialMode = "login" }) {
 
             {/* FORM MASUK */}
             {mode === "login" && (
-              <form onSubmit={handleLogin} className="mt-5 space-y-4">
+              <form onSubmit={handleLogin} className="mt-5 space-y-4 transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0">
                 <div>
                   <label className="mb-1.5 block text-xs font-bold text-[#2D2A2E]">
                     Nomor HP atau email
@@ -302,7 +297,7 @@ export default function AuthSplitView({ initialMode = "login" }) {
 
             {/* FORM DAFTAR */}
             {mode === "register" && (
-              <form onSubmit={handleRegister} className="mt-5 space-y-3.5">
+              <form onSubmit={handleRegister} className="mt-5 space-y-3.5 transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0">
                 <div>
                   <label className="mb-1 block text-xs font-bold text-[#2D2A2E]">
                     Nama

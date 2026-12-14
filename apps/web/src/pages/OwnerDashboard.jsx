@@ -2,13 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Bell, ChevronRight, CircleHelp, LayoutGrid, LogOut, User, Package, ReceiptText, Store } from "lucide-react";
 import { api } from "../lib/api.js";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 import { formatRupiah } from "../lib/format.js";
 import OwnerOrdersTab from "../components/owner/OwnerOrdersTab.jsx";
 import OwnerProductsTab from "../components/owner/OwnerProductsTab.jsx";
 import OwnerShopsTab from "../components/owner/OwnerShopsTab.jsx";
-import { actionError, FULFILLMENT_LABELS, LoadError } from "../components/owner/shared.jsx";
-import { Badge, useToast } from "../components/ui.jsx";
+import { LoadError } from "../components/owner/shared.jsx";
+import { actionError, FULFILLMENT_LABELS } from "../components/owner/helpers.js";
+import { Badge } from "../components/ui.jsx";
+import { useToast } from "../components/toast.js";
+import { useBump } from "../lib/motion.js";
 
 const BASE_TITLE = "Tera Bulen";
 const TABS = ["dasbor", "pesanan", "produk", "warung"];
@@ -76,25 +79,26 @@ export default function OwnerDashboard() {
   });
   const [notifications, setNotifications] = useState([]);
 
-  const loadDashboard = useCallback(async () => {
-    try {
-      const [dash, counts] = await Promise.all([api("/admin/dashboard"), api("/admin/notifications/count")]);
-      setDashboard(dash);
-      setNotifCount(counts);
-      setDashFailed(false);
-      setUpdatedAt(new Date());
-    } catch {
-      setDashFailed(true);
-    }
-  }, []);
+  const loadDashboard = useCallback(
+    () =>
+      Promise.all([api("/admin/dashboard"), api("/admin/notifications/count")]).then(
+        ([dash, counts]) => {
+          setDashboard(dash);
+          setNotifCount(counts);
+          setDashFailed(false);
+          setUpdatedAt(new Date());
+        },
+        () => setDashFailed(true),
+      ),
+    [],
+  );
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      setNotifications(await api("/admin/notifications?limit=10"));
-    } catch {
-      // Daftar lama tetap tampil; lonceng tetap memakai hitungan terakhir.
-    }
-  }, []);
+  // Gagal: daftar lama tetap tampil; lonceng tetap memakai hitungan terakhir.
+  const loadNotifications = useCallback(
+    () =>
+      api("/admin/notifications?limit=10").then(setNotifications, () => {}),
+    [],
+  );
 
   useEffect(() => {
     loadDashboard();
@@ -269,11 +273,10 @@ export default function OwnerDashboard() {
                   <Icon size={18} aria-hidden />
                   {label}
                 </span>
-                {badge > 0 && (
-                  <span className="flex min-w-6 items-center justify-center rounded-full bg-navy px-1.5 text-meta-d font-bold text-white">
-                    {badge}
-                  </span>
-                )}
+                <NavBadge
+                  value={badge}
+                  className="flex min-w-6 items-center justify-center rounded-full bg-navy px-1.5 text-meta-d font-bold text-white"
+                />
               </button>
             );
           })}
@@ -460,10 +463,10 @@ export default function OwnerDashboard() {
                 </div>
               ) : !dashboard ? (
                 <div aria-busy="true" aria-label="Memuat dasbor" className="space-y-6">
-                  <div className="card h-40 animate-pulse" />
+                  <div className="h-40 rounded-card shadow-soft skeleton" />
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    <div className="card h-56 animate-pulse" />
-                    <div className="card h-56 animate-pulse" />
+                    <div className="h-56 rounded-card shadow-soft skeleton" />
+                    <div className="h-56 rounded-card shadow-soft skeleton" />
                   </div>
                 </div>
               ) : (
@@ -684,11 +687,10 @@ export default function OwnerDashboard() {
                 }`}
               >
                 <Icon size={20} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
-                {badge > 0 && (
-                  <span className="absolute -top-1 right-1 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-[12px] leading-4 font-bold text-white">
-                    {badge}
-                  </span>
-                )}
+                <NavBadge
+                  value={badge}
+                  className="absolute -top-1 right-1 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 text-[12px] leading-4 font-bold text-white"
+                />
               </span>
               <span className={active ? "font-bold text-navy" : "font-medium text-meta"}>{label}</span>
             </button>
@@ -696,5 +698,16 @@ export default function OwnerDashboard() {
         })}
       </nav>
     </div>
+  );
+}
+
+// Badge "perlu ditindak": melompat saat polling menemukan item baru.
+function NavBadge({ value, className }) {
+  const ref = useBump(value);
+  if (value <= 0) return null;
+  return (
+    <span ref={ref} className={className}>
+      {value}
+    </span>
   );
 }

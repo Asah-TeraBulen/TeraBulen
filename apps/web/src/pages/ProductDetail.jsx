@@ -3,12 +3,13 @@ import { Link, useOutletContext, useParams } from "react-router";
 import { ArrowLeft, Minus, Package, Plus, ShoppingBag } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
 import { addToCart } from "../lib/cart.js";
-import { useRequireBuyer } from "../lib/auth.jsx";
+import { useRequireBuyer } from "../lib/auth.js";
 import ConfirmAddDialog from "../components/ConfirmAddDialog.jsx";
 import PriceTag from "../components/PriceTag.jsx";
 import { formatRupiah, hoursToday } from "../lib/format.js";
 import EmptyState from "../components/EmptyState.jsx";
-import { Badge, StockBadge, useToast } from "../components/ui.jsx";
+import { Badge, StockBadge } from "../components/ui.jsx";
+import { useToast } from "../components/toast.js";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -23,7 +24,7 @@ export default function ProductDetail() {
     return (
       <div className="min-h-dvh bg-buyer py-6 lg:py-10">
         <div className="page">
-          <div className="h-96 animate-pulse rounded-3xl bg-white p-8 shadow-soft" />
+          <div className="h-96 rounded-3xl skeleton p-8 shadow-soft" />
         </div>
       </div>
     );

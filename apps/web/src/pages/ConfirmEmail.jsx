@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../lib/api.js'
-import { useAuth } from '../lib/auth.jsx'
+import { useAuth } from '../lib/auth.js'
 
 const RESULT = {
   ok: {
@@ -71,13 +71,13 @@ export default function ConfirmEmail() {
           </Link>
         )}
         {r && (
-          <>
+          <div className="step-in">
             <h1 className="mb-1.5 text-xl font-bold text-navy sm:text-2xl">{r.title}</h1>
             <p className="mb-6 text-xs leading-relaxed text-meta sm:text-sm">{r.text}</p>
             <Link to={r.to} className="btn-primary h-11 w-full justify-center rounded-full text-sm font-semibold">
               {r.action}
             </Link>
-          </>
+          </div>
         )}
       </div>
     </div>

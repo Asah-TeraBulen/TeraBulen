@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Image as ImageIcon, Maximize2, MessageCircle } from "lucide-react";
 import { api } from "../../lib/api.js";
 import { formatRupiah } from "../../lib/format.js";
-import { Badge, useToast } from "../ui.jsx";
-import { actionError, CloseButton, Dialog, FULFILLMENT_LABELS, LoadError, SHEET, StatusBadge, waLink } from "./shared.jsx";
+import { Badge } from "../ui.jsx";
+import { useToast } from "../toast.js";
+import { CloseButton, Dialog, LoadError, StatusBadge } from "./shared.jsx";
+import { actionError, FULFILLMENT_LABELS, SHEET, waLink } from "./helpers.js";
 
 const REJECT_REASONS = [
   { code: "amount_mismatch", label: "Nominal tidak sesuai" },
@@ -52,22 +54,27 @@ export default function OwnerOrderDetail({ orderId, backLabel = "Pesanan", onBac
   const [proofFailed, setProofFailed] = useState(false);
   const headingRef = useRef(null);
 
-  const load = useCallback(async () => {
+  const fetchOrder = useCallback(
+    () =>
+      api(`/admin/orders/${orderId}`).then(setOrder, (err) => {
+        setOrder(null);
+        setLoadError(err.status === 404 ? "notfound" : "failed");
+      }),
+    [orderId],
+  );
+
+  // Induk memberi key={orderId}, jadi state awal sudah bersih; effect cukup mengambil data.
+  useEffect(() => {
+    fetchOrder();
+  }, [fetchOrder]);
+
+  function load() {
     setLoadError(null);
     setNext(null);
     setProofShown(false);
     setProofFailed(false);
-    try {
-      setOrder(await api(`/admin/orders/${orderId}`));
-    } catch (err) {
-      setOrder(null);
-      setLoadError(err.status === 404 ? "notfound" : "failed");
-    }
-  }, [orderId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+    fetchOrder();
+  }
 
   // Pembaca layar dan keyboard mulai dari judul pesanan, bukan dari <body>.
   const loadedId = order?.id;
@@ -177,7 +184,7 @@ export default function OwnerOrderDetail({ orderId, backLabel = "Pesanan", onBac
   }
 
   if (!order) {
-    return <div aria-busy="true" aria-label="Memuat pesanan" className="card h-80 animate-pulse" />;
+    return <div aria-busy="true" aria-label="Memuat pesanan" className="h-80 rounded-card shadow-soft skeleton" />;
   }
 
   const nextAction = NEXT_ACTION_BUTTON[order.next_action];

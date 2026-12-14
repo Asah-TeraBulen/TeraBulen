@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { Field, StockBadge, ToastProvider, useToast } from './ui.jsx'
+import { Field, StockBadge, ToastProvider } from './ui.jsx'
+import { useToast } from './toast.js'
 
 afterEach(cleanup)
 

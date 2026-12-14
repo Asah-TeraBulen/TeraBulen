@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { MessageCircle, Plus, Send, Sparkles, X } from "lucide-react";
 import { api } from "../lib/api.js";
-import { useAuth, useRequireBuyer } from "../lib/auth.jsx";
+import { useAuth, useRequireBuyer } from "../lib/auth.js";
 import { addToCart } from "../lib/cart.js";
 import { formatRupiah } from "../lib/format.js";
-import { useToast } from "./ui.jsx";
+import { useToast } from "./toast.js";
 
 const QUICK_PROMPTS = [
   "Minyak goreng ready?",
@@ -161,7 +161,7 @@ export default function ChatbotWidget() {
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
+              className={`flex flex-col transition-[opacity,translate] duration-200 ease-out starting:opacity-0 starting:translate-y-1 ${msg.role === "user" ? "items-end" : "items-start"}`}
             >
               <div
                 className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-line ${

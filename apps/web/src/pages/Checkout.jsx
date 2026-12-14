@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Link,
   Navigate,
@@ -10,8 +10,8 @@ import { QrCode, Store, Truck } from "lucide-react";
 import { clearCart, getCart, shippingFor } from "../lib/cart.js";
 import { api } from "../lib/api.js";
 import { hoursToday } from "../lib/format.js";
-import { useToast } from "../components/ui.jsx";
-import { isOwner, useAuth } from "../lib/auth.jsx";
+import { useToast } from "../components/toast.js";
+import { isOwner, useAuth } from "../lib/auth.js";
 
 export default function Checkout() {
   const location = useLocation();
@@ -20,7 +20,7 @@ export default function Checkout() {
 
   const { user: savedUser } = useAuth();
   const { store } = useOutletContext();
-  const [items, setItems] = useState([]);
+  const [items] = useState(getCart);
   const [deliveryMethod, setDeliveryMethod] = useState(
     location.state?.deliveryMethod || "antar",
   );
@@ -34,22 +34,16 @@ export default function Checkout() {
   const [tooManyUnpaid, setTooManyUnpaid] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const cartItems = getCart();
-    // Pemilik tidak bisa berbelanja; /keranjang menampilkan penolakannya.
-    // Barang habis (stok 0) harus dihapus dulu di keranjang.
-    if (isOwner(savedUser) || cartItems.length === 0 || cartItems.some((i) => i.stock === 0)) {
-      navigate("/keranjang", { replace: true });
-      return;
-    }
-    setItems(cartItems);
-  }, [navigate, savedUser]);
-
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const shippingCost = shippingFor(subtotal, deliveryMethod, store);
   const grandTotal = shippingCost == null ? null : subtotal + shippingCost;
   const pickupHours = hoursToday(store?.opening_hours);
 
+  // Pemilik tidak bisa berbelanja; /keranjang menampilkan penolakannya.
+  // Barang habis (stok 0) harus dihapus dulu di keranjang.
+  if (isOwner(savedUser) || items.length === 0 || items.some((i) => i.stock === 0)) {
+    return <Navigate to="/keranjang" replace />;
+  }
   if (!savedUser) return <Navigate to="/masuk" replace />;
 
   // Koordinat dari GPS perangkat, lalu jaraknya dicek server; alamat tetap diketik pembeli.
@@ -194,7 +188,7 @@ export default function Checkout() {
             </section>
 
             {deliveryMethod === "antar" && (
-              <section className="rounded-3xl bg-white p-5 shadow-xs sm:p-6">
+              <section className="rounded-3xl bg-white p-5 shadow-xs transition-[opacity,translate] duration-200 ease-out starting:opacity-0 starting:-translate-y-1 sm:p-6">
                 <h2 className="mb-3 text-base font-bold text-navy">
                   Alamat antar
                 </h2>

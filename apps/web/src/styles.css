@@ -33,6 +33,11 @@
 
   --shadow-soft: 0 8px 24px rgb(24 36 61 / 0.08);
 
+  /* Easing gerak UI (rencana 2026-12-13-motion-ui). */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* HP dulu; varian -d dipakai di lg (desktop). */
   --text-body: 15px;
   --text-body--line-height: 22px;
@@ -59,14 +64,66 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-navy;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  /* Kurangi gerak: geser/skala langsung ke akhir, warna dan opacity tetap halus. */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
-      transition-duration: 0s !important;
+      transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, filter !important;
       animation-duration: 0s !important;
+      animation-delay: 0s !important;
     }
   }
+}
+
+/* Muncul saat digulir; class hanya dipasang oleh reveal() di lib/motion.js. */
+.reveal {
+  opacity: 0;
+  translate: 0 16px;
+  transition:
+    opacity 500ms var(--ease-out),
+    translate 500ms var(--ease-out);
+  transition-delay: var(--delay, 0ms);
+}
+.reveal.reveal-in {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* Pembukaan hero, sekali per muat halaman (Home.jsx). */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+.hero-in {
+  animation: hero-in 450ms var(--ease-out) var(--delay, 0ms) both;
+}
+
+/* Status pesanan: baris masuk berurutan, garis selesai tumbuh dari atas. */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes line-grow {
+  from {
+    scale: 1 0;
+  }
+}
+.step-in {
+  animation: step-in 400ms var(--ease-out) var(--delay, 0ms) both;
+}
+.line-grow {
+  transform-origin: top;
+  animation: line-grow 400ms var(--ease-out) var(--delay, 0ms) both;
 }
 
 /* Ilustrasi hero melayang pelan (H-2); dimatikan lewat motion-safe. */
@@ -87,7 +144,7 @@
 }
 
 @utility btn {
-  @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 whitespace-nowrap transition-[background-color,scale] duration-150 active:scale-[.97] disabled:pointer-events-none disabled:opacity-50 lg:h-9 lg:px-4;
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 whitespace-nowrap transition-[background-color,scale] duration-150 ease-out active:scale-[.97] disabled:pointer-events-none disabled:opacity-50 lg:h-9 lg:px-4;
 }
 
 /* Rose hanya untuk isi tombol aksi. Teks putih di atas rose wajib Bold. */
@@ -117,6 +174,32 @@
 
 @utility card {
   @apply rounded-card bg-white shadow-soft;
+}
+
+/* Bidang pemuatan: pink-soft dengan sapuan putih; diam saat reduced motion. */
+@keyframes shimmer {
+  to {
+    translate: 100% 0;
+  }
+}
+
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-pink-soft);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    translate: -100% 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shimmer 1.6s var(--ease-in-out) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      display: none;
+    }
+  }
 }
 
 @utility page {

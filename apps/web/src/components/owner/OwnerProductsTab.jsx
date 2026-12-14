@@ -1,23 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, ChevronRight, Plus, Upload } from "lucide-react";
 import { api } from "../../lib/api.js";
+import { useApi } from "../../lib/useApi.js";
 import { formatRupiah } from "../../lib/format.js";
-import { Badge, useToast } from "../ui.jsx";
-import {
-  actionError,
-  CloseButton,
-  Dialog,
-  FIELD,
-  FormRow,
-  LoadError,
-  Pager,
-  SearchInput,
-  Segmented,
-  SHEET,
-  UNIT_LABELS,
-  useListParams,
-  useSearchParam,
-} from "./shared.jsx";
+import { Badge } from "../ui.jsx";
+import { useToast } from "../toast.js";
+import { CloseButton, Dialog, FormRow, LoadError, Pager, SearchInput, Segmented } from "./shared.jsx";
+import { actionError, FIELD, SHEET, UNIT_LABELS, useListParams, useSearchParam } from "./helpers.js";
 
 const PAGE_SIZE = 10;
 
@@ -87,9 +76,10 @@ function StockText({ prod }) {
   );
 }
 
+const EMPTY_LIST = { items: [], total: 0 };
+
 export default function OwnerProductsTab({ onChanged, initialProduct = null, onInitialProductOpened }) {
   const toast = useToast();
-  const [data, setData] = useState({ items: [], total: 0 });
   const [categories, setCategories] = useState([]);
   const [params, update] = useListParams({
     q: "",
@@ -103,14 +93,27 @@ export default function OwnerProductsTab({ onChanged, initialProduct = null, onI
   const visibility = VISIBILITY.some((v) => v.id === params.tampil) ? params.tampil : "active";
   const onlyLow = params.menipis === "1";
   const page = Math.max(1, Number(params.hal) || 1);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const qs = new URLSearchParams({
+    active: visibility,
+    page: String(page),
+    limit: String(PAGE_SIZE),
+  });
+  if (query) qs.set("q", query);
+  if (selectedCat) qs.set("category", selectedCat);
+  if (onlyLow) qs.set("low_stock", "true");
+  const list = useApi(`/admin/products?${qs}`);
+  const data = list.data ?? EMPTY_LIST;
+  const { loading, reload: load } = list;
+  const failed = Boolean(list.error);
   const [saving, setSaving] = useState(false);
 
-  const [editingProduct, setEditingProduct] = useState(null);
+  // "Ubah stok" dari dasbor membuka panel produk itu langsung. Tab dipasang ulang setiap kali dibuka dari dasbor.
+  const [editingProduct, setEditingProduct] = useState(() =>
+    initialProduct ? { ...toForm(initialProduct), focusStock: true } : null,
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const startRef = useRef("");
+  const startRef = useRef(initialProduct ? snapshot(toForm(initialProduct)) : "");
   const [imageFile, setImageFile] = useState(null);
 
   useEffect(() => {
@@ -119,14 +122,8 @@ export default function OwnerProductsTab({ onChanged, initialProduct = null, onI
       .catch(() => {});
   }, []);
 
-  // "Ubah stok" dari dasbor membuka panel produk itu langsung.
   useEffect(() => {
-    if (!initialProduct) return;
-    setImageFile(null);
-    const form = toForm(initialProduct);
-    startRef.current = snapshot(form);
-    setEditingProduct({ ...form, focusStock: true });
-    onInitialProductOpened?.();
+    if (initialProduct) onInitialProductOpened?.();
   }, [initialProduct, onInitialProductOpened]);
 
   // "Ubah stok": langsung ke field stok, bukan ke field pertama di panel.
@@ -145,29 +142,6 @@ export default function OwnerProductsTab({ onChanged, initialProduct = null, onI
     });
     return () => cancelAnimationFrame(id);
   }, [focusStock]);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const qs = new URLSearchParams({
-        active: visibility,
-        page: String(page),
-        limit: String(PAGE_SIZE),
-      });
-      if (query) qs.set("q", query);
-      if (selectedCat) qs.set("category", selectedCat);
-      if (onlyLow) qs.set("low_stock", "true");
-      setData(await api(`/admin/products?${qs}`));
-    } catch {
-      setFailed(true);
-    }
-    setLoading(false);
-  }, [page, query, selectedCat, onlyLow, visibility]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   function openEditPanel(product = null) {
     setImageFile(null);

@@ -22,10 +22,11 @@ import {
   X,
 } from "lucide-react";
 import { useApi } from "../lib/useApi.js";
-import { isOwner, OWNER_SHOP_BLOCKED, useAuth } from "../lib/auth.jsx";
-import { useToast } from "./ui.jsx";
+import { isOwner, OWNER_SHOP_BLOCKED, useAuth } from "../lib/auth.js";
+import { useToast } from "./toast.js";
 import { formatPhone, hoursToday } from "../lib/format.js";
 import ChatbotWidget from "./ChatbotWidget.jsx";
+import { useBump } from "../lib/motion.js";
 
 export default function Layout() {
   const store = useApi("/store");
@@ -74,6 +75,7 @@ function useCartCount() {
 function Header({ user, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const cartCount = useCartCount();
+  const badgeRef = useBump(cartCount);
   const blockOwnerCart = useBlockOwnerCart(user);
   const initial = user?.name ? user.name.charAt(0).toUpperCase() : "A";
 
@@ -123,7 +125,7 @@ function Header({ user, onLogout }) {
         >
           <ShoppingCart size={18} aria-hidden />
           {cartCount > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
+            <span ref={badgeRef} className="absolute -top-1.5 -right-1.5 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
               {cartCount}
             </span>
           )}
@@ -145,7 +147,7 @@ function Header({ user, onLogout }) {
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-2xl border border-line bg-white p-2 shadow-lg">
+              <div className="absolute right-0 mt-2 w-48 origin-top-right rounded-2xl border border-line bg-white p-2 shadow-lg transition-[opacity,scale] duration-150 ease-out starting:scale-[.97] starting:opacity-0">
                 <div className="border-b border-line px-3 py-2">
                   <p className="truncate text-xs font-bold text-navy">
                     {user.name}
@@ -220,9 +222,14 @@ function SearchBox() {
   const onCatalog = pathname === "/katalog";
   const urlQ = onCatalog ? (params.get("q") ?? "") : "";
   const [text, setText] = useState(urlQ);
+  const [syncedQ, setSyncedQ] = useState(urlQ);
   const timer = useRef();
 
-  useEffect(() => setText(urlQ), [urlQ]);
+  // Kata kunci di URL berubah (mis. tombol kembali): kolom ikut, diatur saat render supaya tidak render dua kali.
+  if (syncedQ !== urlQ) {
+    setSyncedQ(urlQ);
+    setText(urlQ);
+  }
 
   function go(value) {
     const next = new URLSearchParams(onCatalog ? params : undefined);
@@ -315,6 +322,7 @@ function BottomNav({ user }) {
 }
 
 function BottomLink({ to, end, icon: Icon, label, badge = 0, onClick }) {
+  const badgeRef = useBump(badge);
   return (
     <NavLink
       to={to}
@@ -329,7 +337,7 @@ function BottomLink({ to, end, icon: Icon, label, badge = 0, onClick }) {
           <span className={`relative flex h-7 w-12 items-center justify-center rounded-full ${isActive ? "bg-rose-tint" : ""}`}>
             <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
             {badge > 0 && (
-              <span aria-hidden className="absolute -top-1 right-0 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
+              <span ref={badgeRef} aria-hidden className="absolute -top-1 right-0 flex min-w-5 items-center justify-center rounded-full bg-navy px-1.5 py-0.5 text-[10px] font-bold text-white">
                 {badge}
               </span>
             )}

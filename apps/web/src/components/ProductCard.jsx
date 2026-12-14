@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Package, Plus } from "lucide-react";
 import { addToCart } from "../lib/cart.js";
-import { useRequireBuyer } from "../lib/auth.jsx";
-import { Badge, StockBadge, useToast } from "./ui.jsx";
+import { useRequireBuyer } from "../lib/auth.js";
+import { Badge, StockBadge } from "./ui.jsx";
+import { useToast } from "./toast.js";
 import ConfirmAddDialog from "./ConfirmAddDialog.jsx";
 import PriceTag from "./PriceTag.jsx";
 
@@ -54,7 +55,7 @@ export default function ProductCard({ product, eager = false, badge }) {
           onClick={ask}
           disabled={out}
           aria-label={`Tambah ${product.name} ke keranjang`}
-          className="absolute right-2 bottom-2 z-10 flex size-11 items-center justify-center rounded-full bg-rose text-white shadow-soft transition-[background-color,scale] hover:bg-rose-pressed active:scale-95 disabled:opacity-40 lg:size-9"
+          className="absolute right-2 bottom-2 z-10 flex size-11 items-center justify-center rounded-full bg-rose text-white shadow-soft transition-[background-color,scale] duration-150 ease-out hover:bg-rose-pressed active:scale-95 disabled:opacity-40 lg:size-9"
         >
           <Plus size={20} strokeWidth={2.5} aria-hidden />
         </button>
@@ -119,12 +120,12 @@ function ProductImage({ src, eager }) {
 export function ProductCardSkeleton() {
   return (
     <div className="card p-2" aria-hidden>
-      <div className="aspect-square rounded-photo bg-pink-soft" />
+      <div className="aspect-square rounded-photo skeleton" />
       <div className="space-y-2 px-1 pt-2 pb-1">
-        <div className="h-5 w-1/2 rounded bg-pink-soft" />
-        <div className="h-4 w-4/5 rounded bg-pink-soft" />
-        <div className="h-3 w-1/3 rounded bg-pink-soft" />
-        <div className="h-5 w-16 rounded-full bg-pink-soft" />
+        <div className="h-5 w-1/2 rounded skeleton" />
+        <div className="h-4 w-4/5 rounded skeleton" />
+        <div className="h-3 w-1/3 rounded skeleton" />
+        <div className="h-5 w-16 rounded-full skeleton" />
       </div>
     </div>
   );

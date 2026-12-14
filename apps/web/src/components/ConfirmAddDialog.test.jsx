@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { AuthContext, OWNER_SHOP_BLOCKED } from '../lib/auth.jsx'
+import { AuthContext, OWNER_SHOP_BLOCKED } from '../lib/auth.js'
 import { getCart } from '../lib/cart.js'
 import { formatRupiah } from '../lib/format.js'
 import { ToastProvider } from './ui.jsx'

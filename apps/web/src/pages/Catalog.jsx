@@ -78,13 +78,14 @@ export default function Catalog() {
 // Halaman 1 diganti saat filter berubah; "Tampilkan lebih banyak" menambah halaman berikutnya.
 function useProducts(query) {
   const [state, setState] = useState({ query, page: 1, items: [], total: 0, loaded: false })
-  const [status, setStatus] = useState({ loading: true, error: null })
   const [attempt, setAttempt] = useState(0)
   const page = state.query === query ? state.page : 1
+  // Status dicatat per kunci permintaan; kunci baru berarti sedang memuat.
+  const key = `${query}|${page}|${attempt}`
+  const [status, setStatus] = useState({ key: null, error: null })
 
   useEffect(() => {
     const ac = new AbortController()
-    setStatus({ loading: true, error: null })
     api(`/products?${query}&page=${page}&limit=${PAGE_SIZE}`, { signal: ac.signal }).then(
       (data) => {
         setState((s) => ({
@@ -94,15 +95,17 @@ function useProducts(query) {
           total: data.total,
           loaded: true,
         }))
-        setStatus({ loading: false, error: null })
+        setStatus({ key, error: null })
       },
-      (error) => !ac.signal.aborted && setStatus({ loading: false, error }),
+      (error) => !ac.signal.aborted && setStatus({ key, error }),
     )
     return () => ac.abort()
-  }, [query, page, attempt])
+  }, [query, page, key])
 
+  const loading = status.key !== key
   return {
-    ...status,
+    loading,
+    error: loading ? null : status.error,
     data: state.loaded ? state : null,
     page,
     loadMore: () => setState((s) => ({ ...s, query, page: page + 1 })),
@@ -160,9 +163,16 @@ function Results({ products, filters, filterCount, onClearFilters }) {
         className={`mt-4 grid grid-cols-2 gap-3 transition-opacity md:grid-cols-3 lg:mt-0 lg:grid-cols-4 lg:gap-4 ${refreshing ? 'opacity-60' : ''}`}
         aria-busy={refreshing}
       >
-        {data.items.map((p, i) => (
-          <ProductCard key={p.id} product={p} eager={i < 4} />
-        ))}
+        {data.items.map((p, i) =>
+          // Hanya kartu dari "Tampilkan lebih banyak" yang memudar; halaman pertama langsung tampil.
+          i < PAGE_SIZE ? (
+            <ProductCard key={p.id} product={p} eager={i < 4} />
+          ) : (
+            <div key={p.id} className="transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0">
+              <ProductCard product={p} />
+            </div>
+          ),
+        )}
       </div>
       {data.items.length < data.total && (
         <div className="mt-6 flex flex-col items-stretch gap-2 text-center lg:items-center">

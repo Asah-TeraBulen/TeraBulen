@@ -1,5 +1,5 @@
 import { Navigate } from "react-router";
-import { useAuth } from "../lib/auth.jsx";
+import { useAuth } from "../lib/auth.js";
 
 // Hanya tampilan; data pemilik tetap dijaga API (requireOwner).
 export default function ProtectedOwnerRoute({ children }) {

@@ -1,18 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { api } from "../../lib/api.js";
+import { useApi } from "../../lib/useApi.js";
 import { formatRupiah } from "../../lib/format.js";
 import OwnerOrderDetail from "./OwnerOrderDetail.jsx";
-import {
-  FULFILLMENT_LABELS,
-  LoadError,
-  Pager,
-  SearchInput,
-  Segmented,
-  StatusBadge,
-  useListParams,
-  useSearchParam,
-} from "./shared.jsx";
+import { LoadError, Pager, SearchInput, Segmented, StatusBadge } from "./shared.jsx";
+import { FULFILLMENT_LABELS, useListParams, useSearchParam } from "./helpers.js";
 
 const PAGE_SIZE = 10;
 
@@ -25,6 +16,8 @@ function formatTime(iso) {
   }).format(new Date(iso));
 }
 
+const EMPTY_LIST = { items: [], total: 0, counts: {} };
+
 // Pesanan yang dibuka disimpan di URL oleh induknya (?order=), jadi tombol kembali HP dan muat ulang tetap di tempat.
 export default function OwnerOrdersTab({ orderId = null, backLabel = "Pesanan", onOpenOrder, onCloseOrder, onChanged }) {
   const [params, update] = useListParams({ status: "all", q: "" });
@@ -32,30 +25,16 @@ export default function OwnerOrdersTab({ orderId = null, backLabel = "Pesanan", 
   const filterTab = params.status;
   const query = params.q;
   const page = Math.max(1, Number(params.hal) || 1);
-  const [data, setData] = useState({ items: [], total: 0, counts: {} });
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setFailed(false);
-    try {
-      const qs = new URLSearchParams({
-        status: filterTab,
-        page: String(page),
-        limit: String(PAGE_SIZE),
-      });
-      if (query) qs.set("q", query);
-      setData(await api(`/admin/orders?${qs}`));
-    } catch {
-      setFailed(true);
-    }
-    setLoading(false);
-  }, [filterTab, page, query]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
+  const qs = new URLSearchParams({
+    status: filterTab,
+    page: String(page),
+    limit: String(PAGE_SIZE),
+  });
+  if (query) qs.set("q", query);
+  const list = useApi(`/admin/orders?${qs}`);
+  const data = list.data ?? EMPTY_LIST;
+  const { loading, reload: load } = list;
+  const failed = Boolean(list.error);
 
   if (orderId) {
     return (
