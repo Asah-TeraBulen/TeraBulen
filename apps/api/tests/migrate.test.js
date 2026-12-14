@@ -60,4 +60,25 @@ describe('migrator', () => {
       runMigrations({ connectionString: 'postgres://u:p@db.contoh.supabase.co:5432/postgres' }),
     ).rejects.toThrow(/non-lokal/)
   })
+
+  test('berkas yang gagal dibatalkan dan tidak dicatat; berkas sebelumnya tetap tercatat', async () => {
+    const dir = await makeTempMigrations({
+      '001_ok.sql': 'create table _mig_test_a (id int);',
+      '002_bad.sql': 'create table _mig_test_b (id int); select 1 / 0;',
+    })
+    await expect(runMigrations({ connectionString: URL_DB, migrationsDir: dir })).rejects.toThrow(/002_bad\.sql/)
+    const client = new pg.Client({ connectionString: URL_DB })
+    await client.connect()
+    try {
+      expect((await client.query('select filename from schema_migrations')).rows).toEqual([{ filename: '001_ok.sql' }])
+      expect((await client.query(`select to_regclass('_mig_test_b') as t`)).rows[0].t).toBeNull()
+    } finally {
+      await client.end()
+    }
+  })
+
+  test('baseline selain 3 digit ditolak', async () => {
+    const dir = await makeTempMigrations({})
+    await expect(runMigrations({ connectionString: URL_DB, migrationsDir: dir, baseline: '12' })).rejects.toThrow(/baseline/)
+  })
 })

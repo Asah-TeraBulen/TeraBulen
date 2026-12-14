@@ -38,9 +38,19 @@ export async function releaseStock(db, orderIds) {
   )
 }
 
-// Dipanggil saat data dibaca dan tiap menit dari server.js, supaya stok pesanan tak dibayar cepat kembali.
+const EXPIRE_THROTTLE_MS = 10_000
+let lastExpireAt = 0
+
+export function resetExpireThrottle() {
+  lastExpireAt = 0
+}
+
+// Jalur baca memanggil tanpa argumen dan di-throttle 10 detik; jalur tulis dan cron (server.js) memakai { force: true }.
 // Update yang sama dari dua transaksi hanya mengembalikan baris di salah satunya, jadi stok tidak dilepas dua kali.
-export async function expireOverdue() {
+// shortcut: throttle per proses; pindahkan ekspirasi ke pg_cron bila API berjalan lebih dari satu instance.
+export async function expireOverdue({ force = false } = {}) {
+  if (!force && Date.now() - lastExpireAt < EXPIRE_THROTTLE_MS) return
+  lastExpireAt = Date.now() // diisi sebelum await supaya request bersamaan dalam jendela yang sama ikut terlewati
   await tx(async (db) => {
     const { rows } = await db.query(
       `update orders set status = 'expired' where status = 'awaiting_payment' and pay_before <= now() returning id, pay_before`,

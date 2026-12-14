@@ -2,6 +2,7 @@ import request from 'supertest'
 import { beforeEach, describe, expect, test } from 'vitest'
 import { createApp } from '../src/app.js'
 import { query } from '../src/config/db.js'
+import { expireOverdue, resetExpireThrottle } from '../src/services/orders.js'
 import { makeProduct, makeUser, tokenFor } from './helpers.js'
 
 const api = () => request(createApp())
@@ -74,7 +75,8 @@ describe('POST /orders', () => {
       ['completed', 'upcoming'],
     ])
     const { rows } = await query('select (select stock from products where id = $1) stock, (select type from notifications) n', [a.id])
-    expect(rows[0]).toEqual({ stock: 8, n: 'new_order' })
+    // Sejak migrasi 013 notifikasi new_order baru dibuat saat bukti bayar diunggah (lihat admin-dashboard.test.js).
+    expect(rows[0]).toEqual({ stock: 8, n: null })
   })
 
   test('ambil di toko: tanpa ongkir dan tanpa alamat; akun warung memakai harga warung', async () => {
@@ -148,6 +150,7 @@ describe('membaca pesanan', () => {
     await create(await makeUser(), pickup([{ product_id: p.id, qty: 2 }]))
     expect(await stockOf(p.id)).toBe(3)
     await query(`update orders set pay_before = now() - interval '1 minute'`)
+    resetExpireThrottle()
     const validate = () => api().post('/api/v1/cart/validate').send({ items: [{ product_id: p.id, qty: 1 }] })
     await Promise.all([validate(), validate()])
     expect(await stockOf(p.id)).toBe(5)
@@ -159,6 +162,7 @@ describe('membaca pesanan', () => {
     const p = await makeProduct()
     const r = await create(user, pickup([{ product_id: p.id, qty: 1 }]))
     await query(`update orders set pay_before = now() - interval '1 minute'`)
+    resetExpireThrottle()
     const got = await api().get(`/api/v1/orders/${r.body.id}`).set(as(user))
     expect(got.body.status).toBe('expired')
     expect(got.body.timeline.map((s) => s.state)).toEqual(['done', 'upcoming', 'upcoming', 'upcoming', 'upcoming', 'upcoming'])
@@ -230,5 +234,30 @@ describe('batas pesanan belum dibayar', () => {
     for (let i = 0; i < 2; i++) await create(user, pickup([{ product_id: p.id, qty: 1 }]))
     const results = await Promise.all(Array.from({ length: 4 }, () => create(user, pickup([{ product_id: p.id, qty: 1 }]))))
     expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409])
+  })
+})
+
+describe('throttle ekspirasi', () => {
+  test('jalur baca dalam 10 detik setelah ekspirasi dilewati; jalur tulis (force) tetap mengekspirasi', async () => {
+    const user = await makeUser()
+    const p = await makeProduct({ stock: 5 })
+    const r = await create(user, pickup([{ product_id: p.id, qty: 2 }])) // checkout memakai force, jadi jendela 10 detik baru dimulai
+    await query(`update orders set pay_before = now() - interval '1 minute'`)
+    const read = await api().get(`/api/v1/orders/${r.body.id}`).set(as(user))
+    expect(read.body.status).toBe('awaiting_payment')
+    expect(await stockOf(p.id)).toBe(3)
+    const cancel = await api().post(`/api/v1/orders/${r.body.id}/cancel`).set(as(user))
+    expect(cancel.status).toBe(409) // force mengekspirasi pesanan lebih dulu, jadi tidak bisa dibatalkan lagi
+    expect(cancel.body.error.code).toBe('INVALID_STATUS')
+    expect(await stockOf(p.id)).toBe(5)
+  })
+
+  test('dua ekspirasi paksa bersamaan tidak mengembalikan stok dua kali', async () => {
+    const p = await makeProduct({ stock: 5 })
+    await create(await makeUser(), pickup([{ product_id: p.id, qty: 2 }]))
+    await query(`update orders set pay_before = now() - interval '1 minute'`)
+    await Promise.all([expireOverdue({ force: true }), expireOverdue({ force: true })])
+    expect(await stockOf(p.id)).toBe(5)
+    expect((await query(`select count(*)::int as n from order_events where status = 'expired'`)).rows[0].n).toBe(1)
   })
 })
