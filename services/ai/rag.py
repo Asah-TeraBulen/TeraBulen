@@ -305,16 +305,11 @@ df_rag["deskripsi_produk"] = (
 )
 
 
-# 4.6 Memastikan seluruh produk memiliki deskripsi
-if df_rag["deskripsi_produk"].isna().any():
-    produk_belum_ada = df_rag.loc[
-        df_rag["deskripsi_produk"].isna(),
-        "nama_item"
-    ].tolist()
-
-    raise ValueError(
-        f"Deskripsi belum tersedia untuk produk: {produk_belum_ada}"
-    )
+# 4.6 Produk baru yang belum punya deskripsi manual diberi deskripsi dari kategorinya.
+# Sengaja hanya menyebut kategori: fungsi produk tidak boleh dikarang.
+df_rag["deskripsi_produk"] = df_rag["deskripsi_produk"].fillna(
+    "Produk dalam kategori " + df_rag["kategori"] + "."
+)
 
 
 # 4.7 Membentuk dokumen semantik
