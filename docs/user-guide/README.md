@@ -137,8 +137,8 @@ Website mengirim email ke pemilik (bukti bayar masuk, pengajuan akun warung) dan
    - `WEB_ORIGIN=` domain produksi
 4. Render menjalankan ulang API otomatis setelah env disimpan. Tunggu sampai statusnya **Live**.
 5. `OWNER_NOTIFY_EMAIL` harus berformat alamat saja dan `SMTP_PORT` harus angka. Kalau situs error setelah mengubah env, cek nilai ini dulu.
-6. Sebelum deploy kode ini, migrasi `database/migrations/006_user_email.sql` harus sudah dijalankan di Supabase. Kalau belum, login dan daftar gagal.
-   Migrasi `database/migrations/007_email_verification.sql` juga harus dijalankan sebelum deploy. Kalau belum, semua login, daftar, dan halaman akun gagal.
+6. Sebelum deploy kode ini, migrasi `database/migrations/004_user_email.sql` harus sudah dijalankan di Supabase. Kalau belum, login dan daftar gagal.
+   Migrasi `database/migrations/005_email_verification.sql` juga harus dijalankan sebelum deploy. Kalau belum, semua login, daftar, dan halaman akun gagal.
 7. Batas Gmail sekitar 500 penerima per hari, cukup untuk skala toko ini.
 
 ## Kalau ada masalah

@@ -2,7 +2,7 @@
 
 Proyek Capstone Asah 2026 · Dicoding × GoTo · Tim A26-CS075
 
-Grosir Tera Bulen adalah toko sembako grosir dan eceran di Cibiru, Bandung. Pembeli biasanya memesan lewat WhatsApp atau datang langsung ke toko. Untuk mengetahui harga dan stok, mereka perlu menunggu balasan pemilik. Pemilik juga harus mencocokkan bukti pembayaran dengan pesanan satu per satu.
+Grosir Tera Bulen adalah toko sembako grosir dan eceran di Cibiru, Bandung. Pembeli biasanya datang langsung ke toko untuk mengetahui harga dan stok.
 
 Melalui website ini, pembeli bisa memeriksa stok, memilih barang, dan memesan dari rumah. Pemilik dapat memeriksa bukti bayar langsung dari pesanan yang bersangkutan.
 
@@ -34,13 +34,13 @@ Mulai dari [panduan pengembangan web dan API](apps/README.md). Panduan ini menca
 
 ## Struktur repository
 
-| Folder | Isi |
-|---|---|
-| [apps/](apps/) | Website pembeli, dasbor pemilik, dan API utama |
-| [services/ai/](services/ai/README.md) | Layanan chatbot dan panduan menjalankannya |
-| [database/](database/README.md) | Migrasi PostgreSQL, data awal, dan panduan pengisian database |
-| [data/](data/) | [Katalog](data/synthetic/katalog_produk_terabulen.csv) dan [transaksi sintetis](data/synthetic/transaksi_penjualan_terabulen.csv) dari tim Data Science beserta [kamus data](data/dictionary/kamus_data.md) |
-| [docs/](docs/) | Dokumentasi API, pengujian, dan panduan pengguna |
+| Folder                                | Isi                                                                                                                                                                                                         |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [apps/](apps/)                        | Website pembeli, dasbor pemilik, dan API utama                                                                                                                                                              |
+| [services/ai/](services/ai/README.md) | Layanan chatbot dan panduan menjalankannya                                                                                                                                                                  |
+| [database/](database/README.md)       | Migrasi PostgreSQL, data awal, dan panduan pengisian database                                                                                                                                               |
+| [data/](data/)                        | [Katalog](data/synthetic/katalog_produk_terabulen.csv) dan [transaksi sintetis](data/synthetic/transaksi_penjualan_terabulen.csv) dari tim Data Science beserta [kamus data](data/dictionary/kamus_data.md) |
+| [docs/](docs/)                        | Dokumentasi API, pengujian, dan panduan pengguna                                                                                                                                                            |
 
 ## Dokumentasi
 
@@ -50,10 +50,8 @@ Mulai dari [panduan pengembangan web dan API](apps/README.md). Panduan ini menca
 
 ## Tim A26-CS075
 
-| Peran | Anggota | Tanggung jawab |
-|---|---|---|
-| AI Full-Stack | Abdul Karim, Damar Alam, Diah Khairunnisa Maula | Web, API, database, dan deployment |
-| Data Science | Dimas Raditya Putra Handoko | Data sintetis dan analitik |
-| AI Engineer | Aulia Safarina Dwi Rahayu, Faiz Abdullah Fawaz | Layanan chatbot dan pengolahan pesan pesanan |
-
-Kontributor repository di GitHub meliputi `aabdlkarm`, `amay29`, `auliasdr24`, `faizabdullah12`, dan `lockatmee`.
+| Peran         | Anggota                                         | Tanggung jawab                               |
+| ------------- | ----------------------------------------------- | -------------------------------------------- |
+| AI Full-Stack | Abdul Karim, Damar Alam, Diah Khairunnisa Maula | Web, API, database, dan deployment           |
+| Data Science  | Dimas Raditya Putra Handoko                     | Data sintetis dan analitik                   |
+| AI Engineer   | Aulia Safarina Dwi Rahayu, Faiz Abdullah Fawaz  | Layanan chatbot dan pengolahan pesan pesanan |

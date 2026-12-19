@@ -1,5 +1,5 @@
 // Menjalankan migrasi SQL berurutan dengan pencatatan di tabel schema_migrations.
-// Opsi: --baseline <nomor> (mis. --baseline 012), --yes (izinkan host non-localhost).
+// Opsi: --baseline <nomor> (mis. --baseline 010), --yes (izinkan host non-localhost).
 import { runMigrations } from '../src/lib/migrator.js'
 
 const args = process.argv.slice(2)

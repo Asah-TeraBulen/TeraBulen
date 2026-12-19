@@ -10,7 +10,7 @@ export async function runMigrations({
   yes = false,
 }) {
   if (!connectionString) throw new Error('DATABASE_URL belum diisi.')
-  if (baseline && !/^\d{3}$/.test(baseline)) throw new Error('Format baseline harus 3 digit, mis. 012.')
+  if (baseline && !/^\d{3}$/.test(baseline)) throw new Error('Format baseline harus 3 digit, mis. 010.')
   const host = new URL(connectionString).hostname
   if (!LOCAL_HOSTS.includes(host) && !yes) throw new Error(`Host ${host} non-lokal. Tambahkan --yes bila memang sengaja.`)
 
@@ -19,7 +19,7 @@ export async function runMigrations({
   await client.connect()
   try {
     await client.query('create table if not exists schema_migrations (filename text primary key, applied_at timestamptz not null default now())')
-    // RLS tanpa policy: role aplikasi tidak perlu dan tidak boleh mengubah riwayat migrasi (012 tidak idempotent).
+    // RLS tanpa policy: role aplikasi tidak perlu dan tidak boleh mengubah riwayat migrasi (010 tidak idempotent).
     await client.query('alter table schema_migrations enable row level security')
     const done = new Set((await client.query('select filename from schema_migrations')).rows.map((r) => r.filename))
 

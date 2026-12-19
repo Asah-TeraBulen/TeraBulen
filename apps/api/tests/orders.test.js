@@ -75,7 +75,7 @@ describe('POST /orders', () => {
       ['completed', 'upcoming'],
     ])
     const { rows } = await query('select (select stock from products where id = $1) stock, (select type from notifications) n', [a.id])
-    // Sejak migrasi 013 notifikasi new_order baru dibuat saat bukti bayar diunggah (lihat admin-dashboard.test.js).
+    // Sejak migrasi 011 notifikasi new_order baru dibuat saat bukti bayar diunggah (lihat admin-dashboard.test.js).
     expect(rows[0]).toEqual({ stock: 8, n: null })
   })
 

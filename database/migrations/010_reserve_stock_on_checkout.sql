@@ -1,8 +1,8 @@
 -- PERINGATAN: Migrasi ini TIDAK idempotent, jangan jalankan dua kali.
--- Sejak 012 stok ditahan saat checkout. Pesanan yang masih terbuka sebelum perubahan ini
+-- Sejak 010 stok ditahan saat checkout. Pesanan yang masih terbuka sebelum perubahan ini
 -- belum dipotong stoknya, jadi dipotong sekali di sini. Jalankan sekali, tepat saat API baru dideploy.
 -- Bila stok sudah tidak cukup untuk pesanan terbuka, migrasi berhenti: pemilik menolak atau
--- menyelesaikan pesanan itu dulu (setelah 012, verifikasi tidak lagi memeriksa stok).
+-- menyelesaikan pesanan itu dulu (setelah 010, verifikasi tidak lagi memeriksa stok).
 do $$
 declare short text;
 begin

@@ -11,37 +11,33 @@ File migrasi berada di `database/migrations/` dan harus dijalankan berurutan:
 | `001_init.sql` | Tabel inti (`store`, `users`, `wholesale_applications`, `categories`, `products`, `orders`, `order_items`, `payment_proofs`, `order_events`, `notifications`, `chat_messages`) + enable RLS. |
 | `002_views.sql` | View `v_top_products` (`security_invoker = true`) untuk menggabungkan penjualan historis IPOS dan pesanan web. |
 | `003_refresh_tokens.sql` | Tabel `refresh_tokens` untuk rotasi sesi + deteksi pencurian token. |
-| `004_*`, `005_*` | **Catatan:** Nomor `004` dan `005` tidak ada di repo (konfirmasi ke tim jika pernah dibuat terpisah). |
-| `006_user_email.sql` | Menambahkan kolom opsional `users.email`. |
-| `007_email_verification.sql` | Kolom `users.email_verified_at` dan tabel `email_verifications`. |
-| `008_login_attempts.sql` | Tabel `login_attempts` untuk rate limiting bersama lintas instance. |
-| `009_api_role.sql` | Membuat role `terabulen_api` (`NOLOGIN`) dengan policy `api_all` dan mencabut akses `anon`/`authenticated`. |
-| `010_store_hero.sql` | Menambahkan kolom `store.hero_image_url`. |
-| `011_order_cancelled.sql` | Menambahkan status `cancelled` pada constraint `orders.status`. |
-| `012_reserve_stock_on_checkout.sql` | **TIDAK idempotent.** Memotong stok sekali untuk pesanan terbuka sebelum fitur tahan stok di checkout. Jangan dijalankan dua kali! |
-| `013_notifications_on_proof.sql` | Menandai notifikasi lama dari pesanan `awaiting_payment` sebagai sudah dibaca. |
-| `014_performance_indexes.sql` | Menambahkan indeks untuk `orders` (`awaiting_payment`), `order_items (product_id)`, dan `notifications (order_id)`. |
+| `004_user_email.sql` | Menambahkan kolom opsional `users.email`. |
+| `005_email_verification.sql` | Kolom `users.email_verified_at` dan tabel `email_verifications`. |
+| `006_login_attempts.sql` | Tabel `login_attempts` untuk rate limiting bersama lintas instance. |
+| `007_api_role.sql` | Membuat role `terabulen_api` (`NOLOGIN`) dengan policy `api_all` dan mencabut akses `anon`/`authenticated`. |
+| `008_store_hero.sql` | Menambahkan kolom `store.hero_image_url`. |
+| `009_order_cancelled.sql` | Menambahkan status `cancelled` pada constraint `orders.status`. |
+| `010_reserve_stock_on_checkout.sql` | **TIDAK idempotent.** Memotong stok sekali untuk pesanan terbuka sebelum fitur tahan stok di checkout. Jangan dijalankan dua kali! |
+| `011_notifications_on_proof.sql` | Menandai notifikasi lama dari pesanan `awaiting_payment` sebagai sudah dibaca. |
+| `012_performance_indexes.sql` | Menambahkan indeks untuk `orders` (`awaiting_payment`), `order_items (product_id)`, dan `notifications (order_id)`. |
 
 ## Cara Menjalankan Migrasi
 
-Gunakan skrip `migrate` di `apps/api`:
+Pastikan PostgreSQL sudah berjalan dan Anda sudah membuat database lokal kosong. Gunakan akun PostgreSQL yang dapat membuat tabel dan role.
+
+Salin [`.env.example`](../.env.example) menjadi `.env` di root repository jika berkas tersebut belum ada. Isi `DATABASE_URL` dengan URL koneksi database lokal Anda.
+
+Jalankan perintah berikut dari root repository.
 
 ```bash
-# Database lokal baru (membaca DATABASE_URL dari ../../.env)
 cd apps/api
+npm ci
 npm run migrate
 ```
 
-### Database Supabase yang Sudah Berjalan (Baseline)
+Skrip menjalankan berkas SQL sesuai urutan nomor dan mencatat setiap migrasi yang berhasil di tabel `schema_migrations`. Saat dijalankan kembali, skrip melewati migrasi yang sudah tercatat.
 
-Jika database Supabase sudah pernah menerima migrasi `001` sampai `012` secara manual sebelumnya, **jangan** jalankan ulang dari awal (terutama `012` yang memotong stok). Tandai `001`–`012` sebagai sudah diterapkan lalu jalankan `013+`:
-
-```bash
-cd apps/api
-npm run migrate -- --baseline 012 --yes
-```
-
-> Flag `--yes` wajib disertakan bila host `DATABASE_URL` bukan `localhost`/`127.0.0.1`.
+Jika Anda pernah menjalankan SQL secara manual, periksa riwayat migrasi terlebih dahulu. Menjalankan ulang migrasi 010 dapat memotong stok dua kali.
 
 ## Cara Menjalankan Seed
 
